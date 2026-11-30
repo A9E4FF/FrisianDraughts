@@ -68,7 +68,7 @@ void extract (const RawPos & p, Features & f);
 
 // the network
 
-struct Net {
+struct alignas(64) Net {
    float table[Windows][Configs][H];
    float king[KingRows][H];
    float bias[H];
@@ -80,9 +80,15 @@ struct Net {
 
    // forward pass: returns the score in men; if s != nullptr the pre-activation sum is stored there
    float forward (const Features & f, float * s = nullptr) const;
+
+   // same result bit for bit, faster (AVX2 when the CPU has it; see nnet.cpp)
+   float forward_fast (const Features & f) const;
+
+   // extract + forward_fast in one go, without the Features detour: same result, fastest path
+   float evaluate (const RawPos & p) const;
 };
 
-Net * net_new ();                                      // allocated, zeroed
+Net * net_new ();                                      // allocated (64-byte aligned), zeroed; never freed
 void  net_init_material (Net & net);                   // material-only start values
 bool  net_load (Net & net, const std::string & file_name, std::string & error);
 bool  net_save (const Net & net, const std::string & file_name);
