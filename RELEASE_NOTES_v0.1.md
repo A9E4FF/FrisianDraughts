@@ -13,6 +13,6 @@ The hub_match "Elo vs field" column shows half of these values (+11 and +5.5), b
 
 **Rules:** Scan's Frisian move generator matches an independent implementation of the official rules (perft depths 1 to 6 and about 290,000 random-playout positions, no differences). Not yet checked: the 1 king and 2 kings against 1 king end rules (Scan also draws on a 3-fold repetition, which the official rules do not have).
 
-**Windows files:** cross-compiled on Linux with MinGW-w64 and **not yet run on Windows**. They need a CPU with BMI2. Source: this repository.
+**Windows files:** cross-compiled on Linux with MinGW-w64. The maintainer's matches above ran on Windows, but I do not know whether they used this exact `scan.exe` or their own build; the data generator, trainer and launcher have not been tested on Windows. They need a CPU with BMI2. Source: this repository.
 
 **Contents:** `scan.exe` (run `scan.exe hub` for the Hub protocol), the network `data/eval_frisian.net`, the opening book, the trainer, the data generator and its launcher. See `README.md`.
