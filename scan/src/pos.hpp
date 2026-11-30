@@ -10,6 +10,7 @@
 #include "common.hpp"
 #include "gen.hpp" // for can_capture
 #include "libmy.hpp"
+#include "nnet.hpp"
 
 // types
 
@@ -79,8 +80,16 @@ private:
    Pos m_pos;
    int m_ply;
    const Node * m_parent;
+#if !defined(NN_NO_INCR)
+   nn::Acc m_acc;       // incremental evaluation state (valid if m_acc_ok)
+#endif
+   bool m_acc_ok;
 
 public:
+
+   #if !defined(NN_NO_INCR)
+   const nn::Acc * acc () const { return m_acc_ok ? &m_acc : nullptr; }
+#endif
 
    Node () = default;
    explicit Node (const Pos & pos);

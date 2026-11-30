@@ -23,6 +23,7 @@ bool Ponder;
 bool SMP;
 int  Threads;
 int  TT_Size;
+bool Incremental;
 bool BB;
 int  BB_Size;
 
@@ -53,6 +54,7 @@ void init() {
    set("ponder", "false");
    set("threads", "1");
    set("tt-size", "24");
+   set("incremental-eval", "true");
    set("bb-size", "5");
 
    set("dxp-server", "true");
@@ -143,6 +145,7 @@ void update() {
    Threads     = get_int("threads");
    SMP         = Threads > 1;
    TT_Size     = 1 << get_int("tt-size");
+   Incremental = get_bool("incremental-eval");
    BB_Size     = get_int("bb-size");
    BB          = BB_Size > 0;
 

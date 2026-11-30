@@ -200,6 +200,7 @@ static void hub_loop() {
 
          param_enum("variant", "normal killer bt frisian losing");
          param_bool("book");
+         param_bool("incremental-eval");
          param_int ("book-ply", 0, 20);
          param_int ("book-margin", 0, 100);
          param_bool("ponder");

@@ -13,6 +13,7 @@
 #include "libmy.hpp"
 #include "move.hpp"
 #include "pos.hpp"
+#include "eval.hpp"
 #include "score.hpp"
 #include "var.hpp"
 
@@ -139,17 +140,38 @@ Node::Node(const Pos & pos, int ply, const Node * parent) {
    m_pos = pos;
    m_ply = ply;
    m_parent = parent;
+#if !defined(NN_NO_INCR)
+   m_acc_ok = eval_acc_init(pos, m_acc);
+#else
+   m_acc_ok = false;
+#endif
 }
 
 Node Node::succ(Move mv) const {
 
    Pos new_pos = m_pos.succ(mv);
 
+   Node node;
+   node.m_pos = new_pos;
+
    if (move::is_conversion(mv, m_pos)) {
-      return Node{new_pos};
+      node.m_ply = 0;
+      node.m_parent = nullptr;
    } else {
-      return Node{new_pos, m_ply + 1, this};
+      node.m_ply = m_ply + 1;
+      node.m_parent = this;
    }
+
+#if !defined(NN_NO_INCR)
+   // accumulator: from the position two plies back (same side to move), else from scratch
+   const Node * gp = m_parent; // not after a conversion (no parent then)
+   node.m_acc_ok = gp != nullptr && gp->m_acc_ok && eval_acc_update(gp->m_pos, new_pos, gp->m_acc, node.m_acc);
+   if (!node.m_acc_ok) node.m_acc_ok = eval_acc_init(new_pos, node.m_acc);
+#else
+   node.m_acc_ok = false;
+#endif
+
+   return node;
 }
 
 bool Node::is_end() const {

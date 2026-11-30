@@ -24,6 +24,7 @@ extern bool Ponder;
 extern bool SMP;
 extern int  Threads;
 extern int  TT_Size;
+extern bool Incremental; // per-move (incremental) evaluation accumulator
 extern bool BB;
 extern int  BB_Size;
 

@@ -46,12 +46,7 @@ static inline nn::RawPos raw_pos(const Pos & pos) {
    return p;
 }
 
-Score eval(const Pos & pos) {
-
-   nn::RawPos p = raw_pos(pos);
-
-   float men = G_Net->evaluate(p);
-
+static inline Score to_score(float men) {
    // 100 = one man; already for the side to move.  Same as std::lround(men * 100.0f) (round half away
    // from zero) without the libm call; x - i is exact for floats this small.
    float x = men * 100.0f;
@@ -60,3 +55,38 @@ Score eval(const Pos & pos) {
    if (d >= 0.5f) sc++; else if (d <= -0.5f) sc--;
    return score::clamp(Score(sc));
 }
+
+Score eval(const Pos & pos) {
+   return to_score(G_Net->evaluate(raw_pos(pos)));
+}
+
+#if !defined(NN_NO_INCR)
+
+bool eval_acc_init(const Pos & pos, nn::Acc & acc) {
+   if (!var::Incremental || G_Net == nullptr || !G_Net->can_increment()) return false;
+   G_Net->acc_init(raw_pos(pos), acc);
+   return true;
+}
+
+bool eval_acc_update(const Pos & from, const Pos & to, const nn::Acc & parent, nn::Acc & acc) {
+   G_Net->acc_update(raw_pos(from), raw_pos(to), parent, acc);
+   return true;
+}
+
+Score eval(const Node & node) {
+   const nn::Acc * acc = node.acc();
+   if (acc == nullptr) return eval(static_cast<const Pos &>(node));
+   nn::RawPos p = raw_pos(node);
+#if defined(NN_INCR_CHECK)
+   if (G_Net->evaluate_acc(p, *acc) != G_Net->evaluate(p)) { std::cerr << "incremental eval mismatch" << std::endl; std::abort(); }
+#endif
+   return to_score(G_Net->evaluate_acc(p, *acc));
+}
+
+#else // incremental path disabled (for A/B tests)
+
+bool eval_acc_init(const Pos &, nn::Acc &) { return false; }
+bool eval_acc_update(const Pos &, const Pos &, const nn::Acc &, nn::Acc &) { return false; }
+Score eval(const Node & node) { return eval(static_cast<const Pos &>(node)); }
+
+#endif

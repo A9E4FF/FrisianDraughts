@@ -118,6 +118,42 @@ int main(int argc, char * argv[]) {
       return 0;
    }
 
+   if (mode == "acccheck") { // incremental accumulator against from-scratch, on random boards (any change of the board)
+      nn::Net * net = nn::net_new();
+      std::string error;
+      if (!nn::net_load(*net, "data/eval_frisian.net", error)) { std::cerr << error << "\n"; return 2; }
+      net->quantize();
+      static const int Sp[50] = {0,1,2,3,4,6,7,8,9,10,13,14,15,16,17,19,20,21,22,23,26,27,28,29,30,32,33,34,35,36,39,40,41,42,43,45,46,47,48,49,52,53,54,55,56,58,59,60,61,62};
+      std::mt19937_64 rg(seed);
+      auto board = [&](nn::RawPos & p) {
+         int density = 1 + int(rg() % 4);
+         p.wm = p.bm = p.wk = p.bk = 0;
+         for (int d = 0; d < 50; d++) {
+            if (int(rg() % 5) >= density) continue;
+            uint64_t bit = uint64_t(1) << Sp[d];
+            int what = int(rg() % 8);
+            if (what < 3) p.wm |= bit; else if (what < 6) p.bm |= bit; else if (what == 6) p.wk |= bit; else p.bk |= bit;
+         }
+      };
+      long bad = 0, score_bad = 0;
+      for (int i = 0; i < positions; i++) {
+         nn::RawPos a, b;
+         board(a); board(b);
+         if (i & 1) { b = a; for (int k = 0; k < 3; k++) { uint64_t bit = uint64_t(1) << Sp[rg() % 50]; b.wm ^= bit & ~(b.bm | b.wk | b.bk); } } // small change
+         a.turn = b.turn = int(rg() & 1);
+         a.count[0] = b.count[0] = int(rg() % 4); a.count[1] = b.count[1] = int(rg() % 4);
+         nn::Acc x, y, z;
+         net->acc_init(a, x);
+         net->acc_update(a, b, x, y);
+         net->acc_init(b, z);
+         if (std::memcmp(&y, &z, sizeof(nn::Acc)) != 0) bad++;
+         float f1 = net->evaluate_acc(b, y), f2 = net->evaluate_acc(b, z);
+         if (std::memcmp(&f1, &f2, 4) != 0) score_bad++;
+      }
+      std::printf("acccheck: %d random board pairs, %ld accumulators differ, %ld scores differ\n", positions, bad, score_bad);
+      return (bad || score_bad) ? 1 : 0;
+   }
+
    if (mode == "nncheck") { // random bit boards: fast path against the plain forward pass, bit for bit
       nn::Net * net = nn::net_new();
       std::string error;

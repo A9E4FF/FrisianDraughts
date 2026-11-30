@@ -50,6 +50,7 @@ bool Ready = false;
 int  Tri_T[2][256];                             // [turn][raw pext bits] -> sum of 3^k over the view order (reversal for Black built in)
 int  Tri2_T[2][256];                            // the same, times 2 (opponent digit)
 int  King_Row[2][2][64];                        // [turn][own 0 / opponent 1][bit position] -> row of Net::king
+uint16_t Win_Of[2][64];                         // [turn][bit position] -> set of windows that contain the square
 
 inline int popcount (uint64_t b) {
 #if defined(__GNUC__) || defined(__clang__)
@@ -151,6 +152,13 @@ void init() {
             int d = Dense[i];
             King_Row[turn][side][i] = (d < 0) ? 0 : 50 * side + ((turn == 0) ? d : 49 - d);
          }
+      }
+   }
+
+   for (int turn = 0; turn < 2; turn++) {
+      for (int i = 0; i < 64; i++) {
+         Win_Of[turn][i] = 0;
+         for (int w = 0; w < Windows; w++) if ((Window_Mask[turn][w] >> i) & 1) Win_Of[turn][i] |= uint16_t(1 << w);
       }
    }
 
@@ -422,7 +430,9 @@ static float evaluate_avx2(const Net & n, const RawPos & p) {
 
 // ---------------------------------------------------------------------------------------------
 // int16 quantised tables (experimental, changes scores slightly).
-//   rows, bias:  round(x * 2048)  (fits: |x| < 16), summed with saturating int16 adds
+//   rows, bias:  round(x * 2048)  (fits: |x| < 16), summed with saturating int16 adds (evaluate); the incremental accumulator sums
+//                exactly in int32 (rows can be subtracted again) and clips after packing to int16.  Both agree unless a
+//                partial sum overflows int16 (|sum| > 16 men; only on artificial boards).
 //   out:         round(o * 8192)
 //   dot:         madd(clip(s, 0, 2048), out_q) in int32, / (2048 * 8192)
 // ---------------------------------------------------------------------------------------------
@@ -461,6 +471,65 @@ void Net::quantize() {
 
 #if defined(NN_HAVE_AVX2_PATH)
 
+
+// int32 accumulator helpers: v[0..3] hold lanes 0-7, 8-15, 16-23, 24-31
+#define ROW4(r) _mm256_cvtepi16_epi32(_mm_load_si128((const __m128i *) ((r)))), _mm256_cvtepi16_epi32(_mm_load_si128((const __m128i *) ((r) + 8))), \
+                _mm256_cvtepi16_epi32(_mm_load_si128((const __m128i *) ((r) + 16))), _mm256_cvtepi16_epi32(_mm_load_si128((const __m128i *) ((r) + 24)))
+
+__attribute__((target("avx2"), always_inline)) static inline void acc_add(__m256i * v, const int16_t * r) {
+   for (int i = 0; i < 4; i++) v[i] = _mm256_add_epi32(v[i], _mm256_cvtepi16_epi32(_mm_load_si128((const __m128i *) (r + 8 * i))));
+}
+__attribute__((target("avx2"), always_inline)) static inline void acc_sub(__m256i * v, const int16_t * r) {
+   for (int i = 0; i < 4; i++) v[i] = _mm256_sub_epi32(v[i], _mm256_cvtepi16_epi32(_mm_load_si128((const __m128i *) (r + 8 * i))));
+}
+__attribute__((target("avx2"), always_inline)) static inline void acc_load(__m256i * v, const int16_t * r) { // bias
+   for (int i = 0; i < 4; i++) v[i] = _mm256_cvtepi16_epi32(_mm_load_si128((const __m128i *) (r + 8 * i)));
+}
+// saturate to int16 in the right lane order
+__attribute__((target("avx2"), always_inline)) static inline void acc_pack(const __m256i * v, __m256i & s0, __m256i & s1) {
+   s0 = _mm256_permute4x64_epi64(_mm256_packs_epi32(v[0], v[1]), 0xD8);
+   s1 = _mm256_permute4x64_epi64(_mm256_packs_epi32(v[2], v[3]), 0xD8);
+}
+
+// everything after the summed vector: material, king restriction, promotion, clip, dot product
+__attribute__((target("avx2,bmi2,popcnt")))
+static inline __attribute__((always_inline)) float finish_q_avx2(const Net & n, const RawPos & p, __m256i s0, __m256i s1) {
+
+   const Quant & c = *n.q;
+   const int t = p.turn;
+   const uint64_t men[2]   = {p.wm, p.bm};
+   const uint64_t kings[2] = {p.wk, p.bk};
+   const uint64_t own_man = men[t],   opp_man = men[t ^ 1];
+   const uint64_t own_king = kings[t], opp_king = kings[t ^ 1];
+
+   const int om = std::min(__builtin_popcountll(own_man), Men_Max);
+   const int pm = std::min(__builtin_popcountll(opp_man), Men_Max);
+   const int ok = std::min(__builtin_popcountll(own_king), King_Cap);
+   const int pk = std::min(__builtin_popcountll(opp_king), King_Cap);
+   const int mat = ((om * (King_Cap + 1) + ok) * (Men_Max + 1) + pm) * (King_Cap + 1) + pk;
+
+   const int oc = std::min(std::max(p.count[t], 0), 3);
+   const int pc = std::min(std::max(p.count[1 - t], 0), 3);
+
+   float y = n.out_bias + n.mat[mat] + n.wolf[oc * 4 + pc];
+
+   for (uint64_t b = own_man & Promo_Mask[t][0]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+   for (uint64_t b = opp_man & Promo_Mask[t][1]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+
+   const __m256i zero = _mm256_setzero_si256();
+   const __m256i one  = _mm256_set1_epi16(2048);
+   s0 = _mm256_min_epi16(_mm256_max_epi16(s0, zero), one);
+   s1 = _mm256_min_epi16(_mm256_max_epi16(s1, zero), one);
+
+   __m256i d = _mm256_add_epi32(_mm256_madd_epi16(s0, _mm256_load_si256((const __m256i *) (c.out))),
+                                _mm256_madd_epi16(s1, _mm256_load_si256((const __m256i *) (c.out + 16))));
+   __m128i h = _mm_add_epi32(_mm256_castsi256_si128(d), _mm256_extracti128_si256(d, 1));
+   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4E));
+   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0xB1));
+
+   return y + float(_mm_cvtsi128_si32(h)) * (1.0f / (Q_Row * Q_Out));
+}
+
 __attribute__((target("avx2,bmi2,popcnt")))
 static float evaluate_q_avx2(const Net & n, const RawPos & p) {
 
@@ -494,35 +563,115 @@ static float evaluate_q_avx2(const Net & n, const RawPos & p) {
       }
    }
 
-   const int om = std::min(__builtin_popcountll(own_man), Men_Max);
-   const int pm = std::min(__builtin_popcountll(opp_man), Men_Max);
-   const int ok = std::min(__builtin_popcountll(own_king), King_Cap);
-   const int pk = std::min(__builtin_popcountll(opp_king), King_Cap);
-   const int mat = ((om * (King_Cap + 1) + ok) * (Men_Max + 1) + pm) * (King_Cap + 1) + pk;
+   return finish_q_avx2(n, p, s0, s1);
+}
 
-   const int oc = std::min(std::max(p.count[t], 0), 3);
-   const int pc = std::min(std::max(p.count[1 - t], 0), 3);
+// ---- incremental accumulator --------------------------------------------------------------
 
-   float y = n.out_bias + n.mat[mat] + n.wolf[oc * 4 + pc];
+__attribute__((target("avx2,bmi2,popcnt")))
+static void acc_init_avx2(const Net & n, const RawPos & p, Acc & a) {
 
-   for (uint64_t b = own_man & Promo_Mask[t][0]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
-   for (uint64_t b = opp_man & Promo_Mask[t][1]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+   const Quant & c = *n.q;
+   const int v = p.turn;  // point of view: the side to move is "own"
+   const uint64_t men[2]   = {p.wm, p.bm};
+   const uint64_t kings[2] = {p.wk, p.bk};
 
-   const __m256i zero = _mm256_setzero_si256();
-   const __m256i one  = _mm256_set1_epi16(2048);
-   s0 = _mm256_min_epi16(_mm256_max_epi16(s0, zero), one);
-   s1 = _mm256_min_epi16(_mm256_max_epi16(s1, zero), one);
+   __m256i s[4];
+   acc_load(s, c.bias);
+   for (int w = 0; w < Windows; w++) {
+      const unsigned own = (unsigned) _pext_u64(men[v], Window_Mask[v][w]);
+      const unsigned opp = (unsigned) _pext_u64(men[v ^ 1], Window_Mask[v][w]);
+      const int idx = Tri_T[v][own] + Tri2_T[v][opp];
+      a.idx[w] = (uint16_t) idx;
+      acc_add(s, c.table[w][idx]);
+   }
+   for (int side = 0; side < 2; side++) {
+      for (uint64_t b = kings[v ^ side]; b != 0; b &= b - 1) acc_add(s, c.king[King_Row[v][side][__builtin_ctzll(b)]]);
+   }
+   for (int i = 0; i < 4; i++) _mm256_storeu_si256((__m256i *) (a.s + 8 * i), s[i]);
+}
 
-   __m256i d = _mm256_add_epi32(_mm256_madd_epi16(s0, _mm256_load_si256((const __m256i *) (c.out))),
-                                _mm256_madd_epi16(s1, _mm256_load_si256((const __m256i *) (c.out + 16))));
-   __m128i h = _mm_add_epi32(_mm256_castsi256_si128(d), _mm256_extracti128_si256(d, 1));
-   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4E));
-   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0xB1));
+__attribute__((target("avx2,bmi2,popcnt")))
+static void acc_update_avx2(const Net & n, const RawPos & from, const RawPos & to, const Acc & a, Acc & out) {
 
-   return y + float(_mm_cvtsi128_si32(h)) * (1.0f / (Q_Row * Q_Out));
+   const Quant & c = *n.q;
+   const int v = to.turn;
+   const uint64_t men[2]   = {to.wm, to.bm};
+   const uint64_t kold[2]  = {from.wk, from.bk};
+   const uint64_t knew[2]  = {to.wk, to.bk};
+   const uint64_t dm = (from.wm ^ to.wm) | (from.bm ^ to.bm); // squares whose man content changed
+
+   __m256i s[4];
+   for (int i = 0; i < 4; i++) s[i] = _mm256_loadu_si256((const __m256i *) (a.s + 8 * i));
+
+   unsigned touched = 0; // windows that contain a changed square
+   for (uint64_t b = dm; b != 0; b &= b - 1) touched |= Win_Of[v][__builtin_ctzll(b)];
+
+   std::memcpy(out.idx, a.idx, sizeof(a.idx));
+
+   for (; touched != 0; touched &= touched - 1) {
+      const int w = __builtin_ctz(touched);
+      const unsigned own = (unsigned) _pext_u64(men[v], Window_Mask[v][w]);
+      const unsigned opp = (unsigned) _pext_u64(men[v ^ 1], Window_Mask[v][w]);
+      const int ni = Tri_T[v][own] + Tri2_T[v][opp];
+      const int idx = a.idx[w];
+      if (ni != idx) {
+         acc_sub(s, c.table[w][idx]);
+         acc_add(s, c.table[w][ni]);
+         out.idx[w] = (uint16_t) ni;
+      }
+   }
+
+   for (int side = 0; side < 2; side++) { // side 0: kings of the side to move
+      const int col = v ^ side;
+      for (uint64_t b = kold[col] & ~knew[col]; b != 0; b &= b - 1) acc_sub(s, c.king[King_Row[v][side][__builtin_ctzll(b)]]);
+      for (uint64_t b = knew[col] & ~kold[col]; b != 0; b &= b - 1) acc_add(s, c.king[King_Row[v][side][__builtin_ctzll(b)]]);
+   }
+
+   for (int i = 0; i < 4; i++) _mm256_storeu_si256((__m256i *) (out.s + 8 * i), s[i]);
+}
+
+__attribute__((target("avx2,bmi2,popcnt")))
+static float evaluate_acc_avx2(const Net & n, const RawPos & p, const Acc & a) {
+   __m256i v[4], s0, s1;
+   for (int i = 0; i < 4; i++) v[i] = _mm256_loadu_si256((const __m256i *) (a.s + 8 * i));
+   acc_pack(v, s0, s1);
+   return finish_q_avx2(n, p, s0, s1);
 }
 
 #endif
+
+bool Net::can_increment() const {
+#if defined(NN_HAVE_AVX2_PATH)
+   return Use_AVX2 && q != nullptr;
+#else
+   return false;
+#endif
+}
+
+void Net::acc_init(const RawPos & p, Acc & a) const {
+#if defined(NN_HAVE_AVX2_PATH)
+   acc_init_avx2(*this, p, a);
+#else
+   (void) p; (void) a;
+#endif
+}
+
+void Net::acc_update(const RawPos & from, const RawPos & to, const Acc & a, Acc & out) const {
+#if defined(NN_HAVE_AVX2_PATH)
+   acc_update_avx2(*this, from, to, a, out);
+#else
+   (void) from; (void) to; (void) a; (void) out;
+#endif
+}
+
+float Net::evaluate_acc(const RawPos & p, const Acc & a) const {
+#if defined(NN_HAVE_AVX2_PATH)
+   return evaluate_acc_avx2(*this, p, a);
+#else
+   (void) a; return evaluate(p);
+#endif
+}
 
 float Net::evaluate(const RawPos & p) const {
 #if defined(NN_HAVE_AVX2_PATH)

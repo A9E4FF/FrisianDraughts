@@ -66,6 +66,17 @@ struct Features {
 void init ();                                          // build tables (call once)
 void extract (const RawPos & p, Features & f);
 
+// incremental accumulator (int16 path only): the summed vector of one position as seen by the side to move,
+// plus the window indices it was built from.  The point of view flips with every move, so a position's
+// accumulator is derived from that of the position two plies earlier (same side to move): only the windows
+// and king rows touched by the two moves are replaced.  The sums are exact int32 integer sums
+// of the int16 table rows, so an updated accumulator is bit-identical to one built from scratch.
+
+struct Acc {
+   int32_t  s[H];
+   uint16_t idx[Windows];
+};
+
 // the network
 
 struct alignas(64) Net {
@@ -90,6 +101,12 @@ struct alignas(64) Net {
 
    // extract + forward_fast in one go, without the Features detour: same result, fastest path
    float evaluate (const RawPos & p) const;
+
+   // incremental evaluation (needs quantize() and AVX2; check can_increment() first)
+   bool  can_increment () const;
+   void  acc_init   (const RawPos & p, Acc & a) const;                                          // from scratch (for p.turn)
+   void  acc_update (const RawPos & from, const RawPos & to, const Acc & a, Acc & out) const;   // from.turn == to.turn; a belongs to from
+   float evaluate_acc (const RawPos & p, const Acc & a) const;                                  // same result as evaluate(p)
 };
 
 Net * net_new ();                                      // allocated (64-byte aligned), zeroed; never freed

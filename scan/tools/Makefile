@@ -4,7 +4,7 @@ SRC = ../src
 ALL = $(wildcard $(SRC)/*.cpp)
 ENGINE = $(filter-out $(SRC)/main.cpp, $(ALL))
 NOEVAL = $(filter-out $(SRC)/eval.cpp, $(ENGINE))
-CXXF = -std=c++14 -fno-rtti -O2 -flto -mpopcnt -mbmi2 -pthread -I$(SRC)
+CXXF = -std=c++14 -fno-rtti -O2 -flto -mpopcnt -mbmi2 -pthread -I$(SRC) $(EXTRA)
 
 all: evalbench difftest bookdump datagen datagen_legacy trainer selfmatch
 
