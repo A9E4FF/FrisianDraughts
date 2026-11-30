@@ -8,3 +8,5 @@ scan/tools/datagen_legacy
 scan/tools/trainer
 scan/tools/selfmatch
 scan/tools/obj/
+scan/tools/*.exe
+scan/gen_data/

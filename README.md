@@ -70,3 +70,11 @@ full move set at every ply):
 
 `scan/tools/bookdump` samples balanced start positions from `book_frisian`; see the top of
 `bookdump.cpp`.  `frisian_book_6-14_60.txt` has 13,561 of them.
+
+## Windows: standalone data generator
+
+`scan/tools/Makefile.win` builds static `.exe` files with MinGW-w64 (`mingw32-make -f Makefile.win` in `scan\tools`).
+`gen_launcher.exe` (double-click or run from a console) starts 9 `datagen.exe` processes in parallel, shows combined
+progress and stops at the target (default 5,000,000 positions; output in `scan\gen_data\gen_<seed>.bin`, re-running
+continues).  Options: `--processes 9 --target 5000000 --depth 8 --legacy` (round 0, labels from the original Scan
+evaluation via `datagen_legacy.exe`), `--out-dir`, `--openings`, `--seed`, `--tt`.
