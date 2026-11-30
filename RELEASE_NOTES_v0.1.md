@@ -1,6 +1,15 @@
 First working version of the Frisian draughts engine, built on Scan 3.1 (GPL-3.0) with its pattern evaluation replaced by a summed-vector network.
 
-**Strength, honestly:** about 17 Elo (± about 30) weaker than the original Scan evaluation at equal search depth 8 (400 games from book openings, colours swapped: 148 wins, 84 draws, 168 losses). It is about 13% slower in nodes per second, so at equal time it is a bit lower. The network was trained on only 1.1M positions labelled by the original evaluation, so it cannot be much better than that evaluation yet. **Update:** in the maintainer's own equal-time match run against Scan (hub_match, run 20261130-233059) the new engine scored about 11 Elo above Scan. I have not seen those games myself, so the size of the error bar is unknown.
+**Strength, honestly:** my own quick check (depth 8, 400 games) put the new evaluation about 17 Elo (± about 30) below the original Scan evaluation. The maintainer's longer matches below found it level with Scan. It is about 13% slower in nodes per second. The network was trained on only 1.1M positions labelled by the original evaluation, so it cannot be much better than that evaluation yet.
+
+**Update, matches by the maintainer (hub_match, fixed depth, same 95 book openings played with both colours, 190 games each, no invalid games):**
+
+| Run | Depth | New engine +/=/- | Score | Elo difference to Scan (95% interval) |
+|---|---|---|---|---|
+| 20261130-233059 | 10 | 74 / 54 / 62 | 53.2% | +22 (-27 to +71; -18 to +59 by position-cluster bootstrap) |
+| 20261130-233159 | 14 | 56 / 84 / 50 | 51.6% | +11 (-38 to +60; -24 to +46 by position-cluster bootstrap) |
+
+The hub_match "Elo vs field" column shows half of these values (+11 and +5.5), because it spreads the difference over both engines. Both runs are fixed-depth, so they ignore speed (the new evaluation is about 13% slower in nodes per second), and both are statistically indistinguishable from equal strength. Both runs use the same 95 openings, so they are not independent. No equal-time match has been run yet.
 
 **Rules:** Scan's Frisian move generator matches an independent implementation of the official rules (perft depths 1 to 6 and about 290,000 random-playout positions, no differences). Not yet checked: the 1 king and 2 kings against 1 king end rules (Scan also draws on a 3-fold repetition, which the official rules do not have).
 
