@@ -78,6 +78,10 @@ struct alignas(64) Net {
    float promo[Promo_Size];   // in men
    float out_bias;
 
+   // optional int16 copy of the tables (made by quantize(); not part of the file)
+   struct Quant * q = nullptr;
+   void quantize ();
+
    // forward pass: returns the score in men; if s != nullptr the pre-activation sum is stored there
    float forward (const Features & f, float * s = nullptr) const;
 

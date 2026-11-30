@@ -30,6 +30,8 @@ void eval_init() {
       std::cerr << error << std::endl;
       std::exit(EXIT_FAILURE);
    }
+
+   G_Net->quantize(); // int16 tables (used when the CPU has AVX2)
 }
 
 static inline nn::RawPos raw_pos(const Pos & pos) {

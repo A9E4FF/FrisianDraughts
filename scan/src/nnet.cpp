@@ -1,6 +1,7 @@
 // Summed-vector evaluation: features and forward pass.  See nnet.hpp.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstddef>
 #include <cstdlib>
@@ -419,7 +420,114 @@ static float evaluate_avx2(const Net & n, const RawPos & p) {
 
 #endif
 
+// ---------------------------------------------------------------------------------------------
+// int16 quantised tables (experimental, changes scores slightly).
+//   rows, bias:  round(x * 2048)  (fits: |x| < 16), summed with saturating int16 adds
+//   out:         round(o * 8192)
+//   dot:         madd(clip(s, 0, 2048), out_q) in int32, / (2048 * 8192)
+// ---------------------------------------------------------------------------------------------
+
+struct alignas(64) Quant {
+   int16_t table[Windows][Configs][H];
+   int16_t king[KingRows][H];
+   int16_t bias[H];
+   int16_t out[H];
+};
+
+static const float Q_Row = 2048.0f;
+static const float Q_Out = 8192.0f;
+
+static int16_t q16(float x, float scale) {
+   float v = std::floor(x * scale + 0.5f);
+   if (v > 32767.0f) v = 32767.0f;
+   if (v < -32768.0f) v = -32768.0f;
+   return (int16_t) v;
+}
+
+void Net::quantize() {
+   void * mem = nullptr;
+#if defined(_WIN32)
+   mem = _aligned_malloc(sizeof(Quant), 64);
+#else
+   if (posix_memalign(&mem, 64, sizeof(Quant)) != 0) mem = nullptr;
+#endif
+   if (mem == nullptr) throw std::bad_alloc();
+   Quant * c = static_cast<Quant *>(mem);
+   for (int w = 0; w < Windows; w++) for (int i = 0; i < Configs; i++) for (int j = 0; j < H; j++) c->table[w][i][j] = q16(table[w][i][j], Q_Row);
+   for (int i = 0; i < KingRows; i++) for (int j = 0; j < H; j++) c->king[i][j] = q16(king[i][j], Q_Row);
+   for (int j = 0; j < H; j++) { c->bias[j] = q16(bias[j], Q_Row); c->out[j] = q16(out[j], Q_Out); }
+   q = c;
+}
+
+#if defined(NN_HAVE_AVX2_PATH)
+
+__attribute__((target("avx2,bmi2,popcnt")))
+static float evaluate_q_avx2(const Net & n, const RawPos & p) {
+
+   const Quant & c = *n.q;
+   const int t = p.turn;
+   const uint64_t men[2]   = {p.wm, p.bm};
+   const uint64_t kings[2] = {p.wk, p.bk};
+   const uint64_t own_man = men[t],   opp_man = men[t ^ 1];
+   const uint64_t own_king = kings[t], opp_king = kings[t ^ 1];
+
+   const int16_t * row[Windows];
+   for (int w = 0; w < Windows; w++) {
+      const unsigned own = (unsigned) _pext_u64(own_man, Window_Mask[t][w]);
+      const unsigned opp = (unsigned) _pext_u64(opp_man, Window_Mask[t][w]);
+      row[w] = c.table[w][Tri_T[t][own] + Tri2_T[t][opp]];
+   }
+
+   __m256i s0 = _mm256_load_si256((const __m256i *) (c.bias));
+   __m256i s1 = _mm256_load_si256((const __m256i *) (c.bias + 16));
+
+   for (int w = 0; w < Windows; w++) {
+      s0 = _mm256_adds_epi16(s0, _mm256_load_si256((const __m256i *) (row[w])));
+      s1 = _mm256_adds_epi16(s1, _mm256_load_si256((const __m256i *) (row[w] + 16)));
+   }
+
+   for (int side = 0; side < 2; side++) {
+      for (uint64_t b = side ? opp_king : own_king; b != 0; b &= b - 1) {
+         const int16_t * kr = c.king[King_Row[t][side][__builtin_ctzll(b)]];
+         s0 = _mm256_adds_epi16(s0, _mm256_load_si256((const __m256i *) (kr)));
+         s1 = _mm256_adds_epi16(s1, _mm256_load_si256((const __m256i *) (kr + 16)));
+      }
+   }
+
+   const int om = std::min(__builtin_popcountll(own_man), Men_Max);
+   const int pm = std::min(__builtin_popcountll(opp_man), Men_Max);
+   const int ok = std::min(__builtin_popcountll(own_king), King_Cap);
+   const int pk = std::min(__builtin_popcountll(opp_king), King_Cap);
+   const int mat = ((om * (King_Cap + 1) + ok) * (Men_Max + 1) + pm) * (King_Cap + 1) + pk;
+
+   const int oc = std::min(std::max(p.count[t], 0), 3);
+   const int pc = std::min(std::max(p.count[1 - t], 0), 3);
+
+   float y = n.out_bias + n.mat[mat] + n.wolf[oc * 4 + pc];
+
+   for (uint64_t b = own_man & Promo_Mask[t][0]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+   for (uint64_t b = opp_man & Promo_Mask[t][1]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+
+   const __m256i zero = _mm256_setzero_si256();
+   const __m256i one  = _mm256_set1_epi16(2048);
+   s0 = _mm256_min_epi16(_mm256_max_epi16(s0, zero), one);
+   s1 = _mm256_min_epi16(_mm256_max_epi16(s1, zero), one);
+
+   __m256i d = _mm256_add_epi32(_mm256_madd_epi16(s0, _mm256_load_si256((const __m256i *) (c.out))),
+                                _mm256_madd_epi16(s1, _mm256_load_si256((const __m256i *) (c.out + 16))));
+   __m128i h = _mm_add_epi32(_mm256_castsi256_si128(d), _mm256_extracti128_si256(d, 1));
+   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4E));
+   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0xB1));
+
+   return y + float(_mm_cvtsi128_si32(h)) * (1.0f / (Q_Row * Q_Out));
+}
+
+#endif
+
 float Net::evaluate(const RawPos & p) const {
+#if defined(NN_HAVE_AVX2_PATH)
+   if (Use_AVX2 && q != nullptr) return evaluate_q_avx2(*this, p);
+#endif
 #if defined(NN_HAVE_AVX2_PATH)
    if (Use_AVX2) return evaluate_avx2(*this, p);
 #endif
