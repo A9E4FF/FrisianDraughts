@@ -3,3 +3,8 @@
 scan/src/scan
 scan/tools/difftest
 scan/tools/bookdump
+scan/tools/datagen
+scan/tools/datagen_legacy
+scan/tools/trainer
+scan/tools/selfmatch
+scan/tools/obj/

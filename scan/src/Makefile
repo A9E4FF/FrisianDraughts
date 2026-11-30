@@ -3,7 +3,7 @@
 
 EXE = scan
 
-OBJS = bb_base.o bb_comp.o bb_index.o bit.o book.o common.o dxp.o eval.o \
+OBJS = bb_base.o bb_comp.o bb_index.o bit.o book.o common.o dxp.o eval.o nnet.o \
        fen.o game.o gen.o hash.o hub.o libmy.o list.o main.o move.o pos.o \
        score.o search.o socket.o sort.o thread.o tt.o util.o var.o
 
@@ -26,7 +26,7 @@ CXXFLAGS += -std=c++14 -fno-rtti
 
 # optimisation
 
-CXXFLAGS += -O2 -mpopcnt
+CXXFLAGS += -O2 -mpopcnt -mbmi2
 LDFLAGS  += -O2
 
 CXXFLAGS += -flto
