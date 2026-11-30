@@ -26,8 +26,8 @@ CXXFLAGS += -std=c++14 -fno-rtti
 
 # optimisation
 
-CXXFLAGS += -O2 -mpopcnt -mbmi2
-LDFLAGS  += -O2
+CXXFLAGS += -O3 -mpopcnt -mbmi2
+LDFLAGS  += -O3
 
 CXXFLAGS += -flto
 LDFLAGS  += -flto

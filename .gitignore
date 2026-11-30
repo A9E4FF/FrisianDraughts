@@ -10,3 +10,4 @@ scan/tools/selfmatch
 scan/tools/obj/
 scan/tools/*.exe
 scan/gen_data/
+scan/tools/evalbench

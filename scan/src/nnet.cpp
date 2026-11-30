@@ -2,10 +2,15 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstddef>
+#include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
 #include <new>
 
-#if defined(__BMI2__)
+#if defined(__BMI2__) || defined(__x86_64__) || defined(_M_X64)
 #include <immintrin.h>
 #endif
 
@@ -39,6 +44,11 @@ uint8_t Rev8[256];                              // bit reversal of a byte
 uint64_t Promo_Mask[2][2];                      // [turn][0 own men / 1 opponent men] -> bits of the squares one or two steps from promotion
 int  Promo_Id[2][64];                           // [turn][bit position] -> feature id (own: 0..9, opponent: 10..19)
 bool Ready = false;
+
+// tables for the fused fast path (evaluate)
+int  Tri_T[2][256];                             // [turn][raw pext bits] -> sum of 3^k over the view order (reversal for Black built in)
+int  Tri2_T[2][256];                            // the same, times 2 (opponent digit)
+int  King_Row[2][2][64];                        // [turn][own 0 / opponent 1][bit position] -> row of Net::king
 
 inline int popcount (uint64_t b) {
 #if defined(__GNUC__) || defined(__clang__)
@@ -126,6 +136,20 @@ void init() {
          int real = (turn == 0) ? view : 49 - view;
          Promo_Mask[turn][1] |= uint64_t(1) << Sparse[real];
          Promo_Id[turn][Sparse[real]] = 10 + (view - 35);
+      }
+   }
+
+   for (int turn = 0; turn < 2; turn++) {
+      for (int x = 0; x < 256; x++) {
+         int v = (turn == 0) ? x : Rev8[x];
+         Tri_T[turn][x]  = Tri[v];
+         Tri2_T[turn][x] = 2 * Tri[v];
+      }
+      for (int side = 0; side < 2; side++) {
+         for (int i = 0; i < 64; i++) {
+            int d = Dense[i];
+            King_Row[turn][side][i] = (d < 0) ? 0 : 50 * side + ((turn == 0) ? d : 49 - d);
+         }
       }
    }
 
@@ -228,10 +252,193 @@ float Net::forward(const Features & f, float * s_out) const {
    return y;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Fast forward pass.  It must return exactly the same float as forward(), so the order of the
+// additions per lane is the same: bias, the nine windows, the kings; and for the output
+// y = out_bias + mat + wolf + promo..., then out[j] * a[j] for j = 0 .. 31 in that order.
+// What changes: 8 lanes at a time (AVX2, no FMA so that products stay rounded), and lanes whose
+// clipped activation is 0 are skipped (adding +0.0 does not change y).
+// ---------------------------------------------------------------------------------------------
+
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && !defined(NN_NO_SIMD) // NN_NO_SIMD: build without the AVX2 path (for testing)
+
+#define NN_HAVE_AVX2_PATH 1
+
+__attribute__((target("avx2")))
+static float forward_avx2(const Net & n, const Features & f) {
+
+   static_assert(H == 32, "forward_avx2 assumes 32 lanes");
+
+   __m256 s0 = _mm256_loadu_ps(n.bias + 0);
+   __m256 s1 = _mm256_loadu_ps(n.bias + 8);
+   __m256 s2 = _mm256_loadu_ps(n.bias + 16);
+   __m256 s3 = _mm256_loadu_ps(n.bias + 24);
+
+   for (int w = 0; w < Windows; w++) {
+      const float * row = n.table[w][f.window[w]];
+      s0 = _mm256_add_ps(s0, _mm256_loadu_ps(row + 0));
+      s1 = _mm256_add_ps(s1, _mm256_loadu_ps(row + 8));
+      s2 = _mm256_add_ps(s2, _mm256_loadu_ps(row + 16));
+      s3 = _mm256_add_ps(s3, _mm256_loadu_ps(row + 24));
+   }
+
+   for (int i = 0; i < f.nk; i++) {
+      const float * row = n.king[f.king[i]];
+      s0 = _mm256_add_ps(s0, _mm256_loadu_ps(row + 0));
+      s1 = _mm256_add_ps(s1, _mm256_loadu_ps(row + 8));
+      s2 = _mm256_add_ps(s2, _mm256_loadu_ps(row + 16));
+      s3 = _mm256_add_ps(s3, _mm256_loadu_ps(row + 24));
+   }
+
+   float y = n.out_bias + n.mat[f.mat] + n.wolf[f.wolf];
+   for (int i = 0; i < f.np; i++) y += n.promo[f.promo[i]];
+
+   const __m256 zero = _mm256_setzero_ps();
+   const __m256 one  = _mm256_set1_ps(1.0f);
+
+   alignas(32) float prod[H];
+   unsigned mask = 0;
+
+   {
+      __m256 sv[4] = {s0, s1, s2, s3};
+      for (int q = 0; q < 4; q++) {
+         // scalar code: a = s < 0 ? 0 : (s > 1 ? 1 : s)
+         __m256 a = _mm256_min_ps(_mm256_max_ps(sv[q], zero), one);
+         // max/min return the second operand if either is NaN; weights are finite so this is moot
+         _mm256_store_ps(prod + 8 * q, _mm256_mul_ps(_mm256_loadu_ps(n.out + 8 * q), a));
+         // lane is active if s > 0 (a != 0); s == 0 gives a == 0 and product 0 as well
+         mask |= unsigned(_mm256_movemask_ps(_mm256_cmp_ps(sv[q], zero, _CMP_GT_OQ))) << (8 * q);
+      }
+   }
+
+   while (mask != 0) {
+      int j = __builtin_ctz(mask);
+      mask &= mask - 1;
+      y += prod[j];
+   }
+
+   return y;
+}
+
+static bool cpu_has_avx2() {
+   __builtin_cpu_init();
+   return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("bmi2") && __builtin_cpu_supports("popcnt");
+}
+
+static const bool Use_AVX2 = cpu_has_avx2();
+
+#endif
+
+float Net::forward_fast(const Features & f) const {
+#if defined(NN_HAVE_AVX2_PATH)
+   if (Use_AVX2) return forward_avx2(*this, f);
+#endif
+   return forward(f);
+}
+
+
+#if defined(NN_HAVE_AVX2_PATH)
+
+__attribute__((target("avx2,bmi2,popcnt")))
+static float evaluate_avx2(const Net & n, const RawPos & p) {
+
+   static_assert(H == 32, "evaluate_avx2 assumes 32 lanes");
+
+   const int t = p.turn;
+   const uint64_t men[2]   = {p.wm, p.bm};
+   const uint64_t kings[2] = {p.wk, p.bk};
+   const uint64_t own_man = men[t],   opp_man = men[t ^ 1];
+   const uint64_t own_king = kings[t], opp_king = kings[t ^ 1];
+
+   // the nine rows (prefetch-friendly: all addresses are known before the first add)
+   const float * row[Windows];
+   for (int w = 0; w < Windows; w++) {
+      const unsigned own = (unsigned) _pext_u64(own_man, Window_Mask[t][w]);
+      const unsigned opp = (unsigned) _pext_u64(opp_man, Window_Mask[t][w]);
+      row[w] = n.table[w][Tri_T[t][own] + Tri2_T[t][opp]];
+   }
+
+   __m256 s0 = _mm256_loadu_ps(n.bias + 0);
+   __m256 s1 = _mm256_loadu_ps(n.bias + 8);
+   __m256 s2 = _mm256_loadu_ps(n.bias + 16);
+   __m256 s3 = _mm256_loadu_ps(n.bias + 24);
+
+   for (int w = 0; w < Windows; w++) {
+      s0 = _mm256_add_ps(s0, _mm256_loadu_ps(row[w] + 0));
+      s1 = _mm256_add_ps(s1, _mm256_loadu_ps(row[w] + 8));
+      s2 = _mm256_add_ps(s2, _mm256_loadu_ps(row[w] + 16));
+      s3 = _mm256_add_ps(s3, _mm256_loadu_ps(row[w] + 24));
+   }
+
+   // kings: own ones first, then the opponent's, each in increasing bit order (as extract does)
+   for (int side = 0; side < 2; side++) {
+      for (uint64_t b = side ? opp_king : own_king; b != 0; b &= b - 1) {
+         const float * kr = n.king[King_Row[t][side][__builtin_ctzll(b)]];
+         s0 = _mm256_add_ps(s0, _mm256_loadu_ps(kr + 0));
+         s1 = _mm256_add_ps(s1, _mm256_loadu_ps(kr + 8));
+         s2 = _mm256_add_ps(s2, _mm256_loadu_ps(kr + 16));
+         s3 = _mm256_add_ps(s3, _mm256_loadu_ps(kr + 24));
+      }
+   }
+
+   // material, king restriction
+   const int om = std::min(__builtin_popcountll(own_man), Men_Max);
+   const int pm = std::min(__builtin_popcountll(opp_man), Men_Max);
+   const int ok = std::min(__builtin_popcountll(own_king), King_Cap);
+   const int pk = std::min(__builtin_popcountll(opp_king), King_Cap);
+   const int mat = ((om * (King_Cap + 1) + ok) * (Men_Max + 1) + pm) * (King_Cap + 1) + pk;
+
+   const int oc = std::min(std::max(p.count[t], 0), 3);
+   const int pc = std::min(std::max(p.count[1 - t], 0), 3);
+
+   float y = n.out_bias + n.mat[mat] + n.wolf[oc * 4 + pc];
+
+   for (uint64_t b = own_man & Promo_Mask[t][0]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+   for (uint64_t b = opp_man & Promo_Mask[t][1]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+
+   const __m256 zero = _mm256_setzero_ps();
+   const __m256 one  = _mm256_set1_ps(1.0f);
+
+   alignas(32) float prod[H];
+   unsigned mask = 0;
+   const __m256 sv[4] = {s0, s1, s2, s3};
+
+   for (int q = 0; q < 4; q++) {
+      __m256 a = _mm256_min_ps(_mm256_max_ps(sv[q], zero), one);
+      _mm256_store_ps(prod + 8 * q, _mm256_mul_ps(_mm256_loadu_ps(n.out + 8 * q), a));
+      mask |= unsigned(_mm256_movemask_ps(_mm256_cmp_ps(sv[q], zero, _CMP_GT_OQ))) << (8 * q);
+   }
+
+   while (mask != 0) {
+      y += prod[__builtin_ctz(mask)];
+      mask &= mask - 1;
+   }
+
+   return y;
+}
+
+#endif
+
+float Net::evaluate(const RawPos & p) const {
+#if defined(NN_HAVE_AVX2_PATH)
+   if (Use_AVX2) return evaluate_avx2(*this, p);
+#endif
+   Features f;
+   extract(p, f);
+   return forward(f);
+}
+
 Net * net_new() {
-   Net * net = new Net;
-   std::memset(net, 0, sizeof(Net));
-   return net;
+   // 64-byte aligned, so that a table row (128 bytes) covers exactly two cache lines
+   void * mem = nullptr;
+#if defined(_WIN32)
+   mem = _aligned_malloc(sizeof(Net), 64);
+#else
+   if (posix_memalign(&mem, 64, sizeof(Net)) != 0) mem = nullptr;
+#endif
+   if (mem == nullptr) throw std::bad_alloc();
+   std::memset(mem, 0, sizeof(Net));
+   return static_cast<Net *>(mem);
 }
 
 void net_init_material(Net & net) {
@@ -247,6 +454,9 @@ void net_init_material(Net & net) {
    }
 }
 
+// file payload: the members, without the padding that the alignment adds at the end
+static const size_t Net_Bytes = offsetof(Net, out_bias) + sizeof(float);
+
 static const char Magic[8] = {'F', 'N', 'E', 'T', '0', '0', '0', '1'};
 
 bool net_save(const Net & net, const std::string & file_name) {
@@ -257,7 +467,7 @@ bool net_save(const Net & net, const std::string & file_name) {
    int32_t dims[4] = {H, Windows, Configs, Mat_Size};
    bool ok = std::fwrite(Magic, 1, 8, f) == 8
           && std::fwrite(dims, sizeof(int32_t), 4, f) == 4
-          && std::fwrite(&net, sizeof(Net), 1, f) == 1;
+          && std::fwrite(&net, Net_Bytes, 1, f) == 1;
 
    return std::fclose(f) == 0 && ok;
 }
@@ -277,7 +487,7 @@ bool net_load(Net & net, const std::string & file_name, std::string & error) {
      && dims[0] == H && dims[1] == Windows && dims[2] == Configs && dims[3] == Mat_Size;
    if (!ok) { std::fclose(f); error = "\"" + file_name + "\" has a different network size"; return false; }
 
-   ok = std::fread(&net, sizeof(Net), 1, f) == 1;
+   ok = std::fread(&net, Net_Bytes, 1, f) == 1;
    std::fclose(f);
    if (!ok) error = "\"" + file_name + "\" is truncated";
    return ok;
