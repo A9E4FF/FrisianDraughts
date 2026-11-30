@@ -1,3 +1,4 @@
 *.o
 .depend
 scan/src/scan
+scan/tools/difftest
