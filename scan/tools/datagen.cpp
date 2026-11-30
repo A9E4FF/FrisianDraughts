@@ -1,12 +1,13 @@
 // Self-play data generator for training the evaluation.
 //
 //   datagen --out samples.bin --games 1000 --depth 8 --seed 1
+//   datagen --out D:/data/gen1 --processes 9 --games 3000 --depth 8 --seed 100 --openings book.txt
+//     (starts 9 copies of itself; --out is then a prefix, files <out>_<seed>.bin / .log)
 //           [--openings book.txt] [--random-plies 4] [--random-prob 0.05]
 //           [--tt 22] [--max-plies 400] [--adjudicate 6.0]
 //
-// Plays Frisian games of the engine against itself, one process = one thread.
-// Run several processes in parallel with different --seed and --out (see
-// scan/tools/run_datagen.bat / run_datagen.sh).  For every position where the side to move
+// Plays Frisian games of the engine against itself; one process = one search thread.
+// --processes P starts P copies of the program in parallel (Windows and Linux).  For every position where the side to move
 // has no capture (a quiet position) it stores the search score and, after the game, the
 // result, as nn::Sample records.
 //
@@ -28,6 +29,13 @@
 #include <random>
 #include <string>
 #include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 #include "bb_comp.hpp"
 #include "bb_index.hpp"
@@ -58,7 +66,72 @@ struct Settings {
    int tt = 22;
    int max_plies = 400;
    double adjudicate = 6.0;  // |score| in men that decides a game when held for 5 plies
+   int processes = 1;        // > 1: start this many copies of the program (see launch())
+   std::string log;          // write the progress lines to this file instead of the screen
 };
+
+// Start `n` copies of this program, each with its own seed, output file and log file, and wait for
+// them.  One search per process: Scan's search state is global, so processes (not threads) are used.
+// --out is then a prefix: the children write <out>_<seed>.bin and <out>_<seed>.log.
+static int launch(const Settings & set, const std::vector<std::string> & args, const char * self) {
+
+   std::vector<std::string> lines;
+   for (int i = 1; i <= set.processes; i++) {
+      unsigned seed = set.seed + (unsigned) i;
+      std::string line;
+      std::vector<std::string> a;
+      for (size_t k = 0; k < args.size(); k++) {
+         const std::string & x = args[k];
+         if (x == "--processes" || x == "--seed" || x == "--out" || x == "--log") { k++; continue; }
+         a.push_back(x);
+      }
+      a.push_back("--seed");  a.push_back(std::to_string(seed));
+      a.push_back("--out");   a.push_back(set.out + "_" + std::to_string(seed) + ".bin");
+      a.push_back("--log");   a.push_back(set.out + "_" + std::to_string(seed) + ".log");
+      for (const std::string & x : a) line += " \"" + x + "\"";
+      lines.push_back(line);
+   }
+
+   std::cerr << "starting " << set.processes << " processes; progress in " << set.out << "_<seed>.log" << std::endl;
+
+#ifdef _WIN32
+   char exe[MAX_PATH];
+   GetModuleFileNameA(nullptr, exe, MAX_PATH);
+   std::vector<HANDLE> handles;
+   for (const std::string & l : lines) {
+      std::string cmd = "\"" + std::string(exe) + "\"" + l;
+      STARTUPINFOA si; ZeroMemory(&si, sizeof(si)); si.cb = sizeof(si);
+      PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof(pi));
+      std::vector<char> buf(cmd.begin(), cmd.end()); buf.push_back('\0');
+      if (!CreateProcessA(nullptr, buf.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+         std::cerr << "cannot start a process\n";
+         continue;
+      }
+      CloseHandle(pi.hThread);
+      handles.push_back(pi.hProcess);
+   }
+   for (size_t i = 0; i < handles.size(); i += 60) { // WaitForMultipleObjects handles at most 64
+      DWORD n = (DWORD) std::min<size_t>(60, handles.size() - i);
+      WaitForMultipleObjects(n, &handles[i], TRUE, INFINITE);
+   }
+   for (HANDLE h : handles) CloseHandle(h);
+#else
+   int started = 0;
+   for (const std::string & l : lines) {
+      pid_t pid = fork();
+      if (pid == 0) {
+         std::string cmd = "exec \"" + std::string(self) + "\"" + l;
+         execl("/bin/sh", "sh", "-c", cmd.c_str(), (char *) nullptr);
+         _exit(127);
+      }
+      if (pid > 0) started++;
+   }
+   for (int i = 0; i < started; i++) wait(nullptr);
+#endif
+
+   std::cerr << "all processes finished" << std::endl;
+   return 0;
+}
 
 struct Record {
    nn::Sample sample;
@@ -73,6 +146,7 @@ static int result_for(int winner, int turn) { // winner: 0 white, 1 black, -1 dr
 int main(int argc, char * argv[]) {
 
    Settings set;
+   std::vector<std::string> args(argv + 1, argv + argc);
 
    for (int i = 1; i < argc; i++) {
       std::string a = argv[i];
@@ -90,10 +164,16 @@ int main(int argc, char * argv[]) {
       else if (a == "--tt") set.tt = std::atoi(next().c_str());
       else if (a == "--max-plies") set.max_plies = std::atoi(next().c_str());
       else if (a == "--adjudicate") set.adjudicate = std::atof(next().c_str());
+      else if (a == "--processes") set.processes = std::atoi(next().c_str());
+      else if (a == "--log") set.log = next();
       else { std::cerr << "unknown option " << a << "\n"; return 2; }
    }
 
-   if (set.out.empty()) { std::cerr << "usage: datagen --out samples.bin [--games N] [--depth D] [--seed S] [--openings file]\n"; return 2; }
+   if (set.out.empty()) { std::cerr << "usage: datagen --out samples.bin [--games N] [--depth D] [--seed S] [--openings file] [--processes P]\n"; return 2; }
+
+   if (set.processes > 1) return launch(set, args, argv[0]);
+
+   if (!set.log.empty() && std::freopen(set.log.c_str(), "w", stderr) == nullptr) return 1;
 
    // openings
 

@@ -34,13 +34,15 @@ features and 55 ns for the vectors); updating it incrementally per move is the n
 
     make -C scan/tools                      # trainer, datagen, datagen_legacy, ... (add -j)
 
-1. **Round 0 labels** from the original Scan evaluation (needs `tools/legacy/data/eval_frisian`):
+1. **Round 0 labels** from the original Scan evaluation (needs `tools/legacy/data/eval_frisian`; run from that folder):
 
-       python scan/tools/run_datagen.py --exe datagen_legacy --cwd scan/tools/legacy \
-           --openings scan/tools/frisian_book_6-14_60.txt --prefix D:/data/gen0 \
-           --processes 9 --games 3000 --depth 8 --seed 100
+       cd scan/tools/legacy
+       ../datagen_legacy --out D:/data/gen0 --processes 9 --games 3000 --depth 8 --seed 100 \
+           --openings ../frisian_book_6-14_60.txt
 
-   About 1,500 positions per second per process at depth 8 (one game is about 60 stored positions).
+   `--processes P` starts P copies of the program (own seed, files `<out>_<seed>.bin` and `.log`);
+   one process is one search thread.  About 1,500 positions per second per process at depth 8 (one game
+   is about 60 stored positions).  The Windows launcher code (`CreateProcess`) is written but has not been compiled or run yet.
 2. **Train**:
 
        scan/tools/trainer --out new.net --data D:/data/gen0_101.bin --data ... --epochs 10 --threads 8
@@ -48,7 +50,7 @@ features and 55 ns for the vectors); updating it incrementally per move is the n
    `--lambda` mixes the search score (1.0) with the game result (0.0), default 0.75; `--init old.net`
    continues from a net; `--lr`, `--lr-end`, `--scale` are described at the top of `trainer.cpp`.
 3. **Install**: copy `new.net` to `scan/data/eval_frisian.net`.
-4. **Next round**: run `datagen` (not `_legacy`) with `--cwd scan` so the labels come from the new net,
+4. **Next round**: run `datagen` (not `_legacy`) from the `scan` folder so the labels come from the new net,
    train on the new data (optionally plus the old), install, repeat.
 
 `scan/tools/selfmatch` plays the new net against the original evaluation at equal search depth
