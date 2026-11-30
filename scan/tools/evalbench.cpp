@@ -125,6 +125,10 @@ int main(int argc, char * argv[]) {
       static const int Sp[50] = {0,1,2,3,4,6,7,8,9,10,13,14,15,16,17,19,20,21,22,23,26,27,28,29,30,32,33,34,35,36,39,40,41,42,43,45,46,47,48,49,52,53,54,55,56,58,59,60,61,62};
       std::mt19937_64 rg(seed);
       long float_diff = 0, int_diff = 0;
+      nn::Net * n16 = nn::net_new(), * n8 = nn::net_new();
+      nn::net_load(*n16, "data/eval_frisian.net", error); n16->quantize();
+      nn::net_load(*n8, "data/eval_frisian.net", error); n8->quantize8();
+      double d16 = 0, d8 = 0; float max16 = 0, max8 = 0;
       for (int i = 0; i < positions; i++) {
          nn::RawPos p;
          int density = 1 + int(rg() % 4); // sparse and dense boards, many kings
@@ -143,8 +147,11 @@ int main(int argc, char * argv[]) {
          float c = net->forward_fast(f);
          if (std::memcmp(&a, &b, 4) != 0 || std::memcmp(&a, &c, 4) != 0) float_diff++;
          if (std::lround(a * 100.0f) != std::lround(b * 100.0f)) int_diff++;
+         const float e16 = std::fabs(n16->evaluate(p) - a), e8 = std::fabs(n8->evaluate(p) - a);
+         d16 += e16; d8 += e8; max16 = std::max(max16, e16); max8 = std::max(max8, e8);
       }
       std::printf("nncheck: %d positions, %ld float results differ, %ld scores differ\n", positions, float_diff, int_diff);
+      std::printf("quantised vs float on random boards (many kings): int16 mean %.4f max %.4f men, int8 mean %.4f max %.4f men\n", d16 / positions, max16, d8 / positions, max8);
       return (float_diff || int_diff) ? 1 : 0;
    }
 

@@ -81,6 +81,8 @@ struct alignas(64) Net {
    // optional int16 copy of the tables (made by quantize(); not part of the file)
    struct Quant * q = nullptr;
    void quantize ();
+   struct Quant8 * q8 = nullptr;   // int8 tables (made by quantize8(); takes precedence)
+   void quantize8 ();
 
    // forward pass: returns the score in men; if s != nullptr the pre-activation sum is stored there
    float forward (const Features & f, float * s = nullptr) const;

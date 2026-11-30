@@ -31,7 +31,11 @@ void eval_init() {
       std::exit(EXIT_FAILURE);
    }
 
-   G_Net->quantize(); // int16 tables (used when the CPU has AVX2)
+   // quantised tables (used when the CPU has AVX2); env NN_QUANT=0|16|8 selects the precision, default 8
+   const char * qm = std::getenv("NN_QUANT");
+   const int mode = (qm != nullptr) ? std::atoi(qm) : 8;
+   if (mode == 16) G_Net->quantize();
+   else if (mode == 8) G_Net->quantize8();
 }
 
 static inline nn::RawPos raw_pos(const Pos & pos) {
