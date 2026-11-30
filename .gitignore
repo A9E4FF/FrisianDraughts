@@ -2,3 +2,4 @@
 .depend
 scan/src/scan
 scan/tools/difftest
+scan/tools/bookdump
