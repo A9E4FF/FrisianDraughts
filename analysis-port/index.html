@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis: Frisian draughts (two engines)</title>
+<link rel="stylesheet" href="analyse.free.light.css">
+<link rel="stylesheet" href="piece-css/frisianovsky.css">
+<script src="runtime.js"></script>
+<script src="analyse.js"></script>
+</head><body class="brown is2d frisianovsky">
+<main class="analyse"></main>
+<script>
+  window.addEventListener('load', function () {
+    var data = {
+      game: { id: 'synthetic', status: { id: 20, name: 'started' }, player: 'white', turns: 0, startedAtTurn: 0,
+        source: 'import', speed: 'correspondence', variant: { key: 'frisian', name: 'Frisian', board: { key: '100', name: '10x10', size: [10, 10] } },
+        perf: 'correspondence' },
+      player: { color: 'white', user: null }, opponent: { color: 'black', user: null },
+      orientation: 'white', takebackable: false, moretimeable: false, userAnalysis: true, puzzleEditor: false,
+      treeParts: [{ id: '', ply: 0, fen: 'W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20:H0:F1' }],
+      pref: { fullCapture: true, coordSystem: 0 },
+      url: { socket: '' }
+    };
+    window.lidraughtsAnalyse.start({
+      element: document.querySelector('main.analyse'), data: data, userId: null, hunter: false, embed: false,
+      explorer: false, socketSend: function () {}, trans: window.lidraughts.trans({}), i18n: {}, chat: null,
+      initialPly: 0
+    });
+  });
+</script>
+</body></html>
