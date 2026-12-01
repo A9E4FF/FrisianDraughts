@@ -38,7 +38,7 @@ function putEv(engine: 'scan' | 'frisian', key: string, ev: Ev) {
   if (!old || ev.fixed || (!old.fixed && ev.depth >= old.depth)) store[engine][key] = ev;
 }
 
-// ---- Frisian engine worker wrapper (engines/frisian/worker.js) ------------------------------
+// ---- Frisian engine worker wrapper (engines/frisian-fen/worker.js) ------------------------------
 // It takes a move list from the start position and a time limit (ms; 0 = position and legal moves only).
 class FrisianWorker {
   private worker: Worker | null = null;
@@ -109,7 +109,7 @@ function destsOf(legal: any[]): { dests: string, destsUci?: string[] } {
   return maxCaps > 0 ? { dests, destsUci: legal.map(m => uciOf(m.n)) } : { dests };
 }
 
-const rules = new FrisianWorker('engines/frisian/worker.js');
+const rules = new FrisianWorker('engines/frisian-fen/worker.js');
 const pathMoves: Record<string, string[]> = { '': [] };   // tree path -> notation list from the start
 let receiver: ((type: string, data: any) => void) | null = null;
 const queued: Array<[string, any]> = [];
@@ -157,7 +157,7 @@ const localServer = {
 
 // ---- Second engine panel: the Frisian engine next to Scan ---------------------------------------
 const FRISIAN_MS = 3000;
-const analysisWorker = new FrisianWorker('engines/frisian/worker.js');
+const analysisWorker = new FrisianWorker('engines/frisian-fen/worker.js');
 const panel = (() => {
   const el = document.createElement('div');
   el.id = 'frisian-ceval';
@@ -453,7 +453,7 @@ lid.fixedDepth = async (path?: string) => {
   const token = ++fdToken;
   if (scanFixed) scanFixed.stop();
   scanFixed = scanFixed || new ScanFixed('vendor/scan/scan_frisian.wasm.js');
-  fixedWorker = fixedWorker || new FrisianWorker('engines/frisian/worker.js');
+  fixedWorker = fixedWorker || new FrisianWorker('engines/frisian-fen/worker.js');
   progress.depth = depth; progress.running = true;
   progress.scan = [0, jobs.length]; progress.frisian = [0, jobs.length];
   showStatus();
@@ -587,7 +587,7 @@ setInterval(() => { ensureGraphPanel(); renderGraphs(); }, 500);
 // ---- Opening explorer: a local book built from the latest Daily Frisian Arena (fetched from lidraughts.org) ----
 interface BookGame { id: string; white: { name: string, rating: number }; black: { name: string, rating: number }; winner?: string; year: string; moves: string[]; }
 interface BookMove { uci: string; san: string; white: number; draws: number; black: number; rating: number; n: number; }
-const bookWorker = new FrisianWorker('engines/frisian/worker.js');
+const bookWorker = new FrisianWorker('engines/frisian-fen/worker.js');
 const book: Record<string, { moves: Record<string, BookMove>, games: BookGame[] }> = {};
 const bookGames: Record<string, BookGame> = {};
 let bookPromise: Promise<void> | null = null;
