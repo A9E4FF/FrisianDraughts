@@ -1,3 +1,37 @@
+diff --git a/ui/analyse/src/autoShape.ts b/ui/analyse/src/autoShape.ts
+index 3f6c13e..8a32ed9 100644
+--- a/ui/analyse/src/autoShape.ts
++++ b/ui/analyse/src/autoShape.ts
+@@ -59,9 +59,10 @@ export function compute(ctrl: AnalyseCtrl): DrawShape[] {
+   if (ctrl.retro && ctrl.retro.showBadNode()) {
+     return makeShapesFromUci(ctrl.retro.showBadNode().uci, 'paleRed2');
+   }
++  const port = (window as any).lidraughts.frisianBest;
+   if (hovering && hovering.fen === nFen) shapes = shapes.concat(makeShapesFromUci(hovering.uci, 'paleBlue'));
+   if (ctrl.showAutoShapes() && ctrl.showComputer()) {
+-    if (nEval.best) shapes = shapes.concat(makeShapesFromUci(nEval.best, 'paleGreen'));
++    if (nEval.best && !port) shapes = shapes.concat(makeShapesFromUci(nEval.best, 'paleGreen'));
+     if (!hovering) {
+       let nextBest = ctrl.nextNodeBest();
+       const ghostNode = ctrl.node.displayPly && ctrl.node.displayPly !== ctrl.node.ply && ctrl.nodeList.length > 1;
+@@ -76,11 +77,16 @@ export function compute(ctrl: AnalyseCtrl): DrawShape[] {
+         } else if (nCeval)
+           nextBest = nCeval.pvs[0].moves[0];
+       }
++      if (port) {
++        // Port: one arrow per engine, Scan in blue and the Frisian engine in green.
++        const fr = port(ctrl.path);
++        if (fr) shapes = shapes.concat(makeShapesFromUci(fr, 'paleGreen'));
++      }
+       if (nextBest) {
+         const capts = nextBest.split('x').length;
+         shapes = shapes.concat(makeShapesFromUci(nextBest, capts > 4 ? 'paleBlue3' : 'paleBlue', undefined, capts > 4 ? 'paleBlue2' : ''));
+       }
+-      if (!ghostNode && instance.enabled() && nCeval && nCeval.pvs[1] && !(ctrl.threatMode() && nThreat && nThreat.pvs.length > 2)) {
++      if (!port && !ghostNode && instance.enabled() && nCeval && nCeval.pvs[1] && !(ctrl.threatMode() && nThreat && nThreat.pvs.length > 2)) {
+         nCeval.pvs.forEach(function (pv) {
+           if (pv.moves[0] === nextBest) return;
+           const shift = winningChances.povDiff(color, nCeval.pvs[0], pv);
 diff --git a/ui/analyse/src/ctrl.ts b/ui/analyse/src/ctrl.ts
 index 01423d0..5c9a678 100644
 --- a/ui/analyse/src/ctrl.ts
@@ -11,3 +45,75 @@ index 01423d0..5c9a678 100644
        } else this.ceval.stop();
      }
    });
+diff --git a/ui/analyse/src/explorer/explorerView.ts b/ui/analyse/src/explorer/explorerView.ts
+index d160ff5..0346a41 100644
+--- a/ui/analyse/src/explorer/explorerView.ts
++++ b/ui/analyse/src/explorer/explorerView.ts
+@@ -113,6 +113,7 @@ function showGameTable(ctrl: AnalyseCtrl, title: string, games: OpeningGame[]):
+ }
+ 
+ function openGame(ctrl: AnalyseCtrl, gameId: string) {
++  if ((window as any).lidraughts.explorerOpenGame) return (window as any).lidraughts.explorerOpenGame(gameId);
+   const orientation = ctrl.draughtsground.state.orientation,
+   fenParam = ctrl.node.ply > 0 ? ('?fen=' + ctrl.node.fen) : '';
+   let url = '/' + gameId + '/' + orientation + fenParam;
+diff --git a/ui/analyse/src/main.ts b/ui/analyse/src/main.ts
+index 6dc4015..2d409b1 100644
+--- a/ui/analyse/src/main.ts
++++ b/ui/analyse/src/main.ts
+@@ -28,6 +28,8 @@ export function start(opts: AnalyseOpts): AnalyseApi {
+   }
+ 
+   ctrl = new makeCtrl(opts, redraw);
++  // Port: let the page's second-engine layer reach the controller.
++  (window as any).lidraughts.analyseCtrl = ctrl;
+ 
+   const blueprint = view(ctrl);
+   opts.element.innerHTML = '';
+diff --git a/ui/analyse/src/pdnExport.ts b/ui/analyse/src/pdnExport.ts
+index 6041a72..80d4b9e 100644
+--- a/ui/analyse/src/pdnExport.ts
++++ b/ui/analyse/src/pdnExport.ts
+@@ -41,7 +41,7 @@ export function renderFullTxt(ctrl: AnalyseCtrl, fromNode?: boolean): string {
+   if (fromNode) {
+     const fen = ctrl.tree.nodeAtPath(ctrl.path.slice(0, -2)).fen;
+     tags.push(['FEN', toggleCoordinates(fen, ctrl.isAlgebraic())]);
+-  } else if (g.initialFen && g.initialFen !== initialFen)
++  } else if (g.initialFen && (g.initialFen !== initialFen || g.variant.key === 'frisian'))
+     tags.push(['FEN', toggleCoordinates(g.initialFen, ctrl.isAlgebraic())]);
+   if (tags.length)
+     txt = tags.map(function (t) {
+diff --git a/ui/analyse/src/treeView/contextMenu.ts b/ui/analyse/src/treeView/contextMenu.ts
+index d3fe521..de33afa 100644
+--- a/ui/analyse/src/treeView/contextMenu.ts
++++ b/ui/analyse/src/treeView/contextMenu.ts
+@@ -70,6 +70,7 @@ function view(opts: Opts, coords: Coords): VNode {
+     onMainline ? null : action('S', ctrl.trans.noarg('promoteVariation'), () => ctrl.promote(opts.path, false)),
+     onMainline ? null : action('E', ctrl.trans.noarg('makeMainLine'), () => ctrl.promote(opts.path, true)),
+     (ctrl.data.puzzleEditor && node.missingAlts && node.missingAlts.length > 0) ? action('.', 'Expand alternatives', () => ctrl.expandVariations(opts.path)) : null,
++    (window as any).lidraughts.fixedDepth ? action('A', 'Fixed depth analysis from here', () => (window as any).lidraughts.fixedDepth(opts.path)) : null,
+     action('q', ctrl.trans.noarg('deleteFromHere'), () => ctrl.deleteNode(opts.path))
+   ].concat(
+     ctrl.study ? studyView.contextMenu(ctrl.study, opts.path, node) : []
+diff --git a/ui/analyse/src/view.ts b/ui/analyse/src/view.ts
+index 23f2e8f..819b6ba 100644
+--- a/ui/analyse/src/view.ts
++++ b/ui/analyse/src/view.ts
+@@ -222,7 +222,7 @@ function controls(ctrl: AnalyseCtrl) {
+             'data-icon': ''
+           }
+         }) : null,
+-          /*h('button.fbt', {
++          h('button.fbt', {
+             attrs: {
+               title: noarg('openingExplorerAndTablebase'),
+               'data-act': 'explorer',
+@@ -232,7 +232,7 @@ function controls(ctrl: AnalyseCtrl) {
+               hidden: menuIsOpen || !ctrl.explorer.allowed() || !!ctrl.retro,
+               active: ctrl.explorer.enabled()
+             }
+-          }), null*/
++          }),
+           ctrl.ceval.possible && ctrl.ceval.allowed() && !ctrl.isGamebook() ? h('button.fbt', {
+             attrs: {
+               title: noarg('practiceWithComputer'),

@@ -9,6 +9,30 @@ import $ from 'jquery';
 import { start } from 'analyse/main';
 import { piotr } from 'draughts';
 
+// ---- Shared helpers: controller access, notation, per-engine evaluation store -----------------------
+const lid: any = ((window as any).lidraughts = (window as any).lidraughts || {});
+const getCtrl = (): any => lid.analyseCtrl;
+// Notation of a tree node as the engines take it (a single capture is told from a move by its san).
+function notationOfNode(n: { uci: string, san: string }): string {
+  const parts: string[] = [];
+  const uci = n.uci || '';
+  for (let i = 0; i + 1 < uci.length; i += 2) parts.push(uci.substr(i, 2).replace(/^0/, ''));
+  if (parts.length < 2) return '';
+  return ((n.san || '').indexOf('x') >= 0 || parts.length > 2) ? parts.join('x') : parts[0] + '-' + parts[1];
+}
+// Scan takes moves as in Lidraughts' scanProtocol: a plain move or single capture as a-b, longer captures with all squares.
+function scanMove(n: string): string {
+  const p = n.split(/[-x]/);
+  return p.length > 2 ? p.join('x') : p[0] + '-' + p[p.length - 1];
+}
+interface Ev { cp: number; depth: number; best: string; fixed: boolean; }   // cp in men from White's view
+const store: { scan: Record<string, Ev>, frisian: Record<string, Ev> } = { scan: {}, frisian: {} };
+const clampMen = (v: number) => Math.max(-10, Math.min(10, v));
+function putEv(engine: 'scan' | 'frisian', key: string, ev: Ev) {
+  const old = store[engine][key];
+  if (!old || ev.fixed || (!old.fixed && ev.depth >= old.depth)) store[engine][key] = ev;
+}
+
 // ---- Frisian engine worker wrapper (engines/frisian/worker.js) ------------------------------
 // It takes a move list from the start position and a time limit (ms; 0 = position and legal moves only).
 class FrisianWorker {
@@ -53,7 +77,7 @@ const pad = (n: string) => (n.length < 2 ? '0' + n : n);
 function uciOf(n: string): string { return n.split(/[-x]/).map(pad).join(''); }
 function sanOf(n: string): string {
   const cap = n.indexOf('x') >= 0, p = n.split(cap ? 'x' : '-');
-  return p[0] + (cap ? 'x' : '-') + p[p.length - 1];
+  return cap ? p.join('x') : p[0] + '-' + p[p.length - 1];
 }
 
 function fenOf(board: string, turn: string, plies: number): string {
@@ -156,14 +180,16 @@ const setInfo = (state: string) => setF('info', state === 'done' ? 'Depth ' + la
 void panel;
 
 let frisianBusy = false;
-let frisianNext: string[] | null = null;
+let frisianNext: { moves: string[], path: string } | null = null;
+let frisianCur: { key: string, path: string } | null = null;
 
 function frisianRun() {
   if (frisianBusy || !frisianNext) return;
-  const moves = frisianNext;
+  const { moves, path } = frisianNext;
   frisianNext = null;
   frisianBusy = true;
   setInfo('analysing…');
+  const key = moves.join(' ');
   analysisWorker.ask(moves, FRISIAN_MS).then(r => {
     frisianBusy = false;
     if (r && !r.error) {
@@ -172,6 +198,10 @@ function frisianRun() {
       setF('score', (men > 0 ? '+' : '') + (Math.round(men * 10) / 10));
       setF('best', r.engine ? '1. ' + r.engine : '');
       setInfo('done');
+      putEv('frisian', key, { cp: clampMen(men), depth: Number(r.depth), best: r.engine || '', fixed: false });
+      frisianCur = { key, path };
+      const c = getCtrl();
+      if (c && c.path === path) c.setAutoShapes();
     } else {
       setInfo('error: ' + ((r && r.error) || 'no answer'));
     }
@@ -179,18 +209,359 @@ function frisianRun() {
   });
 }
 
-(window as any).lidraughts = (window as any).lidraughts || {};
-// Called by the (patched) controller whenever the engines start on a node; uci list from the root.
-(window as any).lidraughts.frisianAnalyse = (nodes: Array<{ uci: string, san: string }>) => {
-  frisianNext = nodes.map(n => {
-    const parts: string[] = [];
-    for (let i = 0; i + 1 < n.uci.length; i += 2) parts.push(n.uci.substr(i, 2).replace(/^0/, ''));
-    if (parts.length < 2) return '';
-    // A single capture has the same uci as a plain move; the san tells them apart (as in Lidraughts' scanProtocol).
-    return (n.san.indexOf('x') >= 0 || parts.length > 2) ? parts.join('x') : parts[0] + '-' + parts[1];
-  }).filter(Boolean);
+lid.frisianAnalyse = (nodes: Array<{ uci: string, san: string }>) => {
+  const c = getCtrl();
+  frisianNext = { moves: nodes.map(notationOfNode).filter(Boolean), path: c ? c.path : '' };
   frisianRun();
 };
+// One arrow per engine: autoShape.ts asks for the Frisian engine's best move on a path.
+lid.frisianBest = (path: string): string | undefined => {
+  const e = frisianCur && frisianCur.path === path ? store.frisian[frisianCur.key] : undefined;
+  return e && e.best ? e.best : undefined;
+};
 analysisWorker.onReady = () => { setInfo('ready'); frisianRun(); };
+
+
+// ---- Page data (also used when a PDN is imported) ---------------------------------------------------
+const START_FEN = 'W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20:H0:F1';
+lid.makeData = (treeParts: any[], turns: number) => ({
+  game: { id: 'synthetic', status: { id: 20, name: 'started' }, player: turns % 2 ? 'black' : 'white', turns, startedAtTurn: 0,
+    source: 'import', speed: 'correspondence', initialFen: START_FEN,
+    variant: { key: 'frisian', name: 'Frisian', short: 'Frisian', gameType: '40', board: { key: '100', name: '10x10', size: [10, 10] } },
+    perf: 'correspondence' },
+  player: { color: 'white', user: null }, opponent: { color: 'black', user: null },
+  orientation: 'white', takebackable: false, moretimeable: false, userAnalysis: true, puzzleEditor: false,
+  treeParts, pref: { fullCapture: true, coordSystem: 0 }, url: { socket: '' }
+});
+
+// ---- PDN import: the page's own "Import PDN" button posts to /analysis/pdn; answer it locally --------
+const RESULTS = /^(1-0|0-1|2-0|0-2|1-1|1\/2-1\/2|\*)$/;
+function pdnMoves(pdn: string): { moves: string[], fen?: string } {
+  const fenTag = /\[\s*FEN\s+"([^"]*)"\s*\]/i.exec(pdn);
+  let text = pdn.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
+  for (let i = 0; i < 8; i++) text = text.replace(/\([^()]*\)/g, ' ');   // variations are not imported
+  text = text.replace(/\$\d+/g, ' ').replace(/\d+\.(\.\.)?/g, ' ');
+  const moves = text.split(/\s+/).filter(t => /^\d+([-x]\d+)+$/.test(t) && !RESULTS.test(t))
+    .filter(t => t.split(/[-x]/).every(q => +q >= 1 && +q <= 50));
+  return { moves, fen: fenTag ? fenTag[1] : undefined };
+}
+const sameFen = (a: string, b: string) => {
+  const norm = (f: string) => f.replace(/\s+/g, '').replace(/:H\d+/, '').replace(/:F\d+/, '').toUpperCase();
+  return norm(a) === norm(b);
+};
+async function pdnToData(pdn: string): Promise<any> {
+  const { moves: toks, fen } = pdnMoves(pdn);
+  if (fen && !sameFen(fen, START_FEN)) throw new Error('Only games from the standard start position can be imported here');
+  if (!toks.length) throw new Error('No moves found in the PDN');
+  const moves: string[] = [];
+  const parts: any[] = [{ id: '', ply: 0, fen: START_FEN }];
+  let pos = await rules.ask([], 0), path = '';
+  for (const tok of toks) {
+    if (!pos || pos.error || pos.over) break;
+    const sq = tok.split(/[-x]/).map(Number), from = sq[0], to = sq[sq.length - 1];
+    let cand = pos.legal.filter((m: any) => m.from === from && m.to === to);
+    if (cand.length > 1 && sq.length > 2) {
+      const sel = cand.filter((m: any) => sq.slice(1, -1).every(q => m.n.split(/[-x]/).map(Number).indexOf(q) >= 0));
+      if (sel.length) cand = sel;
+    }
+    if (!cand.length) break;
+    const m = cand[0];
+    moves.push(m.n);
+    pos = await rules.ask(moves, 0);
+    const id = id2(from) + id2(to);
+    path += id;
+    pathMoves[path] = moves.slice();
+    parts.push({ id, ply: moves.length, fen: fenOf(pos.board, pos.turn, moves.length), uci: uciOf(m.n), san: sanOf(m.n) });
+  }
+  if (parts.length < 2) throw new Error('The first move of the PDN is not legal in the Frisian start position');
+  const d = destsOf(pos && !pos.over ? pos.legal : []);
+  parts[parts.length - 1].dests = d.dests;
+  if (d.destsUci) parts[parts.length - 1].destsUci = d.destsUci;
+  return lid.makeData(parts, parts.length - 1);
+}
+const origAjax = ($ as any).ajax;
+($ as any).ajax = function (a: any, b?: any) {
+  const o = typeof a === 'string' ? Object.assign({}, b, { url: a }) : a;
+  if (o && o.url === '/analysis/pdn') {
+    const dfd = ($ as any).Deferred();
+    pdnToData(String(o.data && o.data.pdn || '')).then(data => {
+      if (o.success) o.success(data);
+      dfd.resolve(data);
+    }, err => {
+      console.log(err);
+      if (o.error) o.error(err);
+      dfd.reject(err);
+      const box = document.getElementById('pg-status');
+      if (box) box.textContent = 'PDN import failed: ' + (err && err.message || err);
+    });
+    return dfd.promise();
+  }
+  if (o && typeof o.url === 'string' && o.url.indexOf('/explorer') === 0 && lid.explorerAjax) return lid.explorerAjax(o);
+  return origAjax.apply(this, arguments);
+};
+
+// ---- Fixed depth analysis and the two eval graphs --------------------------------------------------
+const SCAN_START = 'Wbbbbbbbbbbbbbbbbbbbbeeeeeeeeeewwwwwwwwwwwwwwwwwwww';
+const SCAN_INFO = /^info depth=(\d+) mean-depth=\S+ score=(\S+) nodes=(\d+) (?:time=\S+ )?(?:nps=\S+ )?pv="?([0-9\-xX\s]+)"?/;
+class ScanFixed {
+  private w: Worker;
+  private cb: ((line: string) => void) | null = null;
+  constructor(url: string) {
+    this.w = new Worker(url);
+    this.w.onmessage = (e: MessageEvent) => { if (this.cb) this.cb(String(e.data)); };
+    ['hub', 'set-param name=tt-size value=22', 'set-param name=variant value=frisian', 'set-param name=bb-size value=3', 'init']
+      .forEach(c => this.w.postMessage(c));
+  }
+  analyse(moves: string[], depth: number): Promise<Ev | null> {
+    return new Promise(resolve => {
+      let last: Ev | null = null;
+      const timer = setTimeout(() => this.w.postMessage('stop'), 120000);
+      this.cb = (line: string) => {
+        if (line.indexOf('done') === 0) { clearTimeout(timer); this.cb = null; resolve(last); return; }
+        const m = SCAN_INFO.exec(line);
+        if (!m) return;
+        const sc = parseFloat(m[2]) * (moves.length % 2 ? -1 : 1);
+        last = { cp: clampMen(sc), depth: parseInt(m[1], 10), best: m[4].trim().split(/\s+/)[0], fixed: true };
+      };
+      this.w.postMessage('pos pos=' + SCAN_START + (moves.length ? ' moves="' + moves.map(scanMove).join(' ') + '"' : ''));
+      this.w.postMessage('level depth=' + depth);
+      this.w.postMessage('go analyze');
+    });
+  }
+  stop() { this.w.postMessage('stop'); }
+}
+// The Frisian engine takes a time limit only, so a depth is reached by searching longer until it reports that depth.
+async function frisianToDepth(w: FrisianWorker, moves: string[], depth: number): Promise<Ev | null> {
+  let ms = 250, r: any = null;
+  for (;;) {
+    r = await w.ask(moves, ms);
+    if (!r || r.error) return null;
+    if (r.depth >= depth || r.over || ms >= 32000) break;
+    ms *= 2;
+  }
+  return { cp: clampMen(((r.turn === 'w' ? 1 : -1) * r.score) / 100), depth: Number(r.depth), best: r.engine || '', fixed: true };
+}
+
+let scanFixed: ScanFixed | null = null;
+let fixedWorker: FrisianWorker | null = null;
+let fdToken = 0;
+const progress = { scan: [0, 0], frisian: [0, 0], depth: 0, running: false };
+const statusEl = () => document.getElementById('pg-status');
+function showStatus() {
+  const el = statusEl();
+  if (!el) return;
+  el.textContent = progress.running || progress.scan[1]
+    ? 'Depth ' + progress.depth + ' · Scan ' + progress.scan[0] + '/' + progress.scan[1] + ' · Frisian ' + progress.frisian[0] + '/' + progress.frisian[1] + (progress.running ? '' : ' · finished')
+    : '';
+}
+lid.fixedDepth = async (path?: string) => {
+  const c = getCtrl();
+  if (!c) return;
+  const inp = document.getElementById('pg-depth') as HTMLInputElement | null;
+  const depth = Math.max(1, Math.min(40, parseInt(inp ? inp.value : '12', 10) || 12));
+  const list: any[] = c.tree.getNodeList(path || '');
+  let last = list[list.length - 1];
+  while (last.children && last.children.length) { last = last.children[0]; list.push(last); }
+  const first = path ? c.tree.getNodeList(path).length - 1 : 0;
+  const jobs: string[][] = [];
+  for (let i = first; i < list.length; i++) jobs.push(list.slice(1, i + 1).map(notationOfNode));
+  const token = ++fdToken;
+  if (scanFixed) scanFixed.stop();
+  scanFixed = scanFixed || new ScanFixed('vendor/scan/scan_frisian.wasm.js');
+  fixedWorker = fixedWorker || new FrisianWorker('engines/frisian/worker.js');
+  progress.depth = depth; progress.running = true;
+  progress.scan = [0, jobs.length]; progress.frisian = [0, jobs.length];
+  showStatus();
+  const run = async (engine: 'scan' | 'frisian') => {
+    for (const moves of jobs) {
+      if (token !== fdToken) return;
+      const key = moves.join(' ');
+      const have = store[engine][key];
+      if (!(have && have.fixed && have.depth >= depth)) {
+        const ev = engine === 'scan' ? await scanFixed!.analyse(moves, depth) : await frisianToDepth(fixedWorker!, moves, depth);
+        if (token !== fdToken) return;
+        if (ev) putEv(engine, key, ev);
+      }
+      progress[engine][0]++;
+      showStatus();
+      renderGraphs(true);
+    }
+  };
+  await Promise.all([run('scan'), run('frisian')]);
+  if (token === fdToken) { progress.running = false; showStatus(); }
+};
+function stopFixed() { fdToken++; progress.running = false; if (scanFixed) scanFixed.stop(); showStatus(); }
+
+const graphCss = document.createElement('style');
+graphCss.textContent = `
+#port-graphs { margin-top: 12px; font-size: 13px; }
+#port-graphs .pg-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+#port-graphs input { width: 56px; }
+#port-graphs .pg-title { display: flex; justify-content: space-between; opacity: .8; margin: 6px 0 2px; }
+#port-graphs svg { width: 100%; height: 110px; display: block; background: rgba(127,127,127,.12); border-radius: 4px; cursor: pointer; }
+#port-graphs .pg-status { opacity: .8; }
+`;
+document.head.appendChild(graphCss);
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+let graphSig = '';
+function mainlineList(): any[] {
+  const c = getCtrl();
+  const out: any[] = [];
+  if (!c) return out;
+  let n = c.tree.root;
+  out.push(n);
+  while (n.children && n.children.length) { n = n.children[0]; out.push(n); }
+  return out;
+}
+function liveScan(n: any): Ev | null {
+  const ce = n.ceval;
+  if (!ce) return null;
+  const cp = ce.win !== undefined && ce.win !== null ? (ce.win > 0 ? 10 : -10) : (ce.cp !== undefined ? clampMen(ce.cp / 100) : null);
+  if (cp === null) return null;
+  return { cp, depth: ce.depth || 0, best: ce.pvs && ce.pvs[0] && ce.pvs[0].moves ? ce.pvs[0].moves[0] : '', fixed: false };
+}
+function drawGraph(svg: Element, pts: (Ev | null)[], cur: number, color: string) {
+  const W = 600, H = 110, pad = 8, n = pts.length;
+  const x = (i: number) => pad + (n > 1 ? i * (W - 2 * pad) / (n - 1) : (W - 2 * pad) / 2);
+  const y = (v: number) => H / 2 - Math.tanh(v / 3) * (H / 2 - 8);
+  let html = '<line x1="0" x2="' + W + '" y1="' + H / 2 + '" y2="' + H / 2 + '" stroke="currentColor" stroke-opacity=".35"/>';
+  let d = '', area = '';
+  pts.forEach((p, i) => { if (p) { d += (d && pts[i - 1] ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.cp).toFixed(1); } });
+  pts.forEach((p, i) => { if (p) area += (area ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.cp).toFixed(1); });
+  if (area) html += '<path d="' + area + 'L' + x(n - 1).toFixed(1) + ' ' + H / 2 + 'L' + x(0).toFixed(1) + ' ' + H / 2 + 'Z" fill="' + color + '" fill-opacity=".12"/>';
+  if (d) html += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2"/>';
+  pts.forEach((p, i) => {
+    if (!p) return;
+    html += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.cp).toFixed(1) + '" r="' + (p.fixed ? 3 : 2) + '" fill="' + color + '"><title>ply ' + i + ': ' + (p.cp > 0 ? '+' : '') + p.cp.toFixed(2) + ' at depth ' + p.depth + (p.best ? ', best ' + p.best : '') + '</title></circle>';
+  });
+  if (cur >= 0 && cur < n) html += '<line x1="' + x(cur).toFixed(1) + '" x2="' + x(cur).toFixed(1) + '" y1="0" y2="' + H + '" stroke="currentColor" stroke-opacity=".7" stroke-dasharray="3 3"/>';
+  (svg as any).setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML = html;
+  (svg as any).__n = n;
+}
+function renderGraphs(force?: boolean) {
+  const c = getCtrl();
+  const host = document.getElementById('pg-scan');
+  if (!c || !host) return;
+  const list = mainlineList();
+  const curIdx = Math.max(0, list.findIndex(n => n === c.node));
+  const scan: (Ev | null)[] = [], fr: (Ev | null)[] = [];
+  const keys: string[] = [];
+  list.forEach((n, i) => {
+    keys.push(i ? keys[i - 1] + (keys[i - 1] ? ' ' : '') + notationOfNode(n) : '');
+    scan.push(store.scan[keys[i]] || liveScan(n));
+    fr.push(store.frisian[keys[i]] || null);
+  });
+  const sig = [curIdx, scan.map(e => e ? e.cp + '/' + e.depth : '-').join(','), fr.map(e => e ? e.cp + '/' + e.depth : '-').join(',')].join('|');
+  if (sig === graphSig && !force) return;
+  graphSig = sig;
+  drawGraph(host, scan, curIdx, '#2f6fbf');
+  drawGraph(document.getElementById('pg-frisian')!, fr, curIdx, '#2f9f5f');
+}
+function ensureGraphPanel() {
+  const under = document.querySelector('.analyse__underboard');
+  if (!under || document.getElementById('port-graphs')) return;
+  const box = document.createElement('div');
+  box.id = 'port-graphs';
+  box.innerHTML =
+    '<div class="pg-head"><label>Fixed depth <input id="pg-depth" type="number" min="1" max="40" value="12"></label>' +
+    '<button id="pg-run" class="button button-thin" type="button">Analyse mainline</button><button id="pg-stop" class="button button-thin" type="button">Stop</button>' +
+    '<span id="pg-status" class="pg-status"></span></div><div id="pg-explorer" class="pg-status"></div>' +
+    '<div class="pg-title"><span>Scan 3.1</span><span>eval in men, White up</span></div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg>' +
+    '<div class="pg-title"><span>Frisian engine</span><span>eval in men, White up</span></div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg>';
+  under.appendChild(box);
+  (document.getElementById('pg-run') as HTMLElement).onclick = () => lid.fixedDepth('');
+  (document.getElementById('pg-stop') as HTMLElement).onclick = stopFixed;
+  const click = (e: MouseEvent) => {
+    const svg = e.currentTarget as SVGSVGElement, n = (svg as any).__n || 0, c = getCtrl();
+    if (!c || n < 1) return;
+    const r = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width * 600 - 8) / (584 / Math.max(1, n - 1)))));
+    c.jumpToIndex(i - 1);
+    c.redraw();
+  };
+  (document.getElementById('pg-scan') as any).onclick = click;
+  (document.getElementById('pg-frisian') as any).onclick = click;
+  graphSig = '';
+  showStatus();
+  const ex = document.getElementById('pg-explorer'); if (ex) ex.textContent = bookInfo;
+}
+setInterval(() => { ensureGraphPanel(); renderGraphs(); }, 500);
+
+
+// ---- Opening explorer: a local book built from the latest Daily Frisian Arena (fetched from lidraughts.org) ----
+interface BookGame { id: string; white: { name: string, rating: number }; black: { name: string, rating: number }; winner?: string; year: string; moves: string[]; }
+interface BookMove { uci: string; san: string; white: number; draws: number; black: number; rating: number; n: number; }
+const bookWorker = new FrisianWorker('engines/frisian/worker.js');
+const book: Record<string, { moves: Record<string, BookMove>, games: BookGame[] }> = {};
+const bookGames: Record<string, BookGame> = {};
+let bookPromise: Promise<void> | null = null;
+let bookInfo = '';
+const fenKey = (f: string) => f.replace(/:H\d+/, '').replace(/:F\d+/, '');
+async function loadBook(): Promise<void> {
+  const info = (t: string) => { bookInfo = t; const el = document.getElementById('pg-explorer'); if (el) el.textContent = t; };
+  info('Explorer: loading the latest Daily Frisian Arena from lidraughts.org…');
+  const list = await fetch('https://lidraughts.org/api/tournament', { headers: { Accept: 'application/json' } }).then(r => r.json());
+  const arenas = ((list.finished || []) as any[]).concat(list.started || []).filter(t => /daily frisian arena/i.test(t.fullName || ''))
+    .sort((a, b) => b.startsAt - a.startsAt);
+  if (!arenas.length) throw new Error('no Daily Frisian Arena found');
+  const arena = arenas[0];
+  const text = await fetch('https://lidraughts.org/api/tournament/' + arena.id + '/games?moves=true&clocks=false&evals=false&opening=false',
+    { headers: { Accept: 'application/x-ndjson' } }).then(r => r.text());
+  const games: BookGame[] = text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l)).filter(g => g.moves).map(g => ({
+    id: g.id, winner: g.winner, year: String(new Date(g.createdAt).getFullYear()), moves: String(g.moves).trim().split(/\s+/),
+    white: { name: (g.players.white.user || {}).name || 'Anonymous', rating: g.players.white.rating || 0 },
+    black: { name: (g.players.black.user || {}).name || 'Anonymous', rating: g.players.black.rating || 0 }
+  }));
+  let done = 0;
+  for (const g of games) {
+    bookGames[g.id] = g;
+    const played: string[] = [];
+    let pos = await bookWorker.ask([], 0);
+    for (const tok of g.moves) {
+      if (!pos || pos.error || pos.over) break;
+      const sq = tok.split(/[-x]/).map(Number), from = sq[0], to = sq[sq.length - 1];
+      let cand = pos.legal.filter((m: any) => m.from === from && m.to === to);
+      if (cand.length > 1 && sq.length > 2) {
+        const sel = cand.filter((m: any) => sq.slice(1, -1).every(q => m.n.split(/[-x]/).map(Number).indexOf(q) >= 0));
+        if (sel.length) cand = sel;
+      }
+      if (!cand.length) break;
+      const m = cand[0], key = fenKey(fenOf(pos.board, pos.turn, played.length));
+      const entry = book[key] = book[key] || { moves: {}, games: [] };
+      const uci = uciOf(m.n);
+      const bm = entry.moves[uci] = entry.moves[uci] || { uci, san: sanOf(m.n), white: 0, draws: 0, black: 0, rating: 0, n: 0 };
+      if (g.winner === 'white') bm.white++; else if (g.winner === 'black') bm.black++; else bm.draws++;
+      bm.rating += (g.white.rating + g.black.rating) / 2; bm.n++;
+      if (entry.games.indexOf(g) < 0) entry.games.push(g);
+      played.push(m.n);
+      pos = await bookWorker.ask(played, 0);
+    }
+    info('Explorer: indexing ' + (++done) + '/' + games.length + ' games…');
+  }
+  info('Explorer data: ' + arena.fullName + ', ' + new Date(arena.startsAt).toISOString().slice(0, 10) + ', ' + games.length + ' games');
+}
+lid.explorerAjax = (o: any) => {
+  const dfd = ($ as any).Deferred();
+  bookPromise = bookPromise || loadBook();
+  bookPromise.then(() => {
+    const fen = String(o.data && o.data.fen || '');
+    const e = book[fenKey(fen)];
+    const moves = e ? Object.keys(e.moves).map(k => e.moves[k]).sort((a, b) => (b.n - a.n)).map(m => ({
+      uci: m.uci, san: m.san, white: m.white, draws: m.draws, black: m.black, averageRating: Math.round(m.rating / m.n) })) : [];
+    const topGames = e ? e.games.slice(0, 4).map(g => ({ id: g.id, white: g.white, black: g.black, winner: g.winner, year: g.year })) : [];
+    dfd.resolve({ moves, topGames, recentGames: [] });
+  }, err => { bookPromise = null; console.log('explorer failed', err); dfd.reject(err); });
+  return dfd.promise();
+};
+// Clicking a game in the explorer loads it into the board instead of opening lidraughts.org.
+lid.explorerOpenGame = (id: string) => {
+  const g = bookGames[id], c = getCtrl();
+  if (!g || !c) return;
+  let pdn = '';
+  g.moves.forEach((m, i) => { pdn += (i % 2 ? '' : (i / 2 + 1) + '. ') + m + ' '; });
+  c.changePdn(pdn);
+};
 
 (window as any).lidraughtsAnalyse = { start };
