@@ -1,15 +1,12 @@
-# Self-play data run: Stopped before the end
+# Timed matches against Scan
 
-Last update: **2026-12-01 12:18** (UTC+0100). Started 2026-12-01 09:44. Updated every 5 minutes while the run lasts.
+Last update: **2026-12-01 12:24** (UTC+0100). Updated every 5 minutes.
 
-| Positions | Rate, last 5 min | Final total | Time left | Games |
-|---|---|---|---|---|
-| 15,717,361 | 1,313/s | 15,717,361 | 0h 00m | 222,827 |
+| Match vs Scan | State | Games | Won / drawn / lost | Score | Elo (about 95%) | Invalid |
+|---|---|---|---|---|---|---|
+| Continued net | running | 56/500 | 9 / 34 / 13 | 46.4% | -25 (-83 to +32) | 0 |
+| Scratch net | waiting | 0/500 |  |  |  | 0 |
 
-![Positions written over time](chart.svg)
+0.5 s per move, 8 games in parallel on a 6-core PC, 250 book openings with both colours. Results are from the new net's side. The interval is approximate.
 
-| Depth | Games | Positions | White wins | Draws | Black wins |
-|---|---|---|---|---|---|
-| 10 | 74,072 | 5,208,720 | 37.9% | 24.3% | 37.8% |
-| 11 | 74,631 | 5,304,178 | 36.8% | 26.5% | 36.6% |
-| 12 | 74,124 | 5,204,463 | 36.2% | 27.7% | 36.2% |
+The self-play data run is over; its last summary is in [selfplay.md](selfplay.md).
