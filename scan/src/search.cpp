@@ -474,6 +474,27 @@ static double lerp(double mg, double eg, double phase) {
    return mg + (eg - mg) * phase;
 }
 
+Search_Tune G_Tune;
+
+bool search_tune_set(const std::string & list) {
+   std::stringstream ss(list);
+   std::string item;
+   while (std::getline(ss, item, ',')) {
+      if (item.empty()) continue;
+      size_t eq = item.find('=');
+      if (eq == std::string::npos) return false;
+      std::string k = item.substr(0, eq);
+      int v = std::stoi(item.substr(eq + 1));
+      if (false) {}
+#define T(name) else if (k == #name) G_Tune.name = v;
+      T(lmr_depth) T(lmr_pv_j) T(lmr_cut_j) T(lmr_red2_j) T(lmr_red3_j) T(lmr_red3_d)
+      T(pc_depth) T(pc_margin) T(pc_pct) T(fut_depth) T(fut_margin) T(hist_shift)
+#undef T
+      else return false;
+   }
+   return true;
+}
+
 void Search_Input::init() {
 
    move = true;
@@ -1138,13 +1159,13 @@ Score Search_Local::search(const Node & node, Score alpha, Score beta, Depth dep
 
    if (local.prune
     && !local.pv_node
-    && local.depth >= 3
+    && local.depth >= G_Tune.pc_depth
     && score::is_eval(local.beta)
     ) {
 
-      Score margin = Score(local.depth * 10);
+      Score margin = Score(local.depth * G_Tune.pc_margin);
       Score new_beta = local.beta + margin;
-      Depth new_depth = Depth(local.depth * 40 / 100);
+      Depth new_depth = Depth(local.depth * G_Tune.pc_pct / 100);
 
       Line new_pv;
       Score sc = search(node, new_beta - Score(1), new_beta, new_depth, local.ply + Ply(1), false, move::None, new_pv);
@@ -1206,6 +1227,9 @@ void Search_Local::move_loop(Local & local) {
    local.i = 0;
    local.j = 0;
 
+   bool fut_done = false;
+   Score fut_eval = Score(0);
+
    while (local.score < local.beta && local.i < local.list.size()) {
 
       int searched_size = local.j;
@@ -1226,6 +1250,18 @@ void Search_Local::move_loop(Local & local) {
       // search move
 
       Move mv = local.list[local.i++];
+
+      if (G_Tune.fut_depth != 0
+       && !local.pv_node
+       && local.j != 0
+       && local.depth <= G_Tune.fut_depth
+       && score::is_eval(local.alpha)
+       && !move::is_capture(mv, local.node())
+       && !move::is_promotion(mv, local.node())
+       ) { // futility pruning of late quiet moves
+         if (!fut_done) { fut_eval = eval(local.node()); fut_done = true; }
+         if (fut_eval + Score(G_Tune.fut_margin * local.depth) <= local.alpha) continue;
+      }
 
       if (mv != local.skip_move) {
 
@@ -1428,12 +1464,13 @@ Depth Search_Local::reduce(Move mv, const Local & local) { // LMR
 
    const Node & node = local.node();
 
-   if (local.depth >= 2
-    && local.j >= (local.pv_node ? 3 : 1)
+   if (local.depth >= G_Tune.lmr_depth
+    && local.j >= (local.pv_node ? G_Tune.lmr_pv_j : G_Tune.lmr_cut_j)
     && !move::is_capture  (mv, node)
     && !move::is_promotion(mv, node)
     ) {
-      red = (!local.pv_node && local.j >= 4) ? 2 : 1;
+      red = (!local.pv_node && local.j >= G_Tune.lmr_red2_j) ? 2 : 1;
+      if (!local.pv_node && local.j >= G_Tune.lmr_red3_j && local.depth >= G_Tune.lmr_red3_d) red = 3;
    }
 
    return Depth(red);

@@ -115,6 +115,26 @@ public:
    double time    () const;
 };
 
+// search parameters (defaults = shipped behaviour; tools/timematch and searchbench can override them)
+
+struct Search_Tune {
+   int lmr_depth     {2};   // LMR: minimum depth
+   int lmr_pv_j      {3};   // LMR: first reduced move index in PV nodes
+   int lmr_cut_j     {1};   // LMR: first reduced move index in other nodes
+   int lmr_red2_j    {4};   // LMR: reduce by 2 from this move index (non-PV)
+   int lmr_red3_j    {99};  // LMR: reduce by 3 from this move index (non-PV)
+   int lmr_red3_d    {6};   // LMR: ... and only at this depth or more
+   int pc_depth      {3};   // multi-cut/ProbCut: minimum depth
+   int pc_margin     {10};  // margin per depth
+   int pc_pct        {40};  // reduced depth, percent of depth
+   int fut_depth     {0};   // futility pruning of quiet moves up to this depth (0 = off)
+   int fut_margin    {50};  // margin per depth
+   int hist_shift    {5};   // history update rate (smaller = more adaptive)
+};
+
+extern Search_Tune G_Tune;
+bool search_tune_set(const std::string & list); // "name=value,name=value"; false on unknown name
+
 // functions
 
 void search (Search_Output & so, const Node & node, const Search_Input & si);

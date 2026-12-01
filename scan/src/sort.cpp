@@ -7,6 +7,7 @@
 #include "libmy.hpp"
 #include "list.hpp"
 #include "move.hpp"
+#include "search.hpp"
 #include "sort.hpp"
 
 // constants
@@ -14,7 +15,6 @@
 const int Prob_Bit   {12};
 const int Prob_One   {1 << Prob_Bit};
 const int Prob_Half  {1 << (Prob_Bit - 1)};
-const int Prob_Shift {5}; // smaller => more adaptive
 
 // variables
 
@@ -28,12 +28,12 @@ void sort_clear() {
 
 void good_move(Move mv, const Pos & pos) {
    Move_Index index = move::index(mv, pos);
-   G_Hist[index] += (Prob_One - G_Hist[index]) >> Prob_Shift;
+   G_Hist[index] += (Prob_One - G_Hist[index]) >> G_Tune.hist_shift;
 }
 
 void bad_move(Move mv, const Pos & pos) {
    Move_Index index = move::index(mv, pos);
-   G_Hist[index] -= G_Hist[index] >> Prob_Shift;
+   G_Hist[index] -= G_Hist[index] >> G_Tune.hist_shift;
 }
 
 void sort_moves(List & list, const Pos & pos, Move_Index tt_move) {
