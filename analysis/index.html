@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frisian analysis: Scan vs Frisian engine</title>
+<link rel="stylesheet" href="analysis.css">
+</head>
+<body>
+<header class="top">
+  <h1>Frisian analysis</h1>
+  <span class="sub">Two engines, same position, side by side</span>
+</header>
+
+<main class="layout">
+  <section class="board-col">
+    <div class="board-wrap">
+      <div class="evalbar" id="evalbar"><div class="evalfill" id="evalfill"></div></div>
+      <div class="board" id="board"></div>
+    </div>
+    <div class="controls">
+      <label>Position (Lidraughts FEN)
+        <input id="fen" type="text" spellcheck="false">
+      </label>
+      <div class="row">
+        <button id="btn-set" type="button">Set position</button>
+        <label>Depth <input id="depth" type="number" min="1" max="30" value="14"></label>
+        <button id="btn-go" type="button" class="primary">Analyse</button>
+        <button id="btn-stop" type="button">Stop</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+  </section>
+
+  <section class="side-col">
+    <div class="engine" id="eng-scan">
+      <div class="eng-head"><span class="eng-name">Scan 3.1 (Lidraughts build)</span><span class="eng-state" data-state>idle</span></div>
+      <div class="eng-meta"><span>depth <b data-depth>-</b></span><span>score <b data-score>-</b></span><span>nodes <b data-nodes>-</b></span></div>
+      <ol class="pv" data-pv></ol>
+    </div>
+    <div class="engine" id="eng-frisian">
+      <div class="eng-head"><span class="eng-name">Frisian engine</span><span class="eng-state" data-state>idle</span></div>
+      <div class="eng-meta"><span>depth <b data-depth>-</b></span><span>score <b data-score>-</b></span><span>nodes <b data-nodes>-</b></span></div>
+      <ol class="pv" data-pv></ol>
+    </div>
+    <div class="compare" id="compare">
+      <h2>Eval comparison</h2>
+      <table>
+        <tr><th>Scan</th><td id="cmp-scan">-</td></tr>
+        <tr><th>Frisian</th><td id="cmp-frisian">-</td></tr>
+        <tr><th>Difference</th><td id="cmp-diff">-</td></tr>
+      </table>
+      <p class="note">Scores are shown from White's view in pawns. Each engine reports from the side to move, and the page converts them.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  Engines: Scan 3.1 by Fabien Letouzey (GPL-3.0), WebAssembly build taken from Lidraughts (AGPL-3.0). Source for this page: this repository, folder <code>analysis/</code>. Licence texts are in <code>analysis/engines/</code>.
+</footer>
+
+<script src="analysis.js"></script>
+</body>
+</html>
