@@ -46,6 +46,7 @@ features and 55 ns for the vectors); updating it incrementally per move is the n
    `--depth-max D` picks a random depth from `--depth` to D for each game, and `--hours H` starts no new
    game after H hours (on Windows the PC is also kept from idle sleep while datagen runs).  To follow a run,
    `python scan/tools/dashboard.py <folder with gen_*.log>` writes `dashboard.html` there every 5 minutes.
+   `publish_dashboard.py <run folder> <git checkout>` uploads it to that checkout's branch on the same schedule.
 
 2. **Train**:
 
