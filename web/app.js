@@ -241,6 +241,7 @@
         var cell = document.createElement('span');
         cell.className = 'mv' + (h && h.by === 'engine' ? ' engine' : '');
         cell.textContent = h ? h.n : '';
+        if (h && h.by === 'you') cell.className += ' you';
         movesEl.appendChild(cell);
       }
     }
