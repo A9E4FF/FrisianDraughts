@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Analysis board • Frisian draughts, two engines</title>
-<link rel="stylesheet" href="css/lidraughts.analyse.css?v=20261201214110">
-<link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css?v=20261201214110">
-<script src="i18n.js?v=20261201214110"></script>
-<script src="runtime.js?v=20261201214110"></script>
-<script src="analyse.js?v=20261201214110"></script>
+<link rel="stylesheet" href="css/lidraughts.analyse.css?v=20261201215711">
+<link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css?v=20261201215711">
+<script src="i18n.js?v=20261201215711"></script>
+<script src="runtime.js?v=20261201215711"></script>
+<script src="analyse.js?v=20261201215711"></script>
 </head>
 <body class="light brown coords-1" data-theme="light" style="--zoom:100">
 <header id="top">
@@ -69,19 +69,10 @@
     var li = window.lidraughts;
     try {
     if (!window.lidraughtsAnalyse || !window.lidraughtsLocalServer) throw new Error('analyse.js did not load completely (cached copy?). Reload with Ctrl+F5.');
-    var data = {
-      game: { id: 'synthetic', status: { id: 20, name: 'started' }, player: 'white', turns: 0, startedAtTurn: 0,
-        source: 'import', speed: 'correspondence', variant: { key: 'frisian', name: 'Frisian', short: 'Frisian', board: { key: '100', name: '10x10', size: [10, 10] } },
-        perf: 'correspondence' },
-      player: { color: 'white', user: null }, opponent: { color: 'black', user: null },
-      orientation: 'white', takebackable: false, moretimeable: false, userAnalysis: true, puzzleEditor: false,
-      treeParts: [{ id: '', ply: 0, fen: 'W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20:H0:F1' }],
-      pref: { fullCapture: true, coordSystem: 0 },
-      url: { socket: '' }
-    };
+    var data = li.makeData([{ id: '', ply: 0, fen: 'W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20:H0:F1' }], 0);
     var api = window.lidraughtsAnalyse.start({
       element: document.querySelector('main.analyse'), data: data, userId: null, hunter: false, embed: false,
-      explorer: false, socketSend: window.lidraughtsLocalServer.send, trans: li.trans(window.lidraughtsI18n), i18n: window.lidraughtsI18n, chat: null,
+      explorer: { endpoint: '/explorer', tablebaseEndpoint: '/tb' }, socketSend: window.lidraughtsLocalServer.send, trans: li.trans(window.lidraughtsI18n), i18n: window.lidraughtsI18n, chat: null,
       initialPly: 0,
       $side: window.$('.analyse__side').clone(), $underboard: window.$('.analyse__underboard').clone()
     });
