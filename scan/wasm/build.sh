@@ -16,7 +16,7 @@ em++ -std=c++14 -O2 -fno-rtti -fexceptions -DNDEBUG -w \
   -sENVIRONMENT=web,worker \
   -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 -sINITIAL_MEMORY=134217728 \
   -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString \
-  -sEXPORTED_FUNCTIONS=_analyze,_analyze_nobook,_geometry,_malloc,_free \
+  -sEXPORTED_FUNCTIONS=_analyze,_analyze_nobook,_analyze_fen,_geometry,_malloc,_free \
   --preload-file "$SRC/../data/book_frisian@/data/book_frisian" \
   --preload-file "$SRC/../data/eval_frisian.net@/data/eval_frisian.net" \
   -o "$OUT/engine.js"

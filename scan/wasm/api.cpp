@@ -15,6 +15,7 @@
 #include "../src/book.hpp"
 #include "../src/common.hpp"
 #include "../src/eval.hpp"
+#include "../src/fen.hpp"
 #include "../src/game.hpp"
 #include "../src/gen.hpp"
 #include "../src/hash.hpp"
@@ -117,6 +118,28 @@ const char * result_json(const std::string & json) {
    return G_Out.c_str();
 }
 
+// Lidraughts-style FEN, e.g. "W:W31,32,K40:B1,2:H0:F1". Keeps the side and piece
+// fields; the H (halfmove) and F (fullmove) fields are dropped because the
+// engine's parser does not read them.
+std::string clean_fen(const std::string & fen) {
+
+   std::string out;
+   std::string part;
+
+   for (size_t i = 0; i <= fen.size(); i++) {
+      if (i == fen.size() || fen[i] == ':') {
+         bool keep = !part.empty() && (part == "W" || part == "B"
+                     || ((part[0] == 'W' || part[0] == 'B') && part.size() > 1
+                         && (part[1] == 'K' || (part[1] >= '0' && part[1] <= '9'))));
+         if (keep) out += (out.empty() ? "" : ":") + part;
+         part.clear();
+      } else {
+         part += fen[i];
+      }
+   }
+   return out;
+}
+
 } // namespace
 
 extern "C" {
@@ -138,25 +161,40 @@ const char * geometry() {
    return result_json(s);
 }
 
-static const char * run(const char * moves_text, int ms, bool use_book);
+static const char * run(const Pos * start, const char * moves_text, int ms, bool use_book);
+
+// analysis from any position: fen is a Lidraughts-style FEN, moves are applied to it
+EMSCRIPTEN_KEEPALIVE
+const char * analyze_fen(const char * fen, const char * moves_text, int ms) {
+
+   init_engine();
+
+   Pos start;
+   try {
+      start = pos_from_fen(clean_fen(fen ? fen : ""));
+   } catch (...) {
+      return result_json("{\"error\":\"bad FEN\"}");
+   }
+   return run(&start, moves_text, ms, true);
+}
 
 EMSCRIPTEN_KEEPALIVE
 const char * analyze(const char * moves_text, int ms) {
-   return run(moves_text, ms, true);
+   return run(nullptr, moves_text, ms, true);
 }
 
 // same, but the opening book is not used (for testing the search)
 EMSCRIPTEN_KEEPALIVE
 const char * analyze_nobook(const char * moves_text, int ms) {
-   return run(moves_text, ms, false);
+   return run(nullptr, moves_text, ms, false);
 }
 
-static const char * run(const char * moves_text, int ms, bool use_book) {
+static const char * run(const Pos * start, const char * moves_text, int ms, bool use_book) {
 
    init_engine();
 
    Game game;
-   game.clear();
+   if (start) game.init(*start); else game.clear();
 
    std::vector<std::string> tokens = split(moves_text ? moves_text : "");
 
