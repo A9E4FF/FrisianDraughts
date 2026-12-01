@@ -1,68 +1,30 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Frisian analysis: Scan vs Frisian engine</title>
-<link rel="stylesheet" href="analysis.css">
-</head>
-<body>
-<header class="top">
-  <h1>Frisian analysis</h1>
-  <span class="sub">Two engines, same position, side by side</span>
-</header>
-
-<main class="layout">
-  <section class="board-col">
-    <div class="board-wrap">
-      <div class="evalbar" id="evalbar"><div class="evalfill" id="evalfill"></div></div>
-      <div class="board" id="board"></div>
-    </div>
-    <div class="turn" id="turn"></div>
-    <div class="controls">
-      <label>Moves from the start position (notation, separated by spaces)
-        <textarea id="moves" rows="2" spellcheck="false" placeholder="for example 31-26 20-25 32-27"></textarea>
-      </label>
-      <div class="row">
-        <label>Time per engine (s) <input id="seconds" type="number" min="1" max="120" value="5"></label>
-        <label>Scan max depth <input id="depth" type="number" min="1" max="30" value="30"></label>
-      </div>
-      <div class="row">
-        <button id="btn-go" type="button" class="primary">Analyse</button>
-        <button id="btn-stop" type="button">Stop Scan</button>
-        <button id="btn-reset" type="button">Start position</button>
-      </div>
-      <div class="status" id="status"></div>
-    </div>
-  </section>
-
-  <section class="side-col">
-    <div class="engine" id="eng-scan">
-      <div class="eng-head"><span class="eng-name">Scan 3.1</span><span class="eng-state" data-state>loading</span></div>
-      <div class="eng-meta"><span>depth <b data-depth>-</b></span><span>score <b data-score>-</b></span><span>nodes <b data-nodes>-</b></span></div>
-      <ol class="pv" data-pv></ol>
-    </div>
-    <div class="engine" id="eng-frisian">
-      <div class="eng-head"><span class="eng-name">Frisian engine</span><span class="eng-state" data-state>loading</span></div>
-      <div class="eng-meta"><span>depth <b data-depth>-</b></span><span>score <b data-score>-</b></span><span>nodes <b data-nodes>-</b></span></div>
-      <ol class="pv" data-pv></ol>
-    </div>
-    <div class="compare" id="compare">
-      <h2>Eval comparison</h2>
-      <table>
-        <tr><th>Scan</th><td id="cmp-scan">-</td></tr>
-        <tr><th>Frisian</th><td id="cmp-frisian">-</td></tr>
-        <tr><th>Difference</th><td id="cmp-diff">-</td></tr>
-      </table>
-      <p class="note">Scores are in men from White's view. Each engine reports from the side to move, and the page converts them.</p>
-    </div>
-  </section>
-</main>
-
-<footer class="foot">
-  Scan 3.1 by Fabien Letouzey (GPL-3.0), WebAssembly build taken from Lidraughts (AGPL-3.0). Frisian engine build from the FrisianDraughts browser build. Source: this repository, folder <code>analysis/</code>. Licence texts are in <code>analysis/engines/</code>.
-</footer>
-
-<script src="analysis.js"></script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis: Frisian draughts (two engines)</title>
+<link rel="stylesheet" href="zz_port.light.css">
+<link rel="stylesheet" href="piece-css/frisianovsky.css">
+<script src="runtime.js"></script>
+<script src="analyse.js"></script>
+</head><body class="brown">
+<div class="is2d frisianovsky"><main class="analyse"></main></div>
+<footer style="position:relative;z-index:1;padding:8px 12px;font:12px system-ui;color:#888">Lidraughts analysis UI (AGPL-3.0) · <a href="https://github.com/A9E4FF/FrisianDraughts/tree/claude/project-thread-9yt63r/analysis-port">source for this page</a> · <a href="NOTICE.md">notices</a> · <a href="LICENSE">AGPL-3.0</a></footer>
+<script>
+  window.addEventListener('load', function () {
+    var data = {
+      game: { id: 'synthetic', status: { id: 20, name: 'started' }, player: 'white', turns: 0, startedAtTurn: 0,
+        source: 'import', speed: 'correspondence', variant: { key: 'frisian', name: 'Frisian', board: { key: '100', name: '10x10', size: [10, 10] } },
+        perf: 'correspondence' },
+      player: { color: 'white', user: null }, opponent: { color: 'black', user: null },
+      orientation: 'white', takebackable: false, moretimeable: false, userAnalysis: true, puzzleEditor: false,
+      treeParts: [{ id: '', ply: 0, fen: 'W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20:H0:F1' }],
+      pref: { fullCapture: true, coordSystem: 0 },
+      url: { socket: '' }
+    };
+    window.lidraughtsAnalyse.start({
+      element: document.querySelector('main.analyse'), data: data, userId: null, hunter: false, embed: false,
+      explorer: false, socketSend: function () {}, trans: window.lidraughts.trans({}), i18n: {}, chat: null,
+      initialPly: 0
+    });
+  });
+</script>
+</body></html>
