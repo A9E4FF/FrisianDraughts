@@ -6898,6 +6898,7 @@
   var initial;
   var init_fen = __esm({
     "../lidraughts/ui/draughtsground/src/fen.ts"() {
+      "use strict";
       init_util();
       initial = "W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20";
     }
@@ -12987,6 +12988,7 @@
     window.addEventListener("resize", redraw);
     ctrl3.isPlaying() && menuHover();
     return {
+      ctrl: ctrl3,
       socketReceive: ctrl3.socket.receive,
       moveOn: ctrl3.moveOn,
       trans: ctrl3.trans,
@@ -13048,7 +13050,7 @@
   };
   function fenOf(board, turn, plies) {
     const w = [], b = [];
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < board.length; i++) {
       const c = board.charAt(i), n = String(i + 1);
       if (c === "w") w.push(n);
       else if (c === "W") w.push("K" + n);
@@ -13086,7 +13088,26 @@
   }
   var colorOfTurn = (t) => t === "w" ? "white" : "black";
   var other = (c) => c === "white" ? "black" : "white";
-  var DEFAULTS = { depth: 10, seconds: 5, color: "white", clockMinutes: 0, clockInc: 0, book: true, randomBook: false };
+  var range = (a, b) => {
+    const r = [];
+    for (let i = a; i <= b; i++) r.push(i);
+    return r.join(",");
+  };
+  var VARIANTS = {
+    "10": { id: "10", label: "Frisian 10x10", boardKey: "100", size: [10, 10], worker: "engine/worker.js", startFen: START_FEN, book: true, analysis: true },
+    "12": {
+      id: "12",
+      label: "Frisian 12x12",
+      boardKey: "144",
+      size: [12, 12],
+      worker: "engine12/worker.js",
+      startFen: "W:W" + range(43, 72) + ":B" + range(1, 30) + ":H0:F1",
+      book: false,
+      analysis: false,
+      note: "Preview: the 12x12 engine is a small JavaScript placeholder (material only) until the real 12x12 engine is ready."
+    }
+  };
+  var DEFAULTS = { variant: "10", depth: 10, seconds: 5, color: "white", clockMinutes: 0, clockInc: 0, book: true, randomBook: false };
   function loadSettings() {
     try {
       return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("play.settings") || "{}"));
@@ -13120,8 +13141,9 @@
   var LocalGame = class {
     constructor(s) {
       __publicField(this, "s", s);
-      __publicField(this, "rules", new FrisianWorker("engine/worker.js"));
-      __publicField(this, "engine", new FrisianWorker("engine/worker.js"));
+      __publicField(this, "v");
+      __publicField(this, "rules");
+      __publicField(this, "engine");
       __publicField(this, "id", Math.random().toString(36).slice(2, 10));
       __publicField(this, "playerId", Math.random().toString(36).slice(2, 6));
       __publicField(this, "startFen", null);
@@ -13149,16 +13171,19 @@
         else if (t === "takeback-yes") this.onTakeback();
         else if (t === "rematch-yes") this.onRematch();
       });
+      this.v = VARIANTS[s.variant] || VARIANTS["10"];
+      this.rules = new FrisianWorker(this.v.worker);
+      this.engine = new FrisianWorker(this.v.worker);
       this.color = s.color === "random" ? Math.random() < 0.5 ? "white" : "black" : s.color;
     }
     async init() {
-      if (this.s.randomBook) {
+      if (this.s.randomBook && this.v.book) {
         const fen = await randomBookFen();
         this.startFen = fen === START_FEN ? null : fen;
       }
       this.plyBase = this.startFen && this.startFen.charAt(0) === "B" ? 1 : 0;
       this.pos = await this.rules.ask([], 0, this.startFen);
-      this.steps = [{ ply: this.plyBase, fen: this.startFen || START_FEN, san: "", uci: "" }];
+      this.steps = [{ ply: this.plyBase, fen: this.startFen || this.v.startFen, san: "", uci: "" }];
       if (this.s.clockMinutes > 0) this.clock = { white: this.s.clockMinutes * 60, black: this.s.clockMinutes * 60, last: 0, running: false };
     }
     get ply() {
@@ -13186,7 +13211,7 @@
           rated: false,
           winner: this.winner,
           initialFen: this.startFen || void 0,
-          variant: { key: "frisian", name: "Frisian", short: "Frisian", gameType: 40, board: { key: "100", name: "10x10", size: [10, 10] } }
+          variant: { key: "frisian", name: this.v.label, short: "Frisian", gameType: 40, board: { key: this.v.boardKey, name: this.v.size[0] + "x" + this.v.size[1], size: this.v.size } }
         },
         player: {
           id: this.playerId,
@@ -13328,7 +13353,7 @@
       const me = other(this.color);
       let ms = this.s.seconds * 1e3;
       if (this.clock) ms = Math.max(300, Math.min(ms, this.clock[me] * 1e3 / 15));
-      const r = await this.engine.ask(this.moves, ms, this.startFen, this.s.depth, this.s.book);
+      const r = await this.engine.ask(this.moves, ms, this.startFen, this.s.depth, this.s.book && this.v.book);
       this.thinking = false;
       if (!this.playing() || this.turnColor === this.color) return;
       if (!r || r.error || !r.engine) {
@@ -13428,14 +13453,15 @@
       chat: void 0
     });
     g.api = api;
-    el("#game-info").innerHTML = '<div class="header"><span class="setup">Frisian \xB7 casual</span></div><div class="infos">Opponent: Frisian engine, search depth ' + s.depth + " (up to " + s.seconds + " s per move)<br>" + (s.clockMinutes ? "Clock: " + s.clockMinutes + "+" + s.clockInc : "No clock") + (g.startFen ? "<br>Opening: random book position" : "") + "</div>";
+    window.lidraughtsRound = api;
+    el("#game-info").innerHTML = '<div class="header"><span class="setup">' + g.v.label + ' \xB7 casual</span></div><div class="infos">Opponent: Frisian engine, search depth ' + s.depth + " (up to " + s.seconds + " s per move)<br>" + (s.clockMinutes ? "Clock: " + s.clockMinutes + "+" + s.clockInc : "No clock") + (g.startFen ? "<br>Opening: random book position" : "") + "</div>";
     setTimeout(() => g.engineTurn(), 700);
   }
   function buildSetup(s) {
     const box = el("#setup");
     const depths = [5, 8, 10, 12, 15, 20];
     const sel = (id, opts, cur2) => '<select id="' + id + '">' + opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === cur2 ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>";
-    box.innerHTML = '<h2>Play with the computer</h2><div class="form3"><div class="form-group"><label class="form-label">Strength (search depth)</label><div class="levels" id="levels">' + depths.map((d) => '<button type="button" class="button' + (d === s.depth ? " active" : "") + '" data-depth="' + d + '">' + d + "</button>").join("") + '</div></div><div class="form-group"><label class="form-label" for="seconds">Maximum thinking time per move</label>' + sel("seconds", [["2", "2 seconds"], ["5", "5 seconds"], ["10", "10 seconds"], ["30", "30 seconds"]], String(s.seconds)) + '</div><div class="form-group"><label class="form-label" for="clock">Time control</label>' + sel("clock", [["0+0", "Unlimited"], ["3+2", "3+2"], ["5+3", "5+3"], ["10+5", "10+5"], ["15+10", "15+10"], ["30+0", "30+0"]], s.clockMinutes + "+" + s.clockInc) + '</div><div class="form-group"><label class="form-label">Play as</label><div class="color-submits" id="colors">' + ["white", "random", "black"].map((c) => '<button type="button" class="button' + (c === s.color ? " active" : "") + '" data-color="' + c + '">' + c[0].toUpperCase() + c.slice(1) + "</button>").join("") + '</div></div><div class="form-group"><label><input type="checkbox" id="book"' + (s.book ? " checked" : "") + `> Use the engine's opening book</label></div><div class="form-group"><label><input type="checkbox" id="randombook"` + (s.randomBook ? " checked" : "") + '> Play from a random book position</label></div><div class="form-actions"><button id="start" type="button" class="button button-green">Play</button></div></div>';
+    box.innerHTML = '<h2>Play with the computer</h2><div class="form3"><div class="form-group"><label class="form-label">Game</label><div class="color-submits" id="variants">' + Object.keys(VARIANTS).map((k) => '<button type="button" class="button' + (k === s.variant ? " active" : "") + '" data-variant="' + k + '">' + VARIANTS[k].label + "</button>").join("") + '</div><p id="variant-note" style="margin:8px 0 0;opacity:.8"></p></div><div class="form-group"><label class="form-label">Strength (search depth)</label><div class="levels" id="levels">' + depths.map((d) => '<button type="button" class="button' + (d === s.depth ? " active" : "") + '" data-depth="' + d + '">' + d + "</button>").join("") + '</div></div><div class="form-group"><label class="form-label" for="seconds">Maximum thinking time per move</label>' + sel("seconds", [["2", "2 seconds"], ["5", "5 seconds"], ["10", "10 seconds"], ["30", "30 seconds"]], String(s.seconds)) + '</div><div class="form-group"><label class="form-label" for="clock">Time control</label>' + sel("clock", [["0+0", "Unlimited"], ["3+2", "3+2"], ["5+3", "5+3"], ["10+5", "10+5"], ["15+10", "15+10"], ["30+0", "30+0"]], s.clockMinutes + "+" + s.clockInc) + '</div><div class="form-group"><label class="form-label">Play as</label><div class="color-submits" id="colors">' + ["white", "random", "black"].map((c) => '<button type="button" class="button' + (c === s.color ? " active" : "") + '" data-color="' + c + '">' + c[0].toUpperCase() + c.slice(1) + "</button>").join("") + '</div></div><div class="form-group"><label><input type="checkbox" id="book"' + (s.book ? " checked" : "") + `> Use the engine's opening book</label></div><div class="form-group"><label><input type="checkbox" id="randombook"` + (s.randomBook ? " checked" : "") + '> Play from a random book position</label></div><div class="form-actions"><button id="start" type="button" class="button button-green">Play</button></div></div>';
     const cur = Object.assign({}, s);
     box.querySelectorAll("#levels button").forEach((b) => b.onclick = () => {
       cur.depth = +b.dataset.depth;
@@ -13445,6 +13471,20 @@
       cur.color = b.dataset.color;
       box.querySelectorAll("#colors button").forEach((x) => x.classList.toggle("active", x === b));
     });
+    const syncVariant = () => {
+      const v = VARIANTS[cur.variant];
+      el("#variant-note").textContent = v.note || "";
+      ["#book", "#randombook"].forEach((sel2) => {
+        const lab = el(sel2).closest(".form-group");
+        lab.style.display = v.book ? "" : "none";
+      });
+    };
+    box.querySelectorAll("#variants button").forEach((b) => b.onclick = () => {
+      cur.variant = b.dataset.variant;
+      box.querySelectorAll("#variants button").forEach((x) => x.classList.toggle("active", x === b));
+      syncVariant();
+    });
+    syncVariant();
     el("#start").onclick = () => {
       cur.seconds = +el("#seconds").value;
       const [m, i] = el("#clock").value.split("+").map(Number);
@@ -13474,6 +13514,10 @@
         location.reload();
       }
       const an = current && e.target.closest('a[href^="/' + current.id + '"]');
+      if (an && current && !current.v.analysis) {
+        e.preventDefault();
+        return;
+      }
       if (an && current) {
         e.preventDefault();
         let pdn = '[GameType "40"]\n';
