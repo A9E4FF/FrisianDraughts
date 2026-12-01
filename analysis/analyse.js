@@ -21517,7 +21517,7 @@
     const dests = (maxCaps > 0 ? "#" + maxCaps + (tokens.length ? " " : "") : "") + tokens.join(" ");
     return maxCaps > 0 ? { dests, destsUci: legal.map((m) => uciOf(m.n)) } : { dests };
   }
-  var rules = new FrisianWorker("engines/frisian/worker.js");
+  var rules = new FrisianWorker("engines/frisian-fen/worker.js");
   var pathMoves = { "": [] };
   var receiver = null;
   var queued = [];
@@ -21590,7 +21590,7 @@
   };
   window.lidraughtsLocalServer = localServer;
   var FRISIAN_MS = 3e3;
-  var analysisWorker = new FrisianWorker("engines/frisian/worker.js");
+  var analysisWorker = new FrisianWorker("engines/frisian-fen/worker.js");
   var panel = (() => {
     const el = document.createElement("div");
     el.id = "frisian-ceval";
@@ -21912,7 +21912,7 @@
     const token = ++fdToken;
     if (scanFixed) scanFixed.stop();
     scanFixed = scanFixed || new ScanFixed("vendor/scan/scan_frisian.wasm.js");
-    fixedWorker = fixedWorker || new FrisianWorker("engines/frisian/worker.js");
+    fixedWorker = fixedWorker || new FrisianWorker("engines/frisian-fen/worker.js");
     progress.depth = depth;
     progress.running = true;
     progress.scan = [0, jobs.length];
@@ -22055,7 +22055,7 @@
     ensureGraphPanel();
     renderGraphs();
   }, 500);
-  var bookWorker = new FrisianWorker("engines/frisian/worker.js");
+  var bookWorker = new FrisianWorker("engines/frisian-fen/worker.js");
   var book = {};
   var bookGames = {};
   var bookPromise = null;

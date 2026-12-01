@@ -11,7 +11,7 @@ Changes made for this port:
 Engines:
 - Scan 3.1 by Fabien Letouzey (GPL-3.0), WebAssembly build taken from Lidraughts. Files in `vendor/scan/`.
   Licence text: `engines/LICENSE-Scan-GPL-3.0.txt` in the analysis folder of the repository.
-- Frisian engine (FrisianDraughts browser build), in `engines/frisian/`. GPL-3.0 (Scan-derived).
+- Frisian engine (FrisianDraughts browser build), in `engines/frisian-fen/`. GPL-3.0 (Scan-derived).
 
 Source for this page: https://github.com/A9E4FF/FrisianDraughts/tree/claude/project-thread-9yt63r/analysis-port
 The Lidraughts source is at https://github.com/RoepStoep/lidraughts (licence: LICENSE in this folder).
