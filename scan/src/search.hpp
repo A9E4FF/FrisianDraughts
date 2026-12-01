@@ -129,6 +129,7 @@ struct Search_Tune {
    int pc_pct        {40};  // reduced depth, percent of depth
    int fut_depth     {0};   // futility pruning of quiet moves up to this depth (0 = off)
    int fut_margin    {50};  // margin per depth
+   int hist_shift    {5};   // history update rate (smaller = more adaptive)
 };
 
 extern Search_Tune G_Tune;

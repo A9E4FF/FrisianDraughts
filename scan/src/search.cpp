@@ -488,7 +488,7 @@ bool search_tune_set(const std::string & list) {
       if (false) {}
 #define T(name) else if (k == #name) G_Tune.name = v;
       T(lmr_depth) T(lmr_pv_j) T(lmr_cut_j) T(lmr_red2_j) T(lmr_red3_j) T(lmr_red3_d)
-      T(pc_depth) T(pc_margin) T(pc_pct) T(fut_depth) T(fut_margin)
+      T(pc_depth) T(pc_margin) T(pc_pct) T(fut_depth) T(fut_margin) T(hist_shift)
 #undef T
       else return false;
    }
