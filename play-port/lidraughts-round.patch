@@ -1,0 +1,84 @@
+diff --git a/ui/round/src/ctrl.ts b/ui/round/src/ctrl.ts
+index dab8f1c..df59f8e 100644
+--- a/ui/round/src/ctrl.ts
++++ b/ui/round/src/ctrl.ts
+@@ -335,6 +335,7 @@ export default class RoundController {
+ 
+     this.setTitle();
+ 
++    let keys: cg.Key[] | undefined;
+     if (!this.replaying()) {
+ 
+       //Show next ply if we're following the head of the line (not replaying)
+@@ -345,13 +346,16 @@ export default class RoundController {
+         color: playedColor
+       }, o.uci.substr(o.uci.length - 2, 2) as cg.Key);
+       else {
+-        const keys = util.uci2move(o.uci);
++        keys = util.uci2move(o.uci);
+         this.draughtsground.move(keys![0], keys![1], ghosts === 0);
+       }
++      // Port: a capture is reported as one step; set the board from the FEN so every captured piece goes.
++      if (ghosts === 0 && o.san.indexOf('x') >= 0) this.draughtsground.set({ fen: o.fen, lastMove: keys ? [keys[0], keys[keys.length - 1]] : undefined });
+       this.draughtsground.set({
+         turnColor: d.game.player,
+         movable: {
+-          dests: playing ? util.parsePossibleMoves(d.possibleMoves) : {}
++          dests: playing ? util.parsePossibleMoves(d.possibleMoves) : {},
++          captureUci: (d.pref.fullCapture && playing && o.destsUci && o.destsUci.length) ? o.destsUci : undefined
+         },
+         captureLength: d.captureLength
+       });
+diff --git a/ui/round/src/ground.ts b/ui/round/src/ground.ts
+index a4a8d23..b5f2b54 100644
+--- a/ui/round/src/ground.ts
++++ b/ui/round/src/ground.ts
+@@ -41,6 +41,7 @@ export function makeConfig(ctrl: RoundController): Config {
+       free: false,
+       color: playing ? data.player.color : undefined,
+       dests: playing ? util.parsePossibleMoves(data.possibleMoves) : {},
++      captureUci: (data.pref.fullCapture && data.destsUci && data.destsUci.length) ? data.destsUci : undefined,
+       showDests: !noAssistance && data.pref.destination,
+       variant: data.game.variant.key,
+       events: {
+diff --git a/ui/round/src/interfaces.ts b/ui/round/src/interfaces.ts
+index 94ede9f..54e6083 100644
+--- a/ui/round/src/interfaces.ts
++++ b/ui/round/src/interfaces.ts
+@@ -47,6 +47,7 @@ export interface RoundData extends GameData {
+   pref: Pref;
+   steps: Step[];
+   possibleMoves?: EncodedDests;
++  destsUci?: string[];
+   captureLength?: number
+   forecastCount?: number;
+   crazyhouse?: CrazyData;
+@@ -114,6 +115,7 @@ export interface Step {
+ 
+ export interface ApiMove extends Step {
+   dests: EncodedDests;
++  destsUci?: string[];
+   clock?: {
+     white: Seconds;
+     black: Seconds;
+@@ -174,6 +176,7 @@ export interface Pref {
+   showKingMoves: boolean;
+   submitMove: boolean;
+   resizeHandle: 0 | 1 | 2;
++  fullCapture?: boolean;
+ }
+ 
+ export interface MoveMetadata {
+diff --git a/ui/round/src/view/user.ts b/ui/round/src/view/user.ts
+index 3623758..7f0ea37 100644
+--- a/ui/round/src/view/user.ts
++++ b/ui/round/src/view/user.ts
+@@ -4,7 +4,7 @@ import { Position } from '../interfaces';
+ import RoundController from '../ctrl';
+ 
+ export function aiName(ctrl: RoundController, level: number) {
+-  return ctrl.trans('aiNameLevelAiLevel', 'Scan', level);
++  return 'Frisian engine, depth ' + level;
+ }
+ 
+ export function userHtml(ctrl: RoundController, player: Player, position: Position) {
