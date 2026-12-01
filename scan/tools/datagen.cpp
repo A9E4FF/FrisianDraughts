@@ -67,6 +67,8 @@ struct Settings {
    int max_plies = 400;
    double adjudicate = 6.0;  // |score| in men that decides a game when held for 5 plies
    int processes = 1;        // > 1: start this many copies of the program (see launch())
+   int depth_max = 0;        // > depth: pick a random depth in [depth, depth_max] for each game
+   double hours = 0.0;       // > 0: start no new game after this many hours
    std::string log;          // write the progress lines to this file instead of the screen
 };
 
@@ -158,6 +160,8 @@ int main(int argc, char * argv[]) {
       else if (a == "--openings") set.openings = next();
       else if (a == "--games") set.games = std::atoi(next().c_str());
       else if (a == "--depth") set.depth = std::atoi(next().c_str());
+      else if (a == "--depth-max") set.depth_max = std::atoi(next().c_str());
+      else if (a == "--hours") set.hours = std::atof(next().c_str());
       else if (a == "--seed") set.seed = (unsigned) std::atoi(next().c_str());
       else if (a == "--random-plies") set.random_plies = std::atoi(next().c_str());
       else if (a == "--random-prob") set.random_prob = std::atof(next().c_str());
@@ -174,6 +178,11 @@ int main(int argc, char * argv[]) {
    if (set.processes > 1) return launch(set, args, argv[0]);
 
    if (!set.log.empty() && std::freopen(set.log.c_str(), "w", stderr) == nullptr) return 1;
+
+#ifdef _WIN32
+   // keep the PC from going to sleep while this process runs (released automatically at exit)
+   SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+#endif
 
    // openings
 
@@ -221,6 +230,11 @@ int main(int argc, char * argv[]) {
    auto t_start = std::chrono::steady_clock::now();
 
    for (int game = 0; game < set.games; game++) {
+
+      if (set.hours > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count() >= set.hours * 3600) break;
+
+      int depth = set.depth;
+      if (set.depth_max > set.depth) depth += int(rng() % unsigned(set.depth_max - set.depth + 1));
 
       // start position
 
@@ -271,7 +285,7 @@ int main(int argc, char * argv[]) {
             Search_Input si;
             si.init();
             si.book = false;
-            si.depth = Depth(set.depth);
+            si.depth = Depth(depth);
 
             Search_Output so;
             search(so, node, si);
@@ -317,10 +331,11 @@ int main(int argc, char * argv[]) {
       wins[winner < 0 ? 2 : winner]++;
 
       double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
-      std::fprintf(stderr, "game %d/%d  %zu positions (total %lld)  W %d B %d D %d  %.0f s  %.0f knodes/s\n",
-                   game + 1, set.games, records.size(), positions, wins[0], wins[1], wins[2], secs, secs > 0 ? total_nodes / secs / 1000.0 : 0.0);
+      std::fprintf(stderr, "game %d/%d  depth %d  %zu positions (total %lld)  W %d B %d D %d  %.0f s  %.0f knodes/s\n",
+                   game + 1, set.games, depth, records.size(), positions, wins[0], wins[1], wins[2], secs, secs > 0 ? total_nodes / secs / 1000.0 : 0.0);
    }
 
    std::fclose(out);
+   std::fprintf(stderr, "finished: %lld positions\n", positions);
    return 0;
 }

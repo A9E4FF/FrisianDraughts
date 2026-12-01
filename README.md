@@ -43,6 +43,10 @@ features and 55 ns for the vectors); updating it incrementally per move is the n
    `--processes P` starts P copies of the program (own seed, files `<out>_<seed>.bin` and `.log`);
    one process is one search thread.  About 1,500 positions per second per process at depth 8 (one game
    is about 60 stored positions).  The Windows launcher code (`CreateProcess`) is written but has not been compiled or run yet.
+   `--depth-max D` picks a random depth from `--depth` to D for each game, and `--hours H` starts no new
+   game after H hours (on Windows the PC is also kept from idle sleep while datagen runs).  To follow a run,
+   `python scan/tools/dashboard.py <folder with gen_*.log>` writes `dashboard.html` there every 5 minutes.
+
 2. **Train**:
 
        scan/tools/trainer --out new.net --data D:/data/gen0_101.bin --data ... --epochs 10 --threads 8
