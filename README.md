@@ -1,15 +1,15 @@
 # Self-play data run: Running
 
-Last update: **2026-12-01 09:54** (UTC+0100). Started 2026-12-01 09:44. Updated every 5 minutes while the run lasts.
+Last update: **2026-12-01 09:59** (UTC+0100). Started 2026-12-01 09:44. Updated every 5 minutes while the run lasts.
 
 | Positions | Rate, last 5 min | Projected total | Time left | Games |
 |---|---|---|---|---|
-| 1,075,547 | 1,957/s | 49,293,234 | 6h 50m | 15,265 |
+| 1,643,289 | 1,890/s | 47,643,732 | 6h 45m | 23,300 |
 
 ![Positions written over time](chart.svg)
 
 | Depth | Games | Positions | White wins | Draws | Black wins |
 |---|---|---|---|---|---|
-| 10 | 5,039 | 353,376 | 37.8% | 24.6% | 37.6% |
-| 11 | 5,156 | 363,654 | 36.5% | 26.1% | 37.4% |
-| 12 | 5,070 | 358,517 | 35.4% | 28.1% | 36.4% |
+| 10 | 7,728 | 544,214 | 37.3% | 24.8% | 37.8% |
+| 11 | 7,755 | 548,169 | 36.4% | 26.1% | 37.5% |
+| 12 | 7,817 | 550,906 | 35.8% | 27.9% | 36.3% |
