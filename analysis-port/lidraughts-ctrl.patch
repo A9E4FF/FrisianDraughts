@@ -1,5 +1,5 @@
 diff --git a/ui/analyse/src/ctrl.ts b/ui/analyse/src/ctrl.ts
-index 01423d0..4831916 100644
+index 01423d0..5c9a678 100644
 --- a/ui/analyse/src/ctrl.ts
 +++ b/ui/analyse/src/ctrl.ts
 @@ -910,6 +910,8 @@ export default class AnalyseCtrl {
@@ -7,7 +7,7 @@ index 01423d0..4831916 100644
          this.ceval.start(path, nodeList, this.threatMode(), forceMaxDepth, false);
          this.evalCache.fetch(path, forceMaxDepth ? 1 : parseInt(this.ceval.multiPv()));
 +        // Port: run the second engine (Frisian) on the same move list.
-+        if (window.lidraughts.frisianAnalyse) window.lidraughts.frisianAnalyse(nodeList.slice(1).map(n => n.uci || ''));
++        if (window.lidraughts.frisianAnalyse) window.lidraughts.frisianAnalyse(nodeList.slice(1).map(n => ({ uci: n.uci || '', san: n.san || '' })));
        } else this.ceval.stop();
      }
    });

@@ -1,18 +1,75 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Analysis: Frisian draughts (two engines)</title>
-<link rel="stylesheet" href="zz_port.light.css">
-<link rel="stylesheet" href="piece-css/frisianovsky.css">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Analysis board • Frisian draughts, two engines</title>
+<link rel="stylesheet" href="css/lidraughts.analyse.css">
+<link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css">
+<script src="i18n.js"></script>
 <script src="runtime.js"></script>
 <script src="analyse.js"></script>
-</head><body class="brown">
-<div class="is2d frisianovsky"><main class="analyse"></main></div>
-<footer style="position:relative;z-index:1;padding:8px 12px;font:12px system-ui;color:#888">Lidraughts analysis UI (AGPL-3.0) · <a href="https://github.com/A9E4FF/FrisianDraughts/tree/claude/project-thread-9yt63r/analysis-port">source for this page</a> · <a href="NOTICE.md">notices</a> · <a href="LICENSE">AGPL-3.0</a></footer>
+</head>
+<body class="light brown coords-1" data-theme="light" style="--zoom:100">
+<header id="top">
+  <div class="site-title-nav">
+    <input type="checkbox" id="tn-tg" class="topnav-toggle fullscreen-toggle" autocomplete="off" aria-label="Navigation">
+    <label for="tn-tg" class="fullscreen-mask"></label>
+    <label for="tn-tg" class="hbg"><span class="hbg__in"></span></label>
+    <h1 class="site-title"><a href="https://lidraughts.org/">lidraughts<span>.org</span></a></h1>
+    <nav id="topnav" class="hover">
+      <section>
+        <a href="https://lidraughts.org/"><span class="play">Play</span><span class="home">lidraughts.org</span></a>
+        <div role="group">
+          <a href="https://lidraughts.org/?any#hook">Create a game</a>
+          <a href="https://lidraughts.org/tournament">Arena tournaments</a>
+          <a href="https://lidraughts.org/swiss">Swiss tournaments</a>
+          <a href="https://lidraughts.org/simul">Simultaneous exhibitions</a>
+        </div>
+      </section>
+      <section>
+        <a href="https://lidraughts.org/training">Learn</a>
+        <div role="group">
+          <a href="https://lidraughts.org/training">Training</a>
+          <a href="https://lidraughts.org/practice">Practice</a>
+          <a href="https://lidraughts.org/study">Study</a>
+          <a href="https://lidraughts.org/variant">Rules &amp; variants</a>
+        </div>
+      </section>
+      <section>
+        <a href="https://lidraughts.org/analysis">Tools</a>
+        <div role="group">
+          <a href="https://lidraughts.org/analysis">Analysis board</a>
+          <a href="https://lidraughts.org/editor">Board editor</a>
+          <a href="https://lidraughts.org/paste">Import game</a>
+        </div>
+      </section>
+    </nav>
+  </div>
+  <div class="site-buttons"></div>
+</header>
+<div id="main-wrap" class="is2d">
+  <main class="analyse">
+    <aside class="analyse__side">
+      <div class="mselect">
+        <input type="checkbox" class="mselect__toggle fullscreen-toggle" id="mselect-analyse-variant" autocomplete="off">
+        <label for="mselect-analyse-variant" class="mselect__label"><span class="text" data-icon="">Frisian</span></label>
+        <label for="mselect-analyse-variant" class="fullscreen-mask"></label>
+        <nav class="mselect__list"><a class="current" data-icon="" href="#">Frisian</a></nav>
+      </div>
+    </aside>
+    <div class="analyse__board main-board"></div>
+    <div class="analyse__tools"></div>
+    <div class="analyse__controls"></div>
+  </main>
+</div>
+<footer style="position:relative;z-index:1;padding:8px 12px 40px;font:12px system-ui;color:#888;text-align:center">Lidraughts analysis UI (AGPL-3.0) · <a href="https://github.com/A9E4FF/FrisianDraughts/tree/claude/project-thread-9yt63r/analysis-port">source for this page</a> · <a href="NOTICE.md">notices</a> · <a href="LICENSE">AGPL-3.0</a></footer>
 <script>
   window.addEventListener('load', function () {
+    var li = window.lidraughts;
     var data = {
       game: { id: 'synthetic', status: { id: 20, name: 'started' }, player: 'white', turns: 0, startedAtTurn: 0,
-        source: 'import', speed: 'correspondence', variant: { key: 'frisian', name: 'Frisian', board: { key: '100', name: '10x10', size: [10, 10] } },
+        source: 'import', speed: 'correspondence', variant: { key: 'frisian', name: 'Frisian', short: 'Frisian', board: { key: '100', name: '10x10', size: [10, 10] } },
         perf: 'correspondence' },
       player: { color: 'white', user: null }, opponent: { color: 'black', user: null },
       orientation: 'white', takebackable: false, moretimeable: false, userAnalysis: true, puzzleEditor: false,
@@ -20,11 +77,14 @@
       pref: { fullCapture: true, coordSystem: 0 },
       url: { socket: '' }
     };
-    window.lidraughtsAnalyse.start({
+    var api = window.lidraughtsAnalyse.start({
       element: document.querySelector('main.analyse'), data: data, userId: null, hunter: false, embed: false,
-      explorer: false, socketSend: function () {}, trans: window.lidraughts.trans({}), i18n: {}, chat: null,
-      initialPly: 0
+      explorer: false, socketSend: window.lidraughtsLocalServer.send, trans: li.trans(window.lidraughtsI18n), i18n: window.lidraughtsI18n, chat: null,
+      initialPly: 0,
+      $side: window.$('.analyse__side').clone(), $underboard: window.$('.analyse__underboard').clone()
     });
+    window.lidraughtsLocalServer.setReceiver(api.socketReceive);
   });
 </script>
-</body></html>
+</body>
+</html>

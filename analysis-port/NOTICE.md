@@ -5,8 +5,8 @@ The analysis UI, engine panel and draughtsground code are Lidraughts code, used 
 
 Changes made for this port:
 - `runtime.js`: a stand-in for the Lidraughts site runtime (window.lidraughts), since the page is static.
-- `analysis.js`: the bundled UI, plus a small driver for the second engine (Frisian) in `entry.ts`.
-- `ctrl.ts` (one call added in `startCeval`): the controller also calls the Frisian engine on the same move list.
+- `analyse.js`: the bundled UI plus `entry.ts`: the Frisian engine panel and a local stand-in for the server socket (legal moves and new nodes come from a Frisian worker).
+- `ui/analyse/src/ctrl.ts` (one call added in `startCeval`, see lidraughts-ctrl.patch): the controller also starts the Frisian engine on the same move list.
 
 Engines:
 - Scan 3.1 by Fabien Letouzey (GPL-3.0), WebAssembly build taken from Lidraughts. Files in `vendor/scan/`.
