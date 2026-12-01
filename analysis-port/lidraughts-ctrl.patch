@@ -33,10 +33,18 @@ index 3f6c13e..8a32ed9 100644
            if (pv.moves[0] === nextBest) return;
            const shift = winningChances.povDiff(color, nCeval.pvs[0], pv);
 diff --git a/ui/analyse/src/ctrl.ts b/ui/analyse/src/ctrl.ts
-index 01423d0..5c9a678 100644
+index 01423d0..68d5a0b 100644
 --- a/ui/analyse/src/ctrl.ts
 +++ b/ui/analyse/src/ctrl.ts
-@@ -910,6 +910,8 @@ export default class AnalyseCtrl {
+@@ -542,6 +542,7 @@ export default class AnalyseCtrl {
+ 
+   changeFen(fen: Fen): void {
+     this.redirecting = true;
++    if ((window as any).lidraughts.importFen) { (window as any).lidraughts.importFen(fen); return; }
+     const cleanFen = draughtsUtil.fenFromTag(fen);
+     window.location.href = '/analysis/' + (this.data.puzzleEditor ? 'puzzle/' : '') + this.data.game.variant.key + '/' + encodeURIComponent(cleanFen).replace(/%20/g, '_').replace(/%2F/g, '/');
+   }
+@@ -910,6 +911,8 @@ export default class AnalyseCtrl {
          const forceMaxDepth = !!(this.retro || this.practice || this.studyPractice)
          this.ceval.start(path, nodeList, this.threatMode(), forceMaxDepth, false);
          this.evalCache.fetch(path, forceMaxDepth ? 1 : parseInt(this.ceval.multiPv()));
