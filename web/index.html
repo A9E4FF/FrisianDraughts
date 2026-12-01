@@ -168,7 +168,7 @@ ol.moves .empty { color: var(--muted); grid-column: 1 / -1; padding: 4px 6px; }
 <body>
 
 <header class="nav">
-  <div class="brand">Frisian Draughts<span>engine</span></div>
+  <div class="brand">Frisian Draughts<span>play against the computer</span></div>
   <nav>
     <a href="https://github.com/A9E4FF/FrisianDraughts">Source</a>
   </nav>
@@ -208,6 +208,7 @@ ol.moves .empty { color: var(--muted); grid-column: 1 / -1; padding: 4px 6px; }
       <div class="box-body">
         <div class="btns">
           <button class="btn primary" id="newGame">New game</button>
+          <button class="btn" id="randomBook" title="Start from a random opening from the book">Random book position</button>
           <button class="btn" id="undo">Take back</button>
           <button class="btn" id="flip">Flip</button>
         </div>
@@ -225,7 +226,18 @@ ol.moves .empty { color: var(--muted); grid-column: 1 / -1; padding: 4px 6px; }
           </div>
         </div>
         <div class="setting">
-          <label for="time">Engine thinking time</label>
+          <label for="depth">Engine strength (search depth)</label>
+          <select id="depth">
+            <option value="5">5</option>
+            <option value="8">8</option>
+            <option value="10" selected>10</option>
+            <option value="12">12</option>
+            <option value="15">15</option>
+            <option value="20">20</option>
+          </select>
+        </div>
+        <div class="setting">
+          <label for="time">Maximum thinking time</label>
           <select id="time">
             <option value="1">1 second</option>
             <option value="3">3 seconds</option>
@@ -242,7 +254,7 @@ ol.moves .empty { color: var(--muted); grid-column: 1 / -1; padding: 4px 6px; }
           <label for="nums">Square numbers</label>
           <label class="switch"><input type="checkbox" id="nums" checked><span></span></label>
         </div>
-        <p class="muted">Squares are numbered 1 to 50, as in the engine's notation.</p>
+        <p class="muted">Depth is counted in plies. The engine stops at that depth or at the maximum thinking time, whichever comes first.</p>
       </div>
     </section>
 

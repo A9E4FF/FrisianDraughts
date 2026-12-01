@@ -30,6 +30,7 @@ namespace {
 
 bool G_Ready = false;
 std::string G_Out;
+int G_Depth = 0; // search depth limit in plies; 0 = no limit (time only)
 
 void init_engine() {
 
@@ -163,6 +164,12 @@ const char * geometry() {
 
 static const char * run(const Pos * start, const char * moves_text, int ms, bool use_book);
 
+// search depth limit for the following analyze calls (0 = no limit)
+EMSCRIPTEN_KEEPALIVE
+void set_depth(int depth) {
+   G_Depth = (depth > 0 && depth <= 60) ? depth : 0;
+}
+
 // analysis from any position: fen is a Lidraughts-style FEN, moves are applied to it
 EMSCRIPTEN_KEEPALIVE
 const char * analyze_fen(const char * fen, const char * moves_text, int ms) {
@@ -274,6 +281,7 @@ static const char * run(const Pos * start, const char * moves_text, int ms, bool
       si.input  = false;
       si.output = Output_None;
       si.time   = ms / 1000.0;
+      si.depth  = (G_Depth > 0) ? Depth(G_Depth) : Depth_Max;
 
       Search_Output so;
       search(so, game.node(), si);

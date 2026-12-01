@@ -15,7 +15,7 @@
   var ovList = $('ovList');
 
   var SETTINGS_KEY = 'frisian-draughts-settings';
-  var settings = { side: 'w', seconds: 5, book: true, nums: true, flip: false };
+  var settings = { side: 'w', seconds: 5, depth: 10, book: true, nums: true, flip: false };
 
   try {
     var saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -37,7 +37,9 @@
     targets: {},       // destination square -> true
     last: null,        // { from, to } of the last move
     busy: false,
-    evalWhite: null    // evaluation in men from White's point of view
+    evalWhite: null,   // evaluation in men from White's point of view
+    startFen: null,   // start position (Lidraughts FEN) when not the standard start
+    startLabel: ''    // e.g. 'Book position 1234' shown in the status line
   };
 
   // ---------- worker ----------
@@ -73,11 +75,11 @@
     setStatus('The engine could not start', e.message || 'Check your connection and reload.');
   };
 
-  function ask(moves, ms, book) {
+  function ask(moves, ms, book, depth) {
     return new Promise(function (resolve) {
       var id = nextId++;
       pending[id] = resolve;
-      worker.postMessage({ id: id, moves: moves, ms: ms, book: book });
+      worker.postMessage({ id: id, moves: moves, ms: ms, book: book, depth: depth || 0, fen: state.startFen || undefined });
     });
   }
 
@@ -165,6 +167,31 @@
     renderMoves();
   }
 
+  // ---------- random opening book positions ----------
+
+  var bookLines = null;
+
+  function loadBook() {
+    if (bookLines) return Promise.resolve(bookLines);
+    return fetch('book.txt')
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) {
+        bookLines = t.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l.length > 0; });
+        return bookLines;
+      });
+  }
+
+  async function randomBookStart() {
+    if (state.busy || !state.ready) return;
+    var lines;
+    try { lines = await loadBook(); } catch (e) {
+      setStatus('The opening book could not be loaded', String(e.message || e));
+      return;
+    }
+    var k = Math.floor(Math.random() * lines.length);
+    newGame(lines[k], 'Book position ' + (k + 1) + ' of ' + lines.length);
+  }
+
   // ---------- game flow ----------
 
   function humanSide() { return settings.side; }
@@ -200,10 +227,10 @@
       var how = res === 0 ? 'Drawn position or repetition.' : 'The side to move has no legal move or no pieces.';
       setStatus('Game over: ' + msg, how + ' Start a new game to play again.');
     } else if (state.busy) {
-      setStatus('Engine is thinking', sideName(pos.turn) + ' to move. Thinking time: ' + settings.seconds + ' s.');
+      setStatus('Engine is thinking', sideName(pos.turn) + ' to move. Search depth ' + settings.depth + ', up to ' + settings.seconds + ' s.');
     } else if (isHumanTurn()) {
       var hasCapture = pos.legal.some(function (m) { return m.caps.length > 0; });
-      setStatus('Your move', sideName(pos.turn) + (hasCapture ? ' · a capture is mandatory' : ''));
+      setStatus('Your move', sideName(pos.turn) + (hasCapture ? ' · a capture is mandatory' : '') + (state.startLabel ? ' · ' + state.startLabel : ''));
     } else {
       setStatus('Engine to move', sideName(pos.turn) + ' to move.');
     }
@@ -263,7 +290,7 @@
   async function engineMove() {
     state.busy = true;
     renderStatus();
-    var r = await ask(state.moves, settings.seconds * 1000, settings.book);
+    var r = await ask(state.moves, settings.seconds * 1000, settings.book, Number(settings.depth));
     state.busy = false;
 
     if (r.error || !r.engine) {
@@ -349,9 +376,11 @@
     overlay.setAttribute('aria-hidden', 'true');
   });
 
-  async function newGame() {
+  async function newGame(fen, label) {
     if (!state.ready) return;
     state.busy = false;
+    state.startFen = fen || null;
+    state.startLabel = label || '';
     state.moves = [];
     state.history = [];
     state.last = null;
@@ -387,7 +416,8 @@
 
   // ---------- controls ----------
 
-  $('newGame').addEventListener('click', newGame);
+  $('newGame').addEventListener('click', function () { newGame(); });
+  $('randomBook').addEventListener('click', randomBookStart);
   $('undo').addEventListener('click', undo);
   $('flip').addEventListener('click', function () {
     settings.flip = !settings.flip;
@@ -407,13 +437,19 @@
       settings.side = b.dataset.side;
       saveSettings();
       syncSide();
-      newGame();
+      newGame(state.startFen, state.startLabel);
     });
   });
 
   $('time').value = String(settings.seconds);
   $('time').addEventListener('change', function () {
     settings.seconds = Number(this.value);
+    saveSettings();
+  });
+
+  $('depth').value = String(settings.depth);
+  $('depth').addEventListener('change', function () {
+    settings.depth = Number(this.value);
     saveSettings();
   });
 
