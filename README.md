@@ -1,10 +1,10 @@
 # Timed matches against Scan
 
-Last update: **2026-12-01 12:59** (UTC+0100). Updated every 5 minutes.
+Last update: **2026-12-01 13:04** (UTC+0100). Updated every 5 minutes.
 
 | Match vs Scan | State | Games | Won / drawn / lost | Score | Elo (about 95%) | Invalid |
 |---|---|---|---|---|---|---|
-| Continued net | running | 399/500 | 88 / 224 / 87 | 50.1% | +1 (-22 to +23) | 0 |
+| Continued net | running | 449/500 | 96 / 258 / 94 | 50.2% | +2 (-19 to +23) | 1 |
 | Scratch net | waiting | 0/500 |  |  |  | 0 |
 
 0.5 s per move, 8 games in parallel on a 6-core PC, 250 book openings with both colours. Results are from the new net's side. The interval is approximate.
