@@ -1,23 +1,16 @@
 // Two-engine analysis board for Frisian draughts.
-// Engine protocol and square mapping are ported from Lidraughts (ui/ceval/src/scanProtocol.ts, AGPL-3.0)
-// and the Scan 3.1 hub protocol (scan/protocol.txt in this repository).
+//  - Scan 3.1 (Lidraughts' WebAssembly build) speaks the Scan hub protocol and streams info lines.
+//    Protocol handling follows Lidraughts ui/ceval/src/scanProtocol.ts (AGPL-3.0) and scan/protocol.txt.
+//  - The Frisian engine (engines/frisian/worker.js, from the gh-pages build) takes a move list and a
+//    time limit and returns one result: best move, score in hundredths of a man, depth and nodes.
+// Both engines analyse the same move list from the standard start position.
 
 (function () {
   'use strict';
 
-  // ---- Configuration ------------------------------------------------------
-  var START_FEN = 'W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20';
-  var HASH_MB = 32; // per engine, kept small for two engines in one tab
-  var ENGINES = [
-    { id: 'scan', nameEl: 'eng-scan', url: 'engines/scan_frisian.wasm.js', required: true },
-    // The Frisian engine's WebAssembly worker has to live in this repository (same origin).
-    // It is not in the repo yet, so this slot stays disabled until the build is added.
-    { id: 'frisian', nameEl: 'eng-frisian', url: 'engines/frisian/frisian.wasm.js', required: false }
-  ];
-
-  // Square geometry from Lidraughts scanProtocol.ts: index n-1 is Scan square n.
-  var FIELD_X = [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5];
-  var FIELD_Y = [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10];
+  var HASH_MB = 32;  // per engine, kept small for two engines in one tab
+  // Scan's start position (scan/protocol.txt): Black on 1-20, White on 31-50, White to move.
+  var START_HUB = 'Wbbbbbbbbbbbbbbbbbbbbeeeeeeeeeewwwwwwwwwwwwwwwwwwww';
 
   var EVAL_REGEX = new RegExp(''
     + /^info depth=(\d+) mean-depth=\S+ /.source
@@ -25,78 +18,40 @@
     + /(?:time=(\S+) )?(?:nps=\S+ )?/.source
     + /pv=\"?([0-9\-xX\s]+)\"?/.source);
 
-  // Display: White's men (squares 31-50, rows Y=6..10) are drawn at the bottom.
-  // Playable squares: odd rows use even columns (0,2,4,...), even rows use odd columns.
-  // This orientation is inferred from the square geometry and should be checked against
-  // the engine's own move output.
-  function squareCell(n) {
-    var x = FIELD_X[n - 1], y = FIELD_Y[n - 1];
-    var col = (y % 2 === 1) ? 2 * x - 2 : 2 * x - 1;
-    var row = y - 1; // White (squares 31-50, Y=6..10) at the bottom; 0 = top row
-    return { col: col, row: row };
+  var $ = function (id) { return document.getElementById(id); };
+  var boardEl = $('board');
+  var statusEl = $('status');
+
+  var geo = null;        // Frisian geometry: geo[s-1] = [file, rank] for squares 1..50
+  var shown = null;      // { board, turn, last } currently drawn
+  var frisian = null;
+  var scan = null;
+  var results = { scan: null, frisian: null };
+
+  function setStatus(msg, isErr) {
+    statusEl.textContent = msg || '';
+    statusEl.className = 'status' + (isErr ? ' err' : '');
   }
 
-  // ---- Position handling --------------------------------------------------
-  // Parses a Lidraughts-style FEN "W:W1,K33:B31,40" into { side, pieces }.
-  function parseFen(fen) {
-    var parts = String(fen || '').trim().split(':');
-    var side = (parts[0] || 'W').slice(0, 1).toUpperCase();
-    if (side !== 'W' && side !== 'B') throw new Error('FEN must start with W or B');
-    var pieces = {};
-    for (var i = 1; i < parts.length; i++) {
-      var part = parts[i];
-      if (part.length < 2) continue;
-      var color = part.slice(0, 1);
-      if (color !== 'W' && color !== 'B') continue;
-      var list = part.slice(1).split(',');
-      for (var k = 0; k < list.length; k++) {
-        var tok = list[k];
-        if (!tok) continue;
-        var p = tok.slice(0, 1);
-        if (p === 'G' || p === 'P') continue;
-        if (p === 'K') {
-          pieces[parseInt(tok.slice(1), 10)] = { c: color, king: true };
-        } else {
-          pieces[parseInt(tok, 10)] = { c: color, king: false };
-        }
-      }
-    }
-    return { side: side, pieces: pieces };
+  // ---- Scan (hub protocol) ------------------------------------------------
+  function ttSize() {
+    return Math.floor(Math.log(HASH_MB * 1024 * 1024 / 16) / Math.log(2));
   }
 
-  // Converts to the hub position string, as Lidraughts' scanFen does (50 squares).
-  function hubPosition(pos) {
-    var s = pos.side;
-    for (var n = 1; n <= 50; n++) {
-      var pc = pos.pieces[n];
-      if (!pc) s += 'e';
-      else if (pc.king) s += pc.c;                 // 'W' or 'B'
-      else s += pc.c.toLowerCase();                // 'w' or 'b'
-    }
-    return s;
-  }
-
-  // ---- Engine wrapper -----------------------------------------------------
-  function Engine(cfg, ui, onUpdate) {
-    this.cfg = cfg;
-    this.ui = ui;
+  function ScanEngine(onUpdate) {
     this.onUpdate = onUpdate;
     this.worker = null;
-    this.running = false;
-    this.pending = null;     // {hubPos, depth} waiting for 'done'
-    this.name = null;
-    this.result = null;      // {depth, cp, nodes, pv}
     this.enabled = false;
+    this.running = false;
+    this.pending = null;
+    this.name = 'Scan 3.1';
+    this.state = 'loading';
+    this.result = null;   // {depth, score, nodes, pv}
   }
 
-  Engine.prototype.boot = function () {
+  ScanEngine.prototype.boot = function (url) {
     var self = this;
-    try {
-      this.worker = new Worker(this.cfg.url);
-    } catch (e) {
-      this.setState('unavailable');
-      return;
-    }
+    try { this.worker = new Worker(url); } catch (e) { this.setState('unavailable'); return; }
     this.worker.onmessage = function (e) { self.receive(String(e.data)); };
     this.worker.onerror = function () { self.setState('crashed'); };
     this.send('hub');
@@ -108,231 +63,287 @@
     this.setState('ready');
   };
 
-  Engine.prototype.send = function (cmd) {
-    if (this.worker) this.worker.postMessage(cmd);
-  };
+  ScanEngine.prototype.send = function (cmd) { if (this.worker) this.worker.postMessage(cmd); };
 
-  Engine.prototype.setState = function (state) {
-    this.state = state;
-    this.onUpdate(this);
-  };
+  ScanEngine.prototype.setState = function (state) { this.state = state; this.onUpdate(); };
 
-  Engine.prototype.analyse = function (hubPos, depth) {
+  ScanEngine.prototype.analyse = function (job) {
     if (!this.enabled) return;
-    if (this.running) {
-      // Stop the current search first, then start the new one on 'done'.
-      this.pending = { hubPos: hubPos, depth: depth };
-      this.send('stop');
-      return;
-    }
-    this.start(hubPos, depth);
+    if (this.running) { this.pending = job; this.send('stop'); return; }
+    this.start(job);
   };
 
-  Engine.prototype.start = function (hubPos, depth) {
+  ScanEngine.prototype.start = function (job) {
     this.running = true;
     this.result = null;
-    this.send('pos pos=' + hubPos);
-    this.send('level depth=' + depth);
+    var cmd = 'pos pos=' + START_HUB;
+    if (job.movesText) cmd += ' moves="' + job.movesText + '"';
+    this.send(cmd);
+    this.send('level move-time=' + job.seconds);
+    this.send('level depth=' + job.depth);
     this.send('go analyze');
     this.setState('analysing');
   };
 
-  Engine.prototype.stop = function () {
+  ScanEngine.prototype.stop = function () {
     this.pending = null;
     if (this.running) this.send('stop');
   };
 
-  Engine.prototype.receive = function (text) {
+  ScanEngine.prototype.receive = function (text) {
     if (text.indexOf('id name=') === 0) {
-      var nameText = text.substring(8).replace('version=', '');
-      this.name = nameText.substring(0, nameText.indexOf('author=') >= 0 ? nameText.indexOf('author=') : nameText.length).trim();
-      this.onUpdate(this);
+      var t = text.substring(8).replace('version=', '');
+      var i = t.indexOf('author=');
+      this.name = t.substring(0, i >= 0 ? i : t.length).trim();
+      this.onUpdate();
       return;
     }
     if (text.indexOf('done') === 0) {
       this.running = false;
-      if (this.pending) {
-        var p = this.pending;
-        this.pending = null;
-        this.start(p.hubPos, p.depth);
-      } else {
-        this.setState('done');
-      }
+      if (this.pending) { var p = this.pending; this.pending = null; this.start(p); }
+      else this.setState('done');
       return;
     }
     var m = text.match(EVAL_REGEX);
     if (!m) return;
     this.result = {
       depth: parseInt(m[1], 10),
-      score: parseFloat(m[2]),          // pawns, from the side to move
+      score: parseFloat(m[2]),          // men, from the side to move
       nodes: parseInt(m[3], 10),
       pv: (m[5] || '').trim().split(/\s+/).filter(Boolean)
     };
-    this.onUpdate(this);
+    results.scan = this.result;
+    this.onUpdate();
   };
 
-  function ttSize() {
-    return Math.floor(Math.log(HASH_MB * 1024 * 1024 / 16) / Math.log(2));
+  // ---- Frisian (worker API) -----------------------------------------------
+  function FrisianEngine(onUpdate) {
+    this.onUpdate = onUpdate;
+    this.worker = null;
+    this.ready = false;
+    this.nextId = 1;
+    this.pending = {};
+    this.state = 'loading';
   }
 
-  // ---- UI -----------------------------------------------------------------
-  var $ = function (id) { return document.getElementById(id); };
-  var boardEl = $('board');
-  var statusEl = $('status');
-  var currentPos = null;
-  var currentFen = '';
-
-  function setStatus(msg, isErr) {
-    statusEl.textContent = msg || '';
-    statusEl.className = 'status' + (isErr ? ' err' : '');
-  }
-
-  function drawBoard(pos) {
-    boardEl.innerHTML = '';
-    for (var n = 1; n <= 50; n++) {
-      var c = squareCell(n);
-      var sq = document.createElement('div');
-      sq.className = 'sq dark';
-      sq.style.left = (c.col * 10) + '%';
-      sq.style.top = (c.row * 10) + '%';
-      var num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = n;
-      sq.appendChild(num);
-      var pc = pos.pieces[n];
-      if (pc) {
-        var p = document.createElement('div');
-        p.className = 'piece ' + pc.c.toLowerCase() + (pc.king ? ' king' : '');
-        sq.appendChild(p);
+  FrisianEngine.prototype.boot = function (url) {
+    var self = this;
+    this.worker = new Worker(url);
+    this.worker.onmessage = function (e) {
+      var m = e.data;
+      if (m.type === 'ready') {
+        geo = m.geo;
+        self.ready = true;
+        self.state = 'ready';
+        self.onUpdate();
+        return;
       }
-      boardEl.appendChild(sq);
+      if (m.type === 'error') { self.state = 'failed'; self.onUpdate(); return; }
+      var p = self.pending[m.id];
+      if (p) { delete self.pending[m.id]; p(m.result); }
+    };
+    this.worker.onerror = function () { self.state = 'failed'; self.onUpdate(); };
+  };
+
+  // moveList: notation strings from the start; ms = 0 means "position only".
+  FrisianEngine.prototype.ask = function (moveList, ms) {
+    var self = this;
+    return new Promise(function (resolve) {
+      var id = self.nextId++;
+      self.pending[id] = resolve;
+      self.worker.postMessage({ id: id, moves: moveList, ms: ms, book: false });
+    });
+  };
+
+  // ---- Board --------------------------------------------------------------
+  // White's men (squares 31-50) are drawn at the bottom, as in the gh-pages app.
+  function buildBoard() {
+    boardEl.innerHTML = '';
+    var sum = 0;
+    for (var s = 31; s <= 50; s++) sum += geo[s - 1][1];
+    var flipped = !((sum / 20) > 4.5);
+    var grid = [];
+    for (var r = 0; r < 10; r++) grid.push(new Array(10).fill(null));
+    for (var n = 1; n <= 50; n++) {
+      var f = geo[n - 1][0], rk = geo[n - 1][1];
+      grid[flipped ? 9 - rk : rk][flipped ? 9 - f : f] = n;
+    }
+    for (var row = 0; row < 10; row++) {
+      for (var col = 0; col < 10; col++) {
+        var sq = grid[row][col];
+        var cell = document.createElement('div');
+        cell.className = 'sq' + (sq ? ' dark' : '');
+        cell.style.left = (col * 10) + '%';
+        cell.style.top = (row * 10) + '%';
+        if (sq) {
+          cell.dataset.sq = sq;
+          var num = document.createElement('span');
+          num.className = 'num';
+          num.textContent = sq;
+          cell.appendChild(num);
+        }
+        boardEl.appendChild(cell);
+      }
     }
   }
 
-  function fmtScore(score) {
-    if (score === undefined || score === null || isNaN(score)) return '-';
-    var s = score > 0 ? '+' : '';
-    return s + score.toFixed(2);
+  function drawPosition(pos) {
+    shown = pos;
+    boardEl.querySelectorAll('.sq.dark').forEach(function (cell) {
+      var s = parseInt(cell.dataset.sq, 10);
+      var old = cell.querySelector('.piece');
+      if (old) old.remove();
+      cell.classList.toggle('last', !!(pos.last && (pos.last.from === s || pos.last.to === s)));
+      var ch = pos.board.charAt(s - 1);
+      if (ch === 'w' || ch === 'b' || ch === 'W' || ch === 'B') {
+        var p = document.createElement('div');
+        p.className = 'piece ' + ch.toLowerCase() + (ch === 'W' || ch === 'B' ? ' king' : '');
+        cell.appendChild(p);
+      }
+    });
+    $('turn').textContent = pos.turn === 'w' ? 'White to move' : 'Black to move';
   }
 
-  // Convert the side-to-move score to White's view.
-  function whiteScore(engine) {
-    if (!engine.result || !currentPos) return null;
-    return currentPos.side === 'W' ? engine.result.score : -engine.result.score;
+  // ---- Results ------------------------------------------------------------
+  function fmt(score) {
+    if (score === null || score === undefined || isNaN(score)) return '-';
+    return (score > 0 ? '+' : '') + score.toFixed(2);
   }
 
-  function renderEngine(engine) {
-    var box = $(engine.cfg.nameEl);
-    if (!box) return;
-    var state = box.querySelector('[data-state]');
-    var depthEl = box.querySelector('[data-depth]');
-    var scoreEl = box.querySelector('[data-score]');
-    var nodesEl = box.querySelector('[data-nodes]');
+  // Scores are from the side to move; the page shows White's view.
+  function whiteScore(score) {
+    if (score === null || score === undefined || !shown) return null;
+    return shown.turn === 'w' ? score : -score;
+  }
+
+  function renderEngine(id) {
+    var box = $(id === 'scan' ? 'eng-scan' : 'eng-frisian');
+    var eng = id === 'scan' ? scan : frisian;
+    var r = results[id];
+    box.querySelector('[data-state]').textContent = eng ? eng.state : '-';
+    box.querySelector('.eng-name').textContent = (eng && eng.name) || (id === 'scan' ? 'Scan 3.1' : 'Frisian engine');
+    box.querySelector('[data-depth]').textContent = r && r.depth !== undefined ? r.depth : '-';
+    box.querySelector('[data-score]').textContent = r ? fmt(whiteScore(r.score)) : '-';
+    box.querySelector('[data-nodes]').textContent = r && r.nodes !== undefined ? r.nodes.toLocaleString() : '-';
     var pvEl = box.querySelector('[data-pv]');
-    var nameEl = box.querySelector('.eng-name');
-
-    if (engine.name && nameEl) nameEl.textContent = engine.name;
-    if (state) state.textContent = engine.state || 'idle';
-    var r = engine.result;
-    depthEl.textContent = r ? r.depth : '-';
-    scoreEl.textContent = r ? fmtScore(whiteScore(engine)) : '-';
-    nodesEl.textContent = r ? r.nodes.toLocaleString() : '-';
     pvEl.innerHTML = '';
-    if (r && r.pv.length) {
-      var li = document.createElement('li');
-      li.textContent = r.pv.join(' ');
-      pvEl.appendChild(li);
-    }
+    var line = '';
+    if (r) line = (r.pv && r.pv.length) ? r.pv.join(' ') : (r.best ? 'best ' + r.best : '');
+    if (line) { var li = document.createElement('li'); li.textContent = line; pvEl.appendChild(li); }
     renderCompare();
-    renderEvalBar();
   }
 
   function renderCompare() {
-    var s = engines.scan, f = engines.frisian;
-    var sw = s ? whiteScore(s) : null;
-    var fw = (f && f.enabled) ? whiteScore(f) : null;
-    $('cmp-scan').textContent = sw === null ? '-' : fmtScore(sw);
-    $('cmp-frisian').textContent = fw === null ? (f && !f.enabled ? 'not installed' : '-') : fmtScore(fw);
-    $('cmp-diff').textContent = (sw !== null && fw !== null) ? fmtScore(fw - sw) : '-';
+    var s = results.scan ? whiteScore(results.scan.score) : null;
+    var f = results.frisian ? whiteScore(results.frisian.score) : null;
+    var frisianGone = !frisian || frisian.state === 'failed';
+    $('cmp-scan').textContent = s === null ? '-' : fmt(s);
+    $('cmp-frisian').textContent = f === null ? (frisianGone ? 'not available' : '-') : fmt(f);
+    $('cmp-diff').textContent = (s !== null && f !== null) ? fmt(f - s) : '-';
+    var v = s !== null ? s : (f !== null ? f : 0);
+    $('evalfill').style.height = (100 / (1 + Math.exp(-0.8 * v))).toFixed(1) + '%';
   }
 
-  function renderEvalBar() {
-    var s = engines.scan && whiteScore(engines.scan);
-    var f = engines.frisian && whiteScore(engines.frisian);
-    var v = (s !== null && s !== undefined && !isNaN(s)) ? s : ((f !== null && f !== undefined && !isNaN(f)) ? f : 0);
-    var pct = 100 / (1 + Math.exp(-0.8 * v));
-    $('evalfill').style.height = pct.toFixed(1) + '%';
+  // ---- Flow ---------------------------------------------------------------
+  function lastMove(n) {
+    var parts = n.split(/[-x]/).map(function (x) { return parseInt(x, 10); }).filter(function (x) { return !isNaN(x); });
+    return { from: parts[0], to: parts[parts.length - 1] };
   }
 
-  // ---- Wiring -------------------------------------------------------------
-  var engines = {};
+  function analyse() {
+    var list = String($('moves').value || '').trim().split(/\s+/).filter(Boolean);
+    var seconds = Math.max(1, Math.min(120, parseInt($('seconds').value, 10) || 5));
+    var depth = Math.max(1, Math.min(30, parseInt($('depth').value, 10) || 30));
+    if (!frisian || !frisian.ready) {
+      setStatus('The Frisian engine is not loaded, so the board cannot be checked yet.', true);
+      return;
+    }
+    setStatus('Checking the move list…');
+    frisian.ask(list, 0).then(function (pos) {
+      if (!pos || pos.error) {
+        setStatus('Move list rejected: ' + ((pos && pos.error) || 'no answer'), true);
+        return;
+      }
+      drawPosition({ board: pos.board, turn: pos.turn, last: list.length ? lastMove(list[list.length - 1]) : null });
+      startSearch(list, seconds, depth);
+    });
+  }
 
-  function setPosition(fen) {
-    var pos = parseFen(fen);
-    currentPos = pos;
-    currentFen = fen;
-    drawBoard(pos);
-    return pos;
+  function startSearch(list, seconds, depth) {
+    results.scan = null;
+    results.frisian = null;
+    var started = [];
+    if (scan && scan.enabled) {
+      scan.analyse({ movesText: list.join(' '), seconds: seconds, depth: depth });
+      started.push('Scan');
+    }
+    if (frisian && frisian.ready) {
+      frisian.state = 'analysing';
+      results.frisian = null;
+      frisian.ask(list, seconds * 1000).then(function (r) {
+        if (r && !r.error) {
+          results.frisian = { depth: r.depth, score: r.score / 100, nodes: r.nodes, best: r.engine };
+          frisian.state = 'done';
+        } else {
+          frisian.state = 'failed';
+          setStatus('Frisian engine: ' + ((r && r.error) || 'no answer'), true);
+        }
+        renderEngine('frisian');
+      });
+      started.push('Frisian');
+    }
+    renderEngine('scan');
+    renderEngine('frisian');
+    setStatus('Analysing ' + (list.length ? list.length + ' moves' : 'the start position') + ' with ' + started.join(' and ') + '. Limit ' + seconds + ' s per engine; Scan also stops at depth ' + depth + '.');
+  }
+
+  function showStart() {
+    frisian.ask([], 0).then(function (pos) {
+      if (pos && !pos.error) drawPosition({ board: pos.board, turn: pos.turn, last: null });
+    });
   }
 
   function init() {
-    $('fen').value = START_FEN;
-    setPosition(START_FEN);
+    $('moves').value = '';
+    $('seconds').value = '5';
+    $('depth').value = '30';
 
-    ENGINES.forEach(function (cfg) {
-      var eng = new Engine(cfg, null, renderEngine);
-      engines[cfg.id] = eng;
-      var box = $(cfg.nameEl);
-      if (box) {
-        var st = box.querySelector('[data-state]');
-        if (st) st.textContent = 'loading';
-      }
+    scan = new ScanEngine(function () { renderEngine('scan'); });
+    scan.boot('engines/scan_frisian.wasm.js');
+
+    frisian = new FrisianEngine(function () {
+      renderEngine('frisian');
+      if (frisian.state === 'failed') setStatus('The Frisian engine failed to load.', true);
     });
+    frisian.boot('engines/frisian/worker.js');
 
-    // Boot Scan (required) and probe the Frisian worker (optional).
-    engines.scan.boot();
-    fetch(ENGINES[1].url, { method: 'HEAD' }).then(function (res) {
-      if (res.ok) {
-        engines.frisian.boot();
-      } else {
-        engines.frisian.enabled = false;
-        engines.frisian.setState('not installed');
+    var tries = 0;
+    var wait = setInterval(function () {
+      tries++;
+      if (frisian.ready) {
+        clearInterval(wait);
+        buildBoard();
+        showStart();
+        setStatus('Enter moves in notation (for example 31-26 20-25) and press Analyse.');
+      } else if (tries > 300) {
+        clearInterval(wait);
+        setStatus('The Frisian engine did not start.', true);
       }
-    }, function () {
-      engines.frisian.enabled = false;
-      engines.frisian.setState('not installed');
-    });
+    }, 200);
 
-    $('btn-set').addEventListener('click', function () {
-      try {
-        setPosition($('fen').value.trim());
-        setStatus('Position set.');
-      } catch (e) {
-        setStatus(e.message, true);
-      }
-    });
-
-    $('btn-go').addEventListener('click', function () {
-      var pos;
-      try {
-        pos = setPosition($('fen').value.trim());
-      } catch (e) {
-        setStatus(e.message, true);
-        return;
-      }
-      var depth = Math.max(1, Math.min(30, parseInt($('depth').value, 10) || 14));
-      var hub = hubPosition(pos);
-      var started = [];
-      Object.keys(engines).forEach(function (id) {
-        var eng = engines[id];
-        if (eng.enabled) { eng.analyse(hub, depth); started.push(id); }
-      });
-      setStatus('Analysing to depth ' + depth + ' with: ' + started.join(', ') + '.');
-    });
-
+    $('btn-go').addEventListener('click', analyse);
     $('btn-stop').addEventListener('click', function () {
-      Object.keys(engines).forEach(function (id) { engines[id].stop(); });
-      setStatus('Stopped.');
+      if (scan) scan.stop();
+      setStatus('Scan stopped. The Frisian engine cannot be stopped mid-search; it finishes its time limit.');
+    });
+    $('btn-reset').addEventListener('click', function () {
+      $('moves').value = '';
+      results.scan = null;
+      results.frisian = null;
+      renderEngine('scan');
+      renderEngine('frisian');
+      if (frisian.ready) showStart();
+      setStatus('Back to the start position.');
     });
   }
 

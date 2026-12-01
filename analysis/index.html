@@ -18,15 +18,19 @@
       <div class="evalbar" id="evalbar"><div class="evalfill" id="evalfill"></div></div>
       <div class="board" id="board"></div>
     </div>
+    <div class="turn" id="turn"></div>
     <div class="controls">
-      <label>Position (Lidraughts FEN)
-        <input id="fen" type="text" spellcheck="false">
+      <label>Moves from the start position (notation, separated by spaces)
+        <textarea id="moves" rows="2" spellcheck="false" placeholder="for example 31-26 20-25 32-27"></textarea>
       </label>
       <div class="row">
-        <button id="btn-set" type="button">Set position</button>
-        <label>Depth <input id="depth" type="number" min="1" max="30" value="14"></label>
+        <label>Time per engine (s) <input id="seconds" type="number" min="1" max="120" value="5"></label>
+        <label>Scan max depth <input id="depth" type="number" min="1" max="30" value="30"></label>
+      </div>
+      <div class="row">
         <button id="btn-go" type="button" class="primary">Analyse</button>
-        <button id="btn-stop" type="button">Stop</button>
+        <button id="btn-stop" type="button">Stop Scan</button>
+        <button id="btn-reset" type="button">Start position</button>
       </div>
       <div class="status" id="status"></div>
     </div>
@@ -34,12 +38,12 @@
 
   <section class="side-col">
     <div class="engine" id="eng-scan">
-      <div class="eng-head"><span class="eng-name">Scan 3.1 (Lidraughts build)</span><span class="eng-state" data-state>idle</span></div>
+      <div class="eng-head"><span class="eng-name">Scan 3.1</span><span class="eng-state" data-state>loading</span></div>
       <div class="eng-meta"><span>depth <b data-depth>-</b></span><span>score <b data-score>-</b></span><span>nodes <b data-nodes>-</b></span></div>
       <ol class="pv" data-pv></ol>
     </div>
     <div class="engine" id="eng-frisian">
-      <div class="eng-head"><span class="eng-name">Frisian engine</span><span class="eng-state" data-state>idle</span></div>
+      <div class="eng-head"><span class="eng-name">Frisian engine</span><span class="eng-state" data-state>loading</span></div>
       <div class="eng-meta"><span>depth <b data-depth>-</b></span><span>score <b data-score>-</b></span><span>nodes <b data-nodes>-</b></span></div>
       <ol class="pv" data-pv></ol>
     </div>
@@ -50,13 +54,13 @@
         <tr><th>Frisian</th><td id="cmp-frisian">-</td></tr>
         <tr><th>Difference</th><td id="cmp-diff">-</td></tr>
       </table>
-      <p class="note">Scores are shown from White's view in pawns. Each engine reports from the side to move, and the page converts them.</p>
+      <p class="note">Scores are in men from White's view. Each engine reports from the side to move, and the page converts them.</p>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  Engines: Scan 3.1 by Fabien Letouzey (GPL-3.0), WebAssembly build taken from Lidraughts (AGPL-3.0). Source for this page: this repository, folder <code>analysis/</code>. Licence texts are in <code>analysis/engines/</code>.
+  Scan 3.1 by Fabien Letouzey (GPL-3.0), WebAssembly build taken from Lidraughts (AGPL-3.0). Frisian engine build from the FrisianDraughts browser build. Source: this repository, folder <code>analysis/</code>. Licence texts are in <code>analysis/engines/</code>.
 </footer>
 
 <script src="analysis.js"></script>
