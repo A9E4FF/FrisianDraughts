@@ -1,11 +1,11 @@
 # Timed matches against Scan
 
-Last update: **2026-12-01 13:14** (UTC+0100). Updated every 5 minutes.
+Last update: **2026-12-01 13:19** (UTC+0100). Updated every 5 minutes.
 
 | Match vs Scan | State | Games | Won / drawn / lost | Score | Elo (about 95%) | Invalid |
 |---|---|---|---|---|---|---|
 | Continued net | finished | 500/500 | 134 / 290 / 75 | 55.9% | +41 (+22 to +61) | 1 |
-| Scratch net | running | 6/500 | 2 / 4 / 0 | 66.7% | +120 (-15 to +309) | 0 |
+| Scratch net | running | 53/500 | 16 / 28 / 9 | 56.6% | +46 (-17 to +113) | 0 |
 
 Final figures from hub_match:
 
