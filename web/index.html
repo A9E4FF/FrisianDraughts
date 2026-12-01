@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frisian Draughts · Engine</title>
+<meta name="description" content="Play Frisian draughts against the FrisianDraughts engine in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%23fff%27 stroke=%27%23333%27 stroke-width=%272%27/%3E%3C/svg%3E">
+<style>
+:root {
+  --nav: #2b2b2b;
+  --nav-ink: #f2f2f2;
+  --bg: #efefef;
+  --panel: #ffffff;
+  --ink: #2b2b2b;
+  --muted: #7a7a7a;
+  --line: #dcdcdc;
+  --light-sq: #f0d9b5;
+  --dark-sq: #b58863;
+  --sel: #f6f669;
+  --target: #3f8f4f;
+  --last: rgba(155, 199, 0, 0.45);
+  --accent: #3f8f4f;
+  --accent-ink: #ffffff;
+  --white-man: #ffffff;
+  --black-man: #3a3a3a;
+  --crown: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M3 17l-1-9 5 3 5-7 5 7 5-3-1 9z%27 fill=%27%23e5b84a%27 stroke=%27%238a6410%27 stroke-width=%271%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.4 "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%; min-height: 100vh;
+}
+
+/* top bar */
+.nav {
+  background: var(--nav); color: var(--nav-ink);
+  height: 48px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px;
+}
+.nav .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.01em; }
+.nav .brand span { font-weight: 400; color: #bdbdbd; margin-left: 8px; font-size: 13px; }
+.nav nav a { color: #d8d8d8; text-decoration: none; margin-left: 18px; font-size: 13px; }
+.nav nav a:hover { color: #fff; }
+#chip { font-size: 12px; color: #d8d8d8; white-space: nowrap; }
+#chip.ok::before { content: "● "; color: #6cc070; }
+#chip.busy::before { content: "● "; color: #f0c040; }
+#chip.err::before { content: "● "; color: #e0584c; }
+
+/* layout */
+main {
+  max-width: 1100px; margin: 0 auto; padding: 16px 12px 40px;
+  display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  main { grid-template-columns: minmax(0, 620px) minmax(300px, 1fr); gap: 16px; align-items: start; padding-top: 24px; }
+}
+
+/* board */
+.board-wrap { width: 100%; max-width: 620px; justify-self: center; position: relative; }
+.board {
+  width: 100%; aspect-ratio: 1 / 1;
+  display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr);
+  border: 0; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.cell { position: relative; background: var(--light-sq); padding: 0; border: 0; margin: 0; font: inherit; color: inherit; display: flex; align-items: center; justify-content: center; }
+.cell.dark { background: var(--dark-sq); cursor: pointer; }
+.cell.last::before { content: ""; position: absolute; inset: 0; background: var(--last); pointer-events: none; }
+.cell.sel::after { content: ""; position: absolute; inset: 0; background: var(--sel); opacity: 0.85; pointer-events: none; }
+.cell.target::after {
+  content: ""; position: absolute; width: 22%; height: 22%; border-radius: 50%;
+  background: var(--target); opacity: 0.9; pointer-events: none;
+}
+.cell .num {
+  position: absolute; left: 3px; top: 1px; font-size: clamp(8px, 1.4vw, 10px);
+  color: rgba(255, 255, 255, 0.55); font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.cell.hide-num .num { display: none; }
+
+.piece {
+  position: relative; width: 80%; height: 80%; border-radius: 50%;
+  border: 2px solid rgba(0,0,0,0.35); pointer-events: none;
+}
+.piece.w { background: var(--white-man); }
+.piece.b { background: var(--black-man); border-color: #1a1a1a; }
+.piece.w::after, .piece.b::after {
+  content: ""; position: absolute; inset: 14%; border-radius: 50%;
+  border: 2px solid rgba(0,0,0,0.12);
+}
+.piece.b::after { border-color: rgba(255,255,255,0.12); }
+.piece.king::before {
+  content: ""; position: absolute; left: 22%; top: 26%; width: 56%; height: 48%;
+  background: var(--crown) center / contain no-repeat; z-index: 1;
+}
+
+.overlay {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.35); z-index: 5;
+}
+.overlay.show { display: flex; }
+.card { background: var(--panel); padding: 16px; width: min(88%, 320px); display: grid; gap: 8px; border: 1px solid var(--line); }
+.card h3 { margin: 0 0 4px; font-size: 15px; }
+
+/* side panel */
+.panel { display: grid; gap: 12px; }
+.box { background: var(--panel); border: 1px solid var(--line); }
+.box-head { padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 13px; color: var(--ink); }
+.box-body { padding: 12px 14px; }
+.status-line { font-size: 16px; font-weight: 700; margin: 0; }
+.status-sub { color: var(--muted); font-size: 13px; margin: 3px 0 0; min-height: 1.4em; }
+
+.evalbar { height: 6px; background: #e4e4e4; position: relative; overflow: hidden; margin-top: 12px; }
+.evalbar i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--accent); }
+.evalscale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+button.btn {
+  appearance: none; border: 1px solid #c9c9c9; background: #f7f7f7; color: var(--ink);
+  border-radius: 3px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; min-height: 38px;
+}
+button.btn:hover { background: #ededed; }
+button.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.btn.primary:hover { background: #357a44; }
+button.btn:disabled { opacity: 0.45; cursor: default; }
+button.btn:focus-visible, .seg button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #3a7bd5; outline-offset: 2px; }
+.btns .btn { flex: 1 1 0; }
+
+.seg { display: inline-flex; border: 1px solid #c9c9c9; }
+.seg button {
+  appearance: none; border: 0; background: #f7f7f7; color: var(--muted); font: inherit; font-weight: 600;
+  padding: 6px 12px; cursor: pointer; min-height: 32px;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.setting + .setting { border-top: 1px solid #efefef; }
+select { font: inherit; color: var(--ink); background: #fff; border: 1px solid #c9c9c9; border-radius: 3px; padding: 6px 8px; min-height: 34px; }
+.switch { position: relative; width: 40px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch span { position: absolute; inset: 0; background: #cfcfcf; border-radius: 11px; cursor: pointer; }
+.switch span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: transform .15s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); }
+
+ol.moves {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 2.6em 1fr 1fr;
+  font-variant-numeric: tabular-nums; max-height: 300px; overflow: auto; font-size: 14px;
+}
+ol.moves span { padding: 4px 6px; }
+ol.moves .no { color: var(--muted); }
+ol.moves .mv.engine { color: #2d6b3a; font-weight: 600; }
+ol.moves .mv.you { font-weight: 600; }
+ol.moves .empty { color: var(--muted); grid-column: 1 / -1; padding: 4px 6px; }
+
+.muted { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+.about { font-size: 12px; color: var(--muted); margin: 0; }
+.about a { color: #2d6b3a; }
+
+@media (max-width: 420px) {
+  .setting { flex-wrap: wrap; }
+  .nav nav { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="brand">Frisian Draughts<span>play against the computer</span></div>
+  <nav>
+    <a href="https://github.com/A9E4FF/FrisianDraughts">Source</a>
+  </nav>
+  <span id="chip">Loading engine…</span>
+</header>
+
+<main>
+  <section class="board-wrap" aria-label="Board">
+    <div class="board" id="board" role="grid"></div>
+    <div class="overlay" id="overlay" aria-hidden="true">
+      <div class="card" role="dialog" aria-labelledby="ovTitle">
+        <h3 id="ovTitle">Choose the capture</h3>
+        <div id="ovList" class="btns" style="flex-direction:column"></div>
+        <button class="btn" id="ovCancel">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <section class="box" aria-live="polite">
+      <div class="box-body">
+        <p class="status-line" id="statusLine">Starting…</p>
+        <p class="status-sub" id="statusSub"></p>
+        <div class="evalbar" aria-hidden="true"><i id="evalFill"></i></div>
+        <div class="evalscale"><span>Black</span><span id="evalText">Evaluation: –</span><span>White</span></div>
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="box-head">Moves</div>
+      <div class="box-body" style="padding:6px 8px">
+        <ol class="moves" id="moves"><li class="empty">No moves yet.</li></ol>
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="box-body">
+        <div class="btns">
+          <button class="btn primary" id="newGame">New game</button>
+          <button class="btn" id="randomBook" title="Start from a random opening from the book">Random book position</button>
+          <button class="btn" id="undo">Take back</button>
+          <button class="btn" id="flip">Flip</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="box-head">Settings</div>
+      <div class="box-body">
+        <div class="setting">
+          <span>You play</span>
+          <div class="seg" role="group" aria-label="You play">
+            <button type="button" data-side="w" aria-pressed="true">White</button>
+            <button type="button" data-side="b" aria-pressed="false">Black</button>
+          </div>
+        </div>
+        <div class="setting">
+          <label for="depth">Engine strength (search depth)</label>
+          <select id="depth">
+            <option value="5">5</option>
+            <option value="8">8</option>
+            <option value="10" selected>10</option>
+            <option value="12">12</option>
+            <option value="15">15</option>
+            <option value="20">20</option>
+          </select>
+        </div>
+        <div class="setting">
+          <label for="time">Maximum thinking time</label>
+          <select id="time">
+            <option value="1">1 second</option>
+            <option value="3">3 seconds</option>
+            <option value="5" selected>5 seconds</option>
+            <option value="10">10 seconds</option>
+            <option value="30">30 seconds</option>
+          </select>
+        </div>
+        <div class="setting">
+          <label for="book">Opening book</label>
+          <label class="switch"><input type="checkbox" id="book" checked><span></span></label>
+        </div>
+        <div class="setting">
+          <label for="nums">Square numbers</label>
+          <label class="switch"><input type="checkbox" id="nums" checked><span></span></label>
+        </div>
+        <p class="muted">Depth is counted in plies. The engine stops at that depth or at the maximum thinking time, whichever comes first.</p>
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="box-body">
+        <p class="about">Engine: FrisianDraughts (Scan-derived, neural evaluation, v0.1 network), compiled to WebAssembly and running in a Web Worker. Your moves are checked against the engine's rules.</p>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
