@@ -26,15 +26,21 @@
     }
   };
   li.assetUrl = function (path) { return path; };
+  li.quantity = function (n) { return n === 1 ? 'one' : 'other'; };
   li.trans = function (dict) {
-    function t(key) {
-      var s = (dict && dict[key]) || key;
-      for (var i = 1; i < arguments.length; i++) s = s.replace('%s', arguments[i]);
-      return s;
-    }
-    t.noarg = function (key) { return (dict && dict[key]) || key; };
-    t.plural = function (key, n) { return String(n) + ' ' + ((dict && dict[key]) || key); };
-    t.vdom = function (key) { return (dict && dict[key]) || key; };
+    dict = dict || {};
+    function fill(str, args) { for (var i = 0; i < args.length; i++) str = str.replace('%s', args[i]); return str; }
+    function t(key) { return fill(dict[key] || key, Array.prototype.slice.call(arguments, 1)); }
+    t.noarg = function (key) { return dict[key] || key; };
+    t.plural = function (key, count) {
+      var str = dict[key + ':' + li.quantity(count)] || dict[key] || key;
+      return fill(str, Array.prototype.slice.call(arguments, 2).length ? Array.prototype.slice.call(arguments, 2) : [count]);
+    };
+    t.vdom = function (key) {
+      var parts = (dict[key] || key).split('%s'), args = Array.prototype.slice.call(arguments, 1), out = [];
+      parts.forEach(function (p, i) { if (p) out.push(p); if (i < parts.length - 1 && i < args.length) out.push(args[i]); });
+      return out;
+    };
     return t;
   };
   li.pubsub = {

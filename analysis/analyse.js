@@ -58,6 +58,7 @@
     mod
   ));
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+  var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
   // node_modules/jquery/dist/jquery.js
   var require_jquery = __commonJS({
@@ -6440,7 +6441,6 @@
   var colors, allKeys, algebraicKeys, san2alg, ranksRev, files, pos2key, field2key, key2pos, key2posn, timer, opposite, distanceSq, samePiece, posToTranslateBase, posToTranslateAbs, posToTranslateRel, translateAbs, translateRel, translateAway, eventPosition, isRightButton, createEl, movesDown100, movesDown64, movesUp100, movesUp64, movesHorizontal100, movesHorizontal64;
   var init_util = __esm({
     "../lidraughts/ui/draughtsground/src/util.ts"() {
-      "use strict";
       colors = ["white", "black"];
       allKeys = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50"];
       algebraicKeys = ["b8", "d8", "f8", "h8", "a7", "c7", "e7", "g7", "b6", "d6", "f6", "h6", "a5", "c5", "e5", "g5", "b4", "d4", "f4", "h4", "a3", "c3", "e3", "g3", "b2", "d2", "f2", "h2", "a1", "c1", "e1", "g1"];
@@ -7905,6 +7905,7 @@
   }
   var init_throttle = __esm({
     "../lidraughts/ui/common/src/throttle.ts"() {
+      "use strict";
     }
   });
 
@@ -16668,7 +16669,7 @@
             const forceMaxDepth = !!(this.retro || this.practice || this.studyPractice);
             this.ceval.start(path, nodeList, this.threatMode(), forceMaxDepth, false);
             this.evalCache.fetch(path, forceMaxDepth ? 1 : parseInt(this.ceval.multiPv()));
-            if (window.lidraughts.frisianAnalyse) window.lidraughts.frisianAnalyse(nodeList.slice(1).map((n) => n.uci || ""));
+            if (window.lidraughts.frisianAnalyse) window.lidraughts.frisianAnalyse(nodeList.slice(1).map((n) => ({ uci: n.uci || "", san: n.san || "" })));
           } else this.ceval.stop();
         }
       });
@@ -21388,6 +21389,7 @@
   window.LidraughtsChat = main_exports2;
 
   // entry.ts
+  init_main();
   window.$ = import_jquery.default;
   window.jQuery = import_jquery.default;
   import_jquery.default.fn.watchers = function() {
@@ -21399,89 +21401,226 @@
   import_jquery.default.fn.typeahead = function() {
     return this;
   };
+  var FrisianWorker = class {
+    constructor(url) {
+      __publicField(this, "worker", null);
+      __publicField(this, "ready");
+      __publicField(this, "nextId", 0);
+      __publicField(this, "waiting", {});
+      __publicField(this, "failed", false);
+      __publicField(this, "onReady", () => {
+      });
+      this.ready = new Promise((resolve) => {
+        try {
+          this.worker = new Worker(url);
+          this.worker.onmessage = (e) => {
+            const m = e.data;
+            if (m.type === "ready") {
+              resolve();
+              this.onReady();
+              return;
+            }
+            if (m.type === "error") {
+              this.failed = true;
+              return;
+            }
+            const cb = this.waiting[m.id];
+            if (cb) {
+              delete this.waiting[m.id];
+              cb(m.result);
+            }
+          };
+          this.worker.onerror = () => {
+            this.failed = true;
+          };
+        } catch (e) {
+          this.failed = true;
+        }
+      });
+    }
+    ask(moves, ms) {
+      return this.ready.then(() => new Promise((resolve) => {
+        const id = ++this.nextId;
+        this.waiting[id] = resolve;
+        this.worker.postMessage({ id, moves, ms, book: false });
+      }));
+    }
+  };
+  var sq2p = {};
+  for (const c in piotr_default) sq2p[String(parseInt(piotr_default[c], 10))] = c;
+  var id2 = (sq) => String.fromCharCode(35 + sq - 1);
+  var pad = (n) => n.length < 2 ? "0" + n : n;
+  function uciOf(n) {
+    return n.split(/[-x]/).map(pad).join("");
+  }
+  function sanOf(n) {
+    const cap = n.indexOf("x") >= 0, p = n.split(cap ? "x" : "-");
+    return p[0] + (cap ? "x" : "-") + p[p.length - 1];
+  }
+  function fenOf(board, turn, plies) {
+    const w = [], b = [];
+    for (let i = 0; i < 50; i++) {
+      const c = board.charAt(i), n = String(i + 1);
+      if (c === "w") w.push(n);
+      else if (c === "W") w.push("K" + n);
+      else if (c === "b") b.push(n);
+      else if (c === "B") b.push("K" + n);
+    }
+    return (turn === "w" ? "W" : "B") + ":W" + w.join(",") + ":B" + b.join(",") + ":H0:F" + (Math.floor(plies / 2) + 1);
+  }
+  function destsOf(legal) {
+    const byFrom = {};
+    let maxCaps = 0;
+    for (const m of legal) {
+      (byFrom[m.from] = byFrom[m.from] || []).push(sq2p[String(m.to)]);
+      maxCaps = Math.max(maxCaps, (m.caps || []).length);
+    }
+    const tokens = Object.keys(byFrom).map((f) => sq2p[f] + Array.from(new Set(byFrom[f])).join(""));
+    const dests = (maxCaps > 0 ? "#" + maxCaps + (tokens.length ? " " : "") : "") + tokens.join(" ");
+    return maxCaps > 0 ? { dests, destsUci: legal.map((m) => uciOf(m.n)) } : { dests };
+  }
+  var rules = new FrisianWorker("engines/frisian/worker.js");
+  var pathMoves = { "": [] };
+  var receiver = null;
+  var queued = [];
+  var deliver = (type, data) => {
+    if (receiver) receiver(type, data);
+    else queued.push([type, data]);
+  };
+  var localServer = {
+    setReceiver(r) {
+      receiver = r;
+      queued.splice(0).forEach((q) => r(q[0], q[1]));
+    },
+    send(type, req) {
+      if (type === "anaDests") {
+        const moves = pathMoves[req.path];
+        if (!moves) {
+          deliver("destsFailure", { path: req.path });
+          return;
+        }
+        rules.ask(moves, 0).then((pos) => {
+          if (!pos || pos.error) {
+            deliver("destsFailure", { path: req.path });
+            return;
+          }
+          const d = destsOf(pos.over ? [] : pos.legal);
+          deliver("dests", { dests: d.dests, destsUci: d.destsUci, path: req.path });
+        });
+      } else if (type === "anaMove") {
+        const moves = pathMoves[req.path];
+        if (!moves) {
+          deliver("stepFailure", {});
+          return;
+        }
+        rules.ask(moves, 0).then((pos) => {
+          if (!pos || pos.error || pos.over) {
+            deliver("stepFailure", {});
+            return;
+          }
+          const orig = parseInt(req.orig, 10), dest = parseInt(req.dest, 10);
+          const cand = pos.legal.filter((m2) => m2.from === orig && m2.to === dest && (!req.uci || uciOf(m2.n) === req.uci));
+          if (!cand.length) {
+            deliver("stepFailure", {});
+            return;
+          }
+          const m = cand[0], next2 = moves.concat(m.n);
+          return rules.ask(next2, 0).then((pos2) => {
+            if (!pos2 || pos2.error) {
+              deliver("stepFailure", {});
+              return;
+            }
+            const id = id2(orig) + id2(dest), d = destsOf(pos2.over ? [] : pos2.legal);
+            pathMoves[req.path + id] = next2;
+            deliver("node", {
+              node: {
+                id,
+                ply: next2.length,
+                fen: fenOf(pos2.board, pos2.turn, next2.length),
+                uci: uciOf(m.n),
+                san: sanOf(m.n),
+                children: [],
+                dests: d.dests,
+                destsUci: d.destsUci
+              },
+              path: req.path
+            });
+          });
+        });
+      }
+    }
+  };
+  window.lidraughtsLocalServer = localServer;
   var FRISIAN_MS = 3e3;
+  var analysisWorker = new FrisianWorker("engines/frisian/worker.js");
   var panel = (() => {
     const el = document.createElement("div");
-    el.id = "frisian-panel";
-    el.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:50;background:#2a2723;color:#eee;font:13px system-ui,sans-serif;padding:6px 12px;display:flex;gap:16px;align-items:center;";
-    el.innerHTML = '<b>Frisian engine</b><span data-f="state">loading</span><span>depth <b data-f="depth">-</b></span><span>score <b data-f="score">-</b></span><span>best <b data-f="best">-</b></span><span>nodes <b data-f="nodes">-</b></span>';
-    if (document.body) document.body.appendChild(el);
-    else document.addEventListener("DOMContentLoaded", () => document.body.appendChild(el));
+    el.id = "frisian-ceval";
+    el.className = "ceval enabled";
+    el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">Frisian engine</span><span class="info" data-f="info">loading</span></div>';
+    const pv = document.createElement("div");
+    pv.id = "frisian-pv";
+    pv.className = "pv_box";
+    pv.innerHTML = '<div class="pv"><span data-f="best"></span></div>';
+    const place = () => {
+      const scanBox = document.querySelector(".analyse__tools .ceval:not(#frisian-ceval)");
+      if (!scanBox) return;
+      const nx = scanBox.nextElementSibling;
+      const scanLine = nx && nx.classList.contains("pv_box") && nx.id !== "frisian-pv" ? nx : null;
+      const anchor = scanLine || scanBox;
+      if (anchor.nextElementSibling !== el) anchor.insertAdjacentElement("afterend", el);
+      if (el.nextElementSibling !== pv) el.insertAdjacentElement("afterend", pv);
+    };
+    const go = () => {
+      place();
+      new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.body) go();
+    else document.addEventListener("DOMContentLoaded", go);
     return el;
   })();
   var setF = (k, v) => {
-    const e = panel.querySelector('[data-f="' + k + '"]');
+    const e = document.querySelector('#frisian-ceval [data-f="' + k + '"], #frisian-pv [data-f="' + k + '"]');
     if (e) e.textContent = v;
   };
-  function toNotation(uci) {
-    const parts = [];
-    for (let i = 0; i + 1 < uci.length; i += 2) parts.push(uci.substr(i, 2).replace(/^0/, ""));
-    if (!parts.length) return "";
-    return parts.length > 2 ? parts.join("x") : parts[0] + "-" + parts[parts.length - 1];
-  }
-  var frisianWorker = null;
-  var frisianReady = false;
+  var lastInfo = { depth: "", nodes: "" };
+  var setInfo = (state) => setF("info", state === "done" ? "Depth " + lastInfo.depth + " \xB7 " + lastInfo.nodes + " nodes" : state);
   var frisianBusy = false;
   var frisianNext = null;
-  var frisianId = 0;
-  var frisianWaiting = {};
-  function frisianAsk(moves, ms) {
-    return new Promise((resolve) => {
-      const id = ++frisianId;
-      frisianWaiting[id] = resolve;
-      frisianWorker.postMessage({ id, moves, ms, book: false });
-    });
-  }
   function frisianRun() {
-    if (!frisianReady || frisianBusy || !frisianNext) return;
+    if (frisianBusy || !frisianNext) return;
     const moves = frisianNext;
     frisianNext = null;
     frisianBusy = true;
-    setF("state", "analysing");
-    frisianAsk(moves, FRISIAN_MS).then((r) => {
+    setInfo("analysing\u2026");
+    analysisWorker.ask(moves, FRISIAN_MS).then((r) => {
       frisianBusy = false;
       if (r && !r.error) {
-        const white = r.turn === "w" ? 1 : -1;
-        setF("state", "done");
-        setF("depth", String(r.depth));
-        setF("score", (white * r.score / 100 >= 0 ? "+" : "") + (white * r.score / 100).toFixed(2));
-        setF("best", r.engine || "-");
-        setF("nodes", Number(r.nodes).toLocaleString());
+        const men = (r.turn === "w" ? 1 : -1) * r.score / 100;
+        lastInfo = { depth: String(r.depth), nodes: Number(r.nodes).toLocaleString() };
+        setF("score", (men > 0 ? "+" : "") + Math.round(men * 10) / 10);
+        setF("best", r.engine ? "1. " + r.engine : "");
+        setInfo("done");
       } else {
-        setF("state", "error: " + (r && r.error || "no answer"));
+        setInfo("error: " + (r && r.error || "no answer"));
       }
       frisianRun();
     });
   }
   window.lidraughts = window.lidraughts || {};
-  window.lidraughts.frisianAnalyse = (uciList) => {
-    frisianNext = uciList.map(toNotation).filter(Boolean);
+  window.lidraughts.frisianAnalyse = (nodes) => {
+    frisianNext = nodes.map((n) => {
+      const parts = [];
+      for (let i = 0; i + 1 < n.uci.length; i += 2) parts.push(n.uci.substr(i, 2).replace(/^0/, ""));
+      if (parts.length < 2) return "";
+      return n.san.indexOf("x") >= 0 || parts.length > 2 ? parts.join("x") : parts[0] + "-" + parts[1];
+    }).filter(Boolean);
     frisianRun();
   };
-  try {
-    frisianWorker = new Worker("engines/frisian/worker.js");
-    frisianWorker.onmessage = (e) => {
-      const m = e.data;
-      if (m.type === "ready") {
-        frisianReady = true;
-        setF("state", "ready");
-        frisianRun();
-        return;
-      }
-      if (m.type === "error") {
-        setF("state", "failed");
-        return;
-      }
-      const cb = frisianWaiting[m.id];
-      if (cb) {
-        delete frisianWaiting[m.id];
-        cb(m.result);
-      }
-    };
-    frisianWorker.onerror = () => setF("state", "failed");
-  } catch (e) {
-    setF("state", "unavailable");
-  }
+  analysisWorker.onReady = () => {
+    setInfo("ready");
+    frisianRun();
+  };
   window.lidraughtsAnalyse = { start: start5 };
 })();
 /*!
