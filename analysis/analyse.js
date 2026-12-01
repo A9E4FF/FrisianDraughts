@@ -7905,7 +7905,6 @@
   }
   var init_throttle = __esm({
     "../lidraughts/ui/common/src/throttle.ts"() {
-      "use strict";
     }
   });
 
@@ -21854,7 +21853,10 @@
 #port-graphs .pg-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
 #port-graphs input { width: 56px; }
 #port-graphs .pg-title { display: flex; justify-content: space-between; opacity: .8; margin: 6px 0 2px; }
-#port-graphs svg { width: 100%; height: 110px; display: block; background: rgba(127,127,127,.12); border-radius: 4px; cursor: pointer; }
+#port-vgraphs { display: flex; gap: 8px; margin-top: 12px; }
+#port-vgraphs > div { flex: 1; min-width: 0; }
+#port-vgraphs .pg-title { font-size: 12px; opacity: .8; margin: 0 0 2px; justify-content: center; display: flex; }
+#port-vgraphs svg { width: 100%; height: 560px; display: block; background: rgba(127,127,127,.12); border-radius: 4px; cursor: pointer; }
 #port-graphs .pg-status { opacity: .8; }
 `;
   document.head.appendChild(graphCss);
@@ -21879,26 +21881,26 @@
     return { cp, depth: ce.depth || 0, best: ce.pvs && ce.pvs[0] && ce.pvs[0].moves ? ce.pvs[0].moves[0] : "", fixed: false };
   }
   function drawGraph(svg, pts, cur, color) {
-    const W = 600, H = 110, pad3 = 8, n = pts.length;
-    const x = (i) => pad3 + (n > 1 ? i * (W - 2 * pad3) / (n - 1) : (W - 2 * pad3) / 2);
-    const y = (v) => H / 2 - Math.tanh(v / 3) * (H / 2 - 8);
-    let html = '<line x1="0" x2="' + W + '" y1="' + H / 2 + '" y2="' + H / 2 + '" stroke="currentColor" stroke-opacity=".35"/>';
+    const W = 110, H = 600, pad3 = 10, n = pts.length;
+    const y = (i) => pad3 + (n > 1 ? i * (H - 2 * pad3) / (n - 1) : 0);
+    const x = (v) => W / 2 + Math.tanh(v / 3) * (W / 2 - 8);
+    let html = '<line y1="0" y2="' + H + '" x1="' + W / 2 + '" x2="' + W / 2 + '" stroke="currentColor" stroke-opacity=".35"/>';
     let d = "", area = "";
     pts.forEach((p, i) => {
       if (p) {
-        d += (d && pts[i - 1] ? "L" : "M") + x(i).toFixed(1) + " " + y(p.cp).toFixed(1);
+        d += (d && pts[i - 1] ? "L" : "M") + x(p.cp).toFixed(1) + " " + y(i).toFixed(1);
       }
     });
     pts.forEach((p, i) => {
-      if (p) area += (area ? "L" : "M") + x(i).toFixed(1) + " " + y(p.cp).toFixed(1);
+      if (p) area += (area ? "L" : "M") + x(p.cp).toFixed(1) + " " + y(i).toFixed(1);
     });
-    if (area) html += '<path d="' + area + "L" + x(n - 1).toFixed(1) + " " + H / 2 + "L" + x(0).toFixed(1) + " " + H / 2 + 'Z" fill="' + color + '" fill-opacity=".12"/>';
+    if (area) html += '<path d="' + area + "L" + W / 2 + " " + y(n - 1).toFixed(1) + "L" + W / 2 + " " + y(0).toFixed(1) + 'Z" fill="' + color + '" fill-opacity=".12"/>';
     if (d) html += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2"/>';
     pts.forEach((p, i) => {
       if (!p) return;
-      html += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.cp).toFixed(1) + '" r="' + (p.fixed ? 3 : 2) + '" fill="' + color + '"><title>ply ' + i + ": " + (p.cp > 0 ? "+" : "") + p.cp.toFixed(2) + " at depth " + p.depth + (p.best ? ", best " + p.best : "") + "</title></circle>";
+      html += '<circle cx="' + x(p.cp).toFixed(1) + '" cy="' + y(i).toFixed(1) + '" r="' + (p.fixed ? 3 : 2) + '" fill="' + color + '"><title>ply ' + i + ": " + (p.cp > 0 ? "+" : "") + p.cp.toFixed(2) + " at depth " + p.depth + (p.best ? ", best " + p.best : "") + "</title></circle>";
     });
-    if (cur >= 0 && cur < n) html += '<line x1="' + x(cur).toFixed(1) + '" x2="' + x(cur).toFixed(1) + '" y1="0" y2="' + H + '" stroke="currentColor" stroke-opacity=".7" stroke-dasharray="3 3"/>';
+    if (cur >= 0 && cur < n) html += '<line y1="' + y(cur).toFixed(1) + '" y2="' + y(cur).toFixed(1) + '" x1="0" x2="' + W + '" stroke="currentColor" stroke-opacity=".7" stroke-dasharray="3 3"/>';
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.innerHTML = html;
     svg.__n = n;
@@ -21924,18 +21926,23 @@
   }
   function ensureGraphPanel() {
     const under = document.querySelector(".analyse__underboard");
-    if (!under || document.getElementById("port-graphs")) return;
+    const side3 = document.querySelector(".analyse__side");
+    if (!under || !side3 || document.getElementById("port-graphs")) return;
     const box = document.createElement("div");
     box.id = "port-graphs";
-    box.innerHTML = '<div class="pg-head"><label>Fixed depth <input id="pg-depth" type="number" min="1" max="40" value="12"></label><button id="pg-run" class="button button-thin" type="button">Analyse mainline</button><button id="pg-stop" class="button button-thin" type="button">Stop</button><span id="pg-status" class="pg-status"></span></div><div id="pg-explorer" class="pg-status"></div><div class="pg-title"><span>Scan 3.1</span><span>eval in men, White up</span></div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg><div class="pg-title"><span>Frisian engine</span><span>eval in men, White up</span></div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg>';
+    box.innerHTML = '<div class="pg-head"><label>Fixed depth <input id="pg-depth" type="number" min="1" max="40" value="12"></label><button id="pg-run" class="button button-thin" type="button">Analyse mainline</button><button id="pg-stop" class="button button-thin" type="button">Stop</button><span id="pg-status" class="pg-status"></span></div><div id="pg-explorer" class="pg-status"></div>';
     under.appendChild(box);
+    const v = document.createElement("div");
+    v.id = "port-vgraphs";
+    v.innerHTML = '<div><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div><div><div class="pg-title">Frisian</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
+    side3.appendChild(v);
     document.getElementById("pg-run").onclick = () => lid.fixedDepth("");
     document.getElementById("pg-stop").onclick = stopFixed;
     const click = (e) => {
       const svg = e.currentTarget, n = svg.__n || 0, c = getCtrl();
       if (!c || n < 1) return;
       const r = svg.getBoundingClientRect();
-      const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width * 600 - 8) / (584 / Math.max(1, n - 1)))));
+      const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientY - r.top) / r.height * 600 - 10) / (580 / Math.max(1, n - 1)))));
       c.jumpToIndex(i - 1);
       c.redraw();
     };
