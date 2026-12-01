@@ -13095,11 +13095,11 @@
     let forecasts = setDisplayPlies(cfg.steps || []);
     let skipSteps = 0;
     const loading = prop(false);
-    function keyOf(fc) {
+    function keyOf2(fc) {
       return fc.map((node2) => node2.ply + ":" + node2.uci).join(",");
     }
     function isPrefix(fc1, fc2) {
-      return fc1.length >= fc2.length && keyOf(fc1).startsWith(keyOf(fc2));
+      return fc1.length >= fc2.length && keyOf2(fc1).startsWith(keyOf2(fc2));
     }
     function findStartingWithNode(node2) {
       return forecasts.filter(function(fc) {
@@ -17033,6 +17033,10 @@
     }
     changeFen(fen) {
       this.redirecting = true;
+      if (window.lidraughts.importFen) {
+        window.lidraughts.importFen(fen);
+        return;
+      }
       const cleanFen = fenFromTag(fen);
       window.location.href = "/analysis/" + (this.data.puzzleEditor ? "puzzle/" : "") + this.data.game.variant.key + "/" + encodeURIComponent(cleanFen).replace(/%20/g, "_").replace(/%2F/g, "/");
     }
@@ -21421,6 +21425,12 @@
     const p = n.split(/[-x]/);
     return p.length > 2 ? p.join("x") : p[0] + "-" + p[p.length - 1];
   }
+  var rootFen = null;
+  var plyBase = 0;
+  function rootFenForEngine() {
+    return rootFen;
+  }
+  var keyOf = (moves) => (rootFen ? rootFen + "#" : "") + moves.join(" ");
   var store = { scan: {}, frisian: {} };
   var clampMen = (v) => Math.max(-10, Math.min(10, v));
   function putEv(engine, key, ev) {
@@ -21464,11 +21474,13 @@
         }
       });
     }
-    ask(moves, ms) {
+    // fen: start position of the game (default: the page's current root; null: the standard start)
+    ask(moves, ms, fen) {
+      const f = fen === void 0 ? rootFenForEngine() : fen;
       return this.ready.then(() => new Promise((resolve) => {
         const id = ++this.nextId;
         this.waiting[id] = resolve;
-        this.worker.postMessage({ id, moves, ms, book: false });
+        this.worker.postMessage(f ? { id, moves, ms, book: false, fen: f } : { id, moves, ms, book: false });
       }));
     }
   };
@@ -21561,7 +21573,7 @@
             deliver("node", {
               node: {
                 id,
-                ply: next2.length,
+                ply: plyBase + next2.length,
                 fen: fenOf(pos2.board, pos2.turn, next2.length),
                 uci: uciOf(m.n),
                 san: sanOf(m.n),
@@ -21620,7 +21632,7 @@
     frisianNext = null;
     frisianBusy = true;
     setInfo("analysing\u2026");
-    const key = moves.join(" ");
+    const key = keyOf(moves);
     analysisWorker.ask(moves, FRISIAN_MS).then((r) => {
       frisianBusy = false;
       if (r && !r.error) {
@@ -21657,12 +21669,12 @@
     game: {
       id: "synthetic",
       status: { id: 20, name: "started" },
-      player: turns % 2 ? "black" : "white",
+      player: (plyBase + turns) % 2 ? "black" : "white",
       turns,
       startedAtTurn: 0,
       source: "import",
       speed: "correspondence",
-      initialFen: START_FEN,
+      initialFen: treeParts[0].fen,
       variant: { key: "frisian", name: "Frisian", short: "Frisian", gameType: "40", board: { key: "100", name: "10x10", size: [10, 10] } },
       perf: "correspondence"
     },
@@ -21677,6 +21689,89 @@
     pref: { fullCapture: true, coordSystem: 0 },
     url: { socket: "" }
   });
+  function parseFen(text) {
+    let t = text.trim();
+    const tag = /\[\s*FEN\s+"([^"]*)"\s*\]/i.exec(t);
+    if (tag) t = tag[1];
+    const parts = t.replace(/\s+/g, "").split(":");
+    const turn = (parts[0] || "").toUpperCase();
+    if (turn !== "W" && turn !== "B") throw new Error("FEN must start with W: or B:");
+    const out = { turn, white: [], black: [] };
+    const seen = {};
+    for (const part of parts.slice(1)) {
+      const c = part.charAt(0).toUpperCase();
+      if (c !== "W" && c !== "B") continue;
+      for (const tok of part.slice(1).split(",").filter(Boolean)) {
+        const king = tok.charAt(0).toUpperCase() === "K";
+        const body = king ? tok.slice(1) : tok;
+        const m = /^(\d+)(?:-(\d+))?$/.exec(body);
+        if (!m) throw new Error("Bad square in FEN: " + tok);
+        const a = +m[1], b = m[2] ? +m[2] : a;
+        for (let q = a; q <= b; q++) {
+          if (q < 1 || q > 50 || seen[q]) throw new Error("Bad or repeated square in FEN: " + q);
+          seen[q] = true;
+          (c === "W" ? out.white : out.black).push([q, king]);
+        }
+      }
+    }
+    if (!out.white.length && !out.black.length) throw new Error("FEN has no pieces");
+    return out;
+  }
+  function buildFen(f) {
+    const side3 = (l) => l.slice().sort((x, y) => x[0] - y[0]).map((e) => (e[1] ? "K" : "") + e[0]).join(",");
+    return f.turn + ":W" + side3(f.white) + ":B" + side3(f.black) + ":H0:F1";
+  }
+  function fenToScan(fen) {
+    const f = parseFen(fen), b = [];
+    for (let i = 0; i < 50; i++) b.push("e");
+    f.white.forEach((e) => {
+      b[e[0] - 1] = e[1] ? "W" : "w";
+    });
+    f.black.forEach((e) => {
+      b[e[0] - 1] = e[1] ? "B" : "b";
+    });
+    return f.turn + b.join("");
+  }
+  async function setRoot(fenText) {
+    const prev2 = { rootFen, plyBase };
+    const parsed = fenText && fenText.trim() ? parseFen(fenText) : null;
+    const canon = parsed ? buildFen(parsed) : START_FEN;
+    rootFen = canon === START_FEN ? null : canon;
+    plyBase = parsed && parsed.turn === "B" ? 1 : 0;
+    const pos = await rules.ask([], 0);
+    if (!pos || pos.error) {
+      rootFen = prev2.rootFen;
+      plyBase = prev2.plyBase;
+      throw new Error("The engine rejected this position" + (pos && pos.error ? " (" + pos.error + ")" : ""));
+    }
+    for (const k of Object.keys(pathMoves)) delete pathMoves[k];
+    pathMoves[""] = [];
+    return { canon, pos };
+  }
+  lid.importFen = async (text) => {
+    const c = getCtrl();
+    if (!c) return;
+    const prev2 = { rootFen, plyBase };
+    try {
+      const { canon, pos } = await setRoot(text);
+      const d = destsOf(pos.over ? [] : pos.legal);
+      const root2 = { id: "", ply: plyBase, fen: canon, dests: d.dests };
+      if (d.destsUci) root2.destsUci = d.destsUci;
+      c.reloadData(lid.makeData([root2], 0), false);
+      c.userJump(c.mainlinePathToPly(c.tree.lastPly()));
+      c.startCeval();
+      c.setAutoShapes();
+      c.redraw();
+    } catch (err) {
+      rootFen = prev2.rootFen;
+      plyBase = prev2.plyBase;
+      console.log(err);
+      c.redirecting = false;
+      c.redraw();
+      const box = document.getElementById("pg-status");
+      if (box) box.textContent = "FEN import failed: " + (err && err.message || err);
+    }
+  };
   var RESULTS = /^(1-0|0-1|2-0|0-2|1-1|1\/2-1\/2|\*)$/;
   function pdnMoves(pdn) {
     const fenTag = /\[\s*FEN\s+"([^"]*)"\s*\]/i.exec(pdn);
@@ -21686,17 +21781,20 @@
     const moves = text.split(/\s+/).filter((t) => /^\d+([-x]\d+)+$/.test(t) && !RESULTS.test(t)).filter((t) => t.split(/[-x]/).every((q) => +q >= 1 && +q <= 50));
     return { moves, fen: fenTag ? fenTag[1] : void 0 };
   }
-  var sameFen = (a, b) => {
-    const norm = (f) => f.replace(/\s+/g, "").replace(/:H\d+/, "").replace(/:F\d+/, "").toUpperCase();
-    return norm(a) === norm(b);
-  };
   async function pdnToData(pdn) {
     const { moves: toks, fen } = pdnMoves(pdn);
-    if (fen && !sameFen(fen, START_FEN)) throw new Error("Only games from the standard start position can be imported here");
     if (!toks.length) throw new Error("No moves found in the PDN");
     const moves = [];
-    const parts = [{ id: "", ply: 0, fen: START_FEN }];
-    let pos = await rules.ask([], 0), path = "";
+    const prevRoot = { rootFen, plyBase };
+    let canon = START_FEN, pos, path = "";
+    try {
+      ({ canon, pos } = await setRoot(fen || null));
+    } catch (e) {
+      rootFen = prevRoot.rootFen;
+      plyBase = prevRoot.plyBase;
+      throw e;
+    }
+    const parts = [{ id: "", ply: plyBase, fen: canon }];
     for (const tok of toks) {
       if (!pos || pos.error || pos.over) break;
       const sq = tok.split(/[-x]/).map(Number), from = sq[0], to = sq[sq.length - 1];
@@ -21712,9 +21810,9 @@
       const id = id2(from) + id2(to);
       path += id;
       pathMoves[path] = moves.slice();
-      parts.push({ id, ply: moves.length, fen: fenOf(pos.board, pos.turn, moves.length), uci: uciOf(m.n), san: sanOf(m.n) });
+      parts.push({ id, ply: plyBase + moves.length, fen: fenOf(pos.board, pos.turn, moves.length), uci: uciOf(m.n), san: sanOf(m.n) });
     }
-    if (parts.length < 2) throw new Error("The first move of the PDN is not legal in the Frisian start position");
+    if (parts.length < 2) throw new Error("The first move of the PDN is not legal in the start position");
     const d = destsOf(pos && !pos.over ? pos.legal : []);
     parts[parts.length - 1].dests = d.dests;
     if (d.destsUci) parts[parts.length - 1].destsUci = d.destsUci;
@@ -21765,10 +21863,10 @@
           }
           const m = SCAN_INFO.exec(line);
           if (!m) return;
-          const sc = parseFloat(m[2]) * (moves.length % 2 ? -1 : 1);
+          const sc = parseFloat(m[2]) * ((plyBase + moves.length) % 2 ? -1 : 1);
           last4 = { cp: clampMen(sc), depth: parseInt(m[1], 10), best: m[4].trim().split(/\s+/)[0], fixed: true };
         };
-        this.w.postMessage("pos pos=" + SCAN_START + (moves.length ? ' moves="' + moves.map(scanMove).join(" ") + '"' : ""));
+        this.w.postMessage("pos pos=" + (rootFen ? fenToScan(rootFen) : SCAN_START) + (moves.length ? ' moves="' + moves.map(scanMove).join(" ") + '"' : ""));
         this.w.postMessage("level depth=" + depth);
         this.w.postMessage("go analyze");
       });
@@ -21823,7 +21921,7 @@
     const run = async (engine) => {
       for (const moves of jobs) {
         if (token !== fdToken) return;
-        const key = moves.join(" ");
+        const key = keyOf(moves);
         const have = store[engine][key];
         if (!(have && have.fixed && have.depth >= depth)) {
           const ev = engine === "scan" ? await scanFixed.analyse(moves, depth) : await frisianToDepth(fixedWorker, moves, depth);
@@ -21914,7 +22012,7 @@
     const scan = [], fr = [];
     const keys = [];
     list.forEach((n, i) => {
-      keys.push(i ? keys[i - 1] + (keys[i - 1] ? " " : "") + notationOfNode(n) : "");
+      keys.push(keyOf(list.slice(1, i + 1).map(notationOfNode)));
       scan.push(store.scan[keys[i]] || liveScan(n));
       fr.push(store.frisian[keys[i]] || null);
     });
@@ -21990,7 +22088,7 @@
     for (const g of games) {
       bookGames[g.id] = g;
       const played = [];
-      let pos = await bookWorker.ask([], 0);
+      let pos = await bookWorker.ask([], 0, null);
       for (const tok of g.moves) {
         if (!pos || pos.error || pos.over) break;
         const sq = tok.split(/[-x]/).map(Number), from = sq[0], to = sq[sq.length - 1];
@@ -22011,7 +22109,7 @@
         bm.n++;
         if (entry.games.indexOf(g) < 0) entry.games.push(g);
         played.push(m.n);
-        pos = await bookWorker.ask(played, 0);
+        pos = await bookWorker.ask(played, 0, null);
       }
       info("Explorer: indexing " + ++done + "/" + games.length + " games\u2026");
     }
