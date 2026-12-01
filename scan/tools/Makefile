@@ -4,9 +4,9 @@ SRC = ../src
 ALL = $(wildcard $(SRC)/*.cpp)
 ENGINE = $(filter-out $(SRC)/main.cpp, $(ALL))
 NOEVAL = $(filter-out $(SRC)/eval.cpp, $(ENGINE))
-CXXF = -std=c++14 -fno-rtti -O2 -flto -mpopcnt -mbmi2 -pthread -I$(SRC)
+CXXF = -std=c++14 -fno-rtti -O3 -flto -mpopcnt -mbmi2 -pthread -I$(SRC)
 
-all: evalbench difftest bookdump datagen datagen_legacy trainer selfmatch
+all: timematch searchbench evalbench difftest bookdump datagen datagen_legacy trainer selfmatch
 
 difftest: difftest.cpp $(ENGINE)
 	g++ $(CXXF) -o $@ $^
@@ -21,6 +21,7 @@ trainer: trainer.cpp $(SRC)/nnet.cpp
 evalbench: evalbench.cpp $(ENGINE)
 	g++ $(CXXF) -o $@ $^
 clean:
+	rm -f searchbench timematch
 	rm -rf evalbench difftest bookdump datagen datagen_legacy trainer selfmatch obj
 
 # selfmatch: the new and the original evaluation in one program (functions renamed per object file)
@@ -32,4 +33,10 @@ $(OBJDIR)/eval_old.o: legacy/eval_legacy.cpp
 	@mkdir -p $(OBJDIR)
 	g++ $(CXXF) -Deval=eval_old -Deval_init=eval_init_old -c -o $@ $<
 selfmatch: selfmatch.cpp $(OBJDIR)/eval_new.o $(OBJDIR)/eval_old.o $(NOEVAL)
+	g++ $(CXXF) -o $@ $^
+
+searchbench: searchbench.cpp $(ENGINE)
+	g++ $(CXXF) -o $@ $^
+
+timematch: timematch.cpp $(ENGINE)
 	g++ $(CXXF) -o $@ $^
