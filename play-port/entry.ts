@@ -46,7 +46,7 @@ const sanOf = (n: string) => {
 };
 function fenOf(board: string, turn: string, plies: number): string {
   const w: string[] = [], b: string[] = [];
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < board.length; i++) {
     const c = board.charAt(i), n = String(i + 1);
     if (c === 'w') w.push(n); else if (c === 'W') w.push('K' + n);
     else if (c === 'b') b.push(n); else if (c === 'B') b.push('K' + n);
@@ -84,12 +84,25 @@ function destsOf(legal: any[]): { dests: string, destsUci: string[], captLen: nu
 const colorOfTurn = (t: string): 'white' | 'black' => (t === 'w' ? 'white' : 'black');
 const other = (c: 'white' | 'black'): 'white' | 'black' => (c === 'white' ? 'black' : 'white');
 
+// ---- Variants: board, rules/engine worker and start position ---------------------------------------
+interface Variant {
+  id: '10' | '12'; label: string; boardKey: string; size: [number, number]; worker: string;
+  startFen: string; book: boolean; analysis: boolean; note?: string;
+}
+const range = (a: number, b: number) => { const r: number[] = []; for (let i = a; i <= b; i++) r.push(i); return r.join(','); };
+const VARIANTS: Record<string, Variant> = {
+  '10': { id: '10', label: 'Frisian 10x10', boardKey: '100', size: [10, 10], worker: 'engine/worker.js', startFen: START_FEN, book: true, analysis: true },
+  '12': { id: '12', label: 'Frisian 12x12', boardKey: '144', size: [12, 12], worker: 'engine12/worker.js',
+    startFen: 'W:W' + range(43, 72) + ':B' + range(1, 30) + ':H0:F1', book: false, analysis: false,
+    note: 'Preview: the 12x12 engine is a small JavaScript placeholder (material only) until the real 12x12 engine is ready.' }
+};
+
 // ---- Settings ---------------------------------------------------------------------------------------
 interface Settings {
-  depth: number; seconds: number; color: 'white' | 'black' | 'random';
+  variant: '10' | '12'; depth: number; seconds: number; color: 'white' | 'black' | 'random';
   clockMinutes: number; clockInc: number; book: boolean; randomBook: boolean;
 }
-const DEFAULTS: Settings = { depth: 10, seconds: 5, color: 'white', clockMinutes: 0, clockInc: 0, book: true, randomBook: false };
+const DEFAULTS: Settings = { variant: '10', depth: 10, seconds: 5, color: 'white', clockMinutes: 0, clockInc: 0, book: true, randomBook: false };
 function loadSettings(): Settings {
   try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('play.settings') || '{}')); } catch (e) { return Object.assign({}, DEFAULTS); }
 }
@@ -111,8 +124,9 @@ async function randomBookFen(): Promise<string> {
 }
 
 class LocalGame {
-  rules = new FrisianWorker('engine/worker.js');
-  engine = new FrisianWorker('engine/worker.js');
+  v: Variant;
+  rules: FrisianWorker;
+  engine: FrisianWorker;
   id = Math.random().toString(36).slice(2, 10);
   playerId = Math.random().toString(36).slice(2, 6);
   startFen: string | null = null;     // null: the standard start
@@ -129,16 +143,19 @@ class LocalGame {
   offeredDrawAtPly = -99;
 
   constructor(public s: Settings) {
+    this.v = VARIANTS[s.variant] || VARIANTS['10'];
+    this.rules = new FrisianWorker(this.v.worker);
+    this.engine = new FrisianWorker(this.v.worker);
     this.color = s.color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : s.color;
   }
   async init() {
-    if (this.s.randomBook) {
+    if (this.s.randomBook && this.v.book) {
       const fen = await randomBookFen();
       this.startFen = fen === START_FEN ? null : fen;
     }
     this.plyBase = this.startFen && this.startFen.charAt(0) === 'B' ? 1 : 0;
     this.pos = await this.rules.ask([], 0, this.startFen);
-    this.steps = [{ ply: this.plyBase, fen: this.startFen || START_FEN, san: '', uci: '' }];
+    this.steps = [{ ply: this.plyBase, fen: this.startFen || this.v.startFen, san: '', uci: '' }];
     if (this.s.clockMinutes > 0) this.clock = { white: this.s.clockMinutes * 60, black: this.s.clockMinutes * 60, last: 0, running: false };
   }
   get ply() { return this.plyBase + this.moves.length; }
@@ -152,7 +169,7 @@ class LocalGame {
       game: {
         id: this.id, status: this.status, player: this.turnColor, turns: this.ply, startedAtTurn: this.plyBase, source: 'friend',
         speed, perf: 'frisian', rated: false, winner: this.winner, initialFen: this.startFen || undefined,
-        variant: { key: 'frisian', name: 'Frisian', short: 'Frisian', gameType: 40, board: { key: '100', name: '10x10', size: [10, 10] } }
+        variant: { key: 'frisian', name: this.v.label, short: 'Frisian', gameType: 40, board: { key: this.v.boardKey, name: this.v.size[0] + 'x' + this.v.size[1], size: this.v.size } }
       },
       player: { id: this.playerId, color: this.color, name: 'You', version: 0, onGame: true, isGone: false, ai: null, user: undefined,
         offeringDraw: false, proposingTakeback: false },
@@ -229,7 +246,7 @@ class LocalGame {
     const me = other(this.color);
     let ms = this.s.seconds * 1000;
     if (this.clock) ms = Math.max(300, Math.min(ms, (this.clock[me] * 1000) / 15));
-    const r = await this.engine.ask(this.moves, ms, this.startFen, this.s.depth, this.s.book);
+    const r = await this.engine.ask(this.moves, ms, this.startFen, this.s.depth, this.s.book && this.v.book);
     this.thinking = false;
     if (!this.playing() || this.turnColor === this.color) return;   // game changed meanwhile (resign, takeback)
     if (!r || r.error || !r.engine) { this.end(STATUS.mate, this.color); return; }
@@ -329,8 +346,9 @@ async function startGame(s: Settings) {
     crosstableEl: document.createElement('div'), i18n: (window as any).lidraughtsI18n, chat: undefined
   } as any);
   g.api = api;
+  (window as any).lidraughtsRound = api;
   el('#game-info').innerHTML =
-    '<div class="header"><span class="setup">Frisian · casual</span></div>' +
+    '<div class="header"><span class="setup">' + g.v.label + ' · casual</span></div>' +
     '<div class="infos">Opponent: Frisian engine, search depth ' + s.depth + ' (up to ' + s.seconds + ' s per move)<br>' +
     (s.clockMinutes ? 'Clock: ' + s.clockMinutes + '+' + s.clockInc : 'No clock') +
     (g.startFen ? '<br>Opening: random book position' : '') + '</div>';
@@ -345,6 +363,9 @@ function buildSetup(s: Settings) {
   box.innerHTML =
     '<h2>Play with the computer</h2>' +
     '<div class="form3">' +
+    '<div class="form-group"><label class="form-label">Game</label><div class="color-submits" id="variants">' +
+    Object.keys(VARIANTS).map(k => '<button type="button" class="button' + (k === s.variant ? ' active' : '') + '" data-variant="' + k + '">' + VARIANTS[k].label + '</button>').join('') + '</div>' +
+    '<p id="variant-note" style="margin:8px 0 0;opacity:.8"></p></div>' +
     '<div class="form-group"><label class="form-label">Strength (search depth)</label><div class="levels" id="levels">' +
     depths.map(d => '<button type="button" class="button' + (d === s.depth ? ' active' : '') + '" data-depth="' + d + '">' + d + '</button>').join('') + '</div></div>' +
     '<div class="form-group"><label class="form-label" for="seconds">Maximum thinking time per move</label>' +
@@ -365,6 +386,17 @@ function buildSetup(s: Settings) {
     cur.color = (b as HTMLElement).dataset.color as any;
     box.querySelectorAll('#colors button').forEach(x => x.classList.toggle('active', x === b));
   });
+  const syncVariant = () => {
+    const v = VARIANTS[cur.variant];
+    el('#variant-note').textContent = v.note || '';
+    ['#book', '#randombook'].forEach(sel => { const lab = el(sel).closest('.form-group') as HTMLElement; lab.style.display = v.book ? '' : 'none'; });
+  };
+  box.querySelectorAll('#variants button').forEach(b => (b as HTMLElement).onclick = () => {
+    cur.variant = (b as HTMLElement).dataset.variant as any;
+    box.querySelectorAll('#variants button').forEach(x => x.classList.toggle('active', x === b));
+    syncVariant();
+  });
+  syncVariant();
   (el('#start') as HTMLElement).onclick = () => {
     cur.seconds = +(el<HTMLSelectElement>('#seconds').value);
     const [m, i] = el<HTMLSelectElement>('#clock').value.split('+').map(Number);
@@ -386,6 +418,7 @@ function boot() {
     if (a) { e.preventDefault(); location.reload(); }
     // "Analysis" opens the analysis board with this game
     const an = current && (e.target as HTMLElement).closest('a[href^="/' + current.id + '"]');
+    if (an && current && !current.v.analysis) { e.preventDefault(); return; }
     if (an && current) {
       e.preventDefault();
       let pdn = '[GameType "40"]\n';

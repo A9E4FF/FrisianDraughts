@@ -10,3 +10,11 @@ checkout at /tmp/lidraughts and runs it on a static page. The opponent is the Fr
 - gen-i18n.py: English strings. index.html: page markup. NOTICE.md: licences.
 
 Licence: derived from Lidraughts (AGPL-3.0); the sources must be published with the page.
+
+## 12x12 Frisian mode (core)
+
+The setup screen has a Game selector (10x10 / 12x12). The 12x12 variant table in entry.ts points at
+`engine12/worker.js`, a placeholder JS engine (full Frisian 12x12 rules, material-only negamax, no book).
+To plug in the real engine, replace `engine12/worker.js` with a worker that speaks the same message API
+(`{id, moves, ms, depth?}` -> board, turn, over, result, legal, engine, score, depth, nodes).
+12x12 uses `brown_144.svg` as board image and has no opening book or analysis handoff yet.

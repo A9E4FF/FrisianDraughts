@@ -10,6 +10,13 @@
 <script src="runtime.js?v=20261201231244"></script>
 <script src="play.js?v=20261201231244"></script>
 <style>
+
+/* 12x12 board: the same rules as the 10x10 ones in Lidraughts' board CSS, for 12 squares per side */
+.brown .is2d .is144 cg-board { background-image: url(images/board/svg/brown_144.svg); }
+.is144 square, .is144 piece { width: 8.3333%; height: 8.3333%; }
+.is144 fieldnumber { width: 8.3333%; }
+.is144 cg-helper { width: 8.3333%; padding-bottom: 8.3333%; }
+.is144 cg-container { width: 1200%; height: 1200%; }
 #setup { grid-area: main; justify-self: center; width: min(520px, calc(100% - 32px)); margin: 24px 16px; padding: 20px; box-sizing: border-box; }
 #setup h2 { margin-top: 0; }
 #setup .form-group { margin: 16px 0; }

@@ -69,6 +69,26 @@ index 94ede9f..54e6083 100644
  }
  
  export interface MoveMetadata {
+diff --git a/ui/round/src/main.ts b/ui/round/src/main.ts
+index 40e327a..6d788e0 100644
+--- a/ui/round/src/main.ts
++++ b/ui/round/src/main.ts
+@@ -13,6 +13,7 @@ import boot from './boot';
+ import { menuHover } from 'common/menuHover';
+ 
+ export interface RoundApi {
++  ctrl: RoundController;
+   socketReceive(typ: string, data: any): boolean;
+   moveOn: MoveOn;
+   trans: Trans;
+@@ -45,6 +46,7 @@ export function app(opts: RoundOpts): RoundApi {
+   ctrl.isPlaying() && menuHover();
+ 
+   return {
++    ctrl,
+     socketReceive: ctrl.socket.receive,
+     moveOn: ctrl.moveOn,
+     trans: ctrl.trans,
 diff --git a/ui/round/src/view/user.ts b/ui/round/src/view/user.ts
 index 3623758..7f0ea37 100644
 --- a/ui/round/src/view/user.ts
