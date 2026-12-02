@@ -13110,12 +13110,12 @@
       label: "Malay Draughts",
       boardKey: "100",
       size: [10, 10],
-      worker: "../analysis/engines/malay/worker.js",
+      worker: "../analysis/engines/malay-v2/worker.js",
       startFen: START_FEN,
       book: false,
       analysis: true,
       engineName: "Malay engine",
-      note: "Frisian draughts with the Malay rules: no piece captures an adjacent piece, and kings also move along rows and columns. The engine uses the Frisian evaluation net, not yet trained for Malay."
+      note: "Frisian draughts with the Malay rules: no piece captures an adjacent piece, kings also move along rows and columns, a side with pieces but no legal move wins, and 50 moves without a capture or a man move are a draw. The engine uses the Frisian net with a fitted blockade term."
     }
   };
   var DEFAULTS = { variant: "10", depth: 10, seconds: 5, color: "white", clockMinutes: 0, clockInc: 0, book: true, randomBook: false };

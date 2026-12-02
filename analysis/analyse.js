@@ -21452,7 +21452,7 @@
     boardKey: "100",
     size: [10, 10],
     name: "Malay",
-    worker: "engines/malay/worker.js",
+    worker: "engines/malay-v2/worker.js",
     startFen: "W:W" + sqList(31, 50) + ":B" + sqList(1, 20) + ":H0:F1"
   } : IS12 ? {
     n: 72,
