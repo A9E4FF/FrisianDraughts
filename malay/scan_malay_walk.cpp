@@ -1,6 +1,9 @@
 // Scan side of the Malay checks (roadmap step 1.4).  Built against ../scan/src.
 //
 //   scan_malay_walk perft DEPTH [frisian]            node counts from the start position
+//   scan_malay_walk play GAMES SEED OUTFILE DEPTH     baseline games (roadmap 1.6): the engine with its net
+//                                                      searches to DEPTH and plays itself; every position is
+//                                                      written for check_walk.py, results are printed
 //   scan_malay_walk walk GAMES SEED OUTFILE [frisian] random games played with Scan's own
 //                                                      move generator; every position is written
 //                                                      with its move list for check_walk.py
@@ -23,7 +26,13 @@
 #include "libmy.hpp"
 #include "list.hpp"
 #include "move.hpp"
+#include "bb_comp.hpp"
+#include "bb_index.hpp"
+#include "eval.hpp"
 #include "pos.hpp"
+#include "score.hpp"
+#include "search.hpp"
+#include "tt.hpp"
 #include "var.hpp"
 
 static void init_scan(bool frisian) {
@@ -121,6 +130,63 @@ int main(int argc, char * argv[]) {
          }
       }
       std::printf("wrote %lld positions to %s\n", positions, argv[4]);
+      return 0;
+   }
+   if (mode == "play" && argc >= 6) {
+      int games = std::atoi(argv[2]), depth = std::atoi(argv[5]);
+      std::ofstream out(argv[4]);
+      var::set("variant", "malay"); var::set("book", "false"); var::set("threads", "1"); var::set("bb-size", "0"); var::set("tt-size", "20");
+      var::update();
+      bit::init(); // depends on the variant
+      bb::index_init(); bb::comp_init();
+      eval_init();
+      G_TT.set_size(var::TT_Size);
+      (void) argv[3]; // the search is deterministic, games differ by the start position only
+      std::mt19937 rng(unsigned(std::atoi(argv[3])));
+      long long positions = 0, plies = 0, white = 0, black = 0, draws = 0, unfinished = 0;
+      for (int g = 0; g < games; g++) {
+         // the first 6 plies are random so that the games differ
+         Pos start = pos::Start;
+         for (int i = 0; i < 6; i++) {
+            List list;
+            gen_moves(list, start);
+            if (list.size() == 0) break;
+            start = start.succ(list[rng() % list.size()]);
+         }
+         std::vector<Node> nodes;
+         nodes.reserve(500);
+         nodes.push_back(Node(start));
+         G_TT.clear();
+         int winner = -1;
+         bool finished = false;
+         for (int ply = 0; ply < 300; ply++) {
+            const Node & node = nodes.back();
+            const Pos & pos = node;
+            out << position_line(pos) << "\n";
+            positions++;
+            if (pos::is_end(pos)) { winner = (pos.turn() == White) ? 1 : 0; finished = true; break; }
+            if (node.is_end()) { finished = true; break; }
+            List list;
+            gen_moves(list, pos);
+            Move mv;
+            if (list.size() == 1) {
+               mv = list[0];
+            } else {
+               Search_Input si; si.init(); si.book = false; si.depth = Depth(depth);
+               Search_Output so;
+               search(so, node, si);
+               mv = so.move;
+            }
+            nodes.push_back(node.succ(mv));
+            plies++;
+         }
+         if (!finished) unfinished++;
+         else if (winner == 0) white++;
+         else if (winner == 1) black++;
+         else draws++;
+      }
+      std::printf("%d games at depth %d: %lld plies, %lld positions written, white %lld black %lld draws %lld unfinished %lld\n",
+                  games, depth, plies, positions, white, black, draws, unfinished);
       return 0;
    }
    std::cerr << "bad arguments\n";

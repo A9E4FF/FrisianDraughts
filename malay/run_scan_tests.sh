@@ -31,3 +31,12 @@ g++ $CXXF -o "$OUT/malay_match" ../malay/malay_match.cpp "$OUT/eval_new.o" $(ls 
 for v in frisian malay; do
   echo "$v:"; "$OUT/malay_match" --openings tools/frisian_book_6-14_60.txt --games 100 --depth 6 --seed 7 --variant $v 2>&1 | tail -1
 done
+
+echo "== notation and hub round trips (roadmap 1.5)"
+g++ $CXXF -o "$OUT/scan_malay_notation" ../malay/scan_malay_notation.cpp $(ls src/*.cpp | grep -v '/main.cpp')
+"$OUT/scan_malay_notation" 300 5
+
+echo "== baseline games (roadmap 1.6): engine plays itself, every position checked in the reference"
+"$OUT/scan_malay_walk" play 1000 21 "$OUT/play1000.txt" 4
+cd ../malay
+python3 check_walk.py "$OUT/play1000.txt"
