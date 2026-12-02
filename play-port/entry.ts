@@ -93,7 +93,7 @@ const range = (a: number, b: number) => { const r: number[] = []; for (let i = a
 const VARIANTS: Record<string, Variant> = {
   '10': { id: '10', label: 'Frisian 10x10', boardKey: '100', size: [10, 10], worker: 'engine/worker.js', startFen: START_FEN, book: true, analysis: true },
   '12': { id: '12', label: 'Frisian 12x12', boardKey: '144', size: [12, 12], worker: 'engine12v2/worker.js',
-    startFen: 'W:W' + range(43, 72) + ':B' + range(1, 30) + ':H0:F1', book: false, analysis: false }
+    startFen: 'W:W' + range(43, 72) + ':B' + range(1, 30) + ':H0:F1', book: false, analysis: true }
 };
 
 // ---- Settings ---------------------------------------------------------------------------------------
@@ -417,14 +417,13 @@ function boot() {
     if (a) { e.preventDefault(); location.reload(); }
     // "Analysis" opens the analysis board with this game
     const an = current && (e.target as HTMLElement).closest('a[href^="/' + current.id + '"]');
-    if (an && current && !current.v.analysis) { e.preventDefault(); return; }
     if (an && current) {
       e.preventDefault();
       let pdn = '[GameType "40"]\n';
       if (current.startFen) pdn += '[FEN "' + current.startFen + '"]\n';
       pdn += '\n';
       current.moves.forEach((m, i) => { pdn += (i % 2 === (current!.plyBase ? 1 : 0) ? ((i + current!.plyBase) / 2 + 1 | 0) + '. ' : '') + m + ' '; });
-      window.open('../analysis/#pdn=' + encodeURIComponent(pdn), '_blank');
+      window.open('../analysis/' + (current.v.id === '12' ? '?variant=12' : '') + '#pdn=' + encodeURIComponent(pdn), '_blank');
     }
   });
   if (auto) startGame(auto);
