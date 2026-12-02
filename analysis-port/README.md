@@ -34,3 +34,12 @@ variant config (`CFG`). 12x12 has one engine, Scan on 72 squares (`scan72/wasm` 
 transferred from the 10x10 net), shown in the second panel and graph; Lidraughts' own 10x10 Scan is not used there.
 FEN/PDN import takes squares 1 to 72; 12x12 material pasted into the 10x10 page opens the 12x12 page. No opening explorer for 12x12.
 The lidraughts-ctrl.patch now also covers ui/draughts (piotr up to 72), ui/tree (node ids) and ui/ceval (skip on 12x12).
+
+## Opening book and explorer settings
+
+The explorer reads static shards from `book/shards/` (and `book/players/<name>/` for one player's games), built by the
+opening-book thread (`opening_book/v3` in the project files; node format in its FORMAT_v3.md): move-path keys, 30 plies,
+stats split by rating band, speed, timeout/provisional flags and year. The explorer's settings panel (gear button) filters
+by player, rating bucket, time control, year, exclude timeouts and exclude provisional ratings; all filters sum the stored
+combos. Off the book (and with default filters) it falls back to the Daily Frisian Arena data. The shard files are not in git
+(about 27 MB); they are published on gh-pages under `analysis/book/`.

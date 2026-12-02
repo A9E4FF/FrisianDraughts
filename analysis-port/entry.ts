@@ -663,35 +663,75 @@ async function loadBook(): Promise<void> {
   info('Explorer data: ' + arena.fullName + ', ' + new Date(arena.startsAt).toISOString().slice(0, 10) + ', ' + games.length + ' games');
 }
 // ---- Opening book: static shards of standard-start games of top players (book/shards, keyed by move path) ----
-interface BookNode { n: number; w: number; d: number; b: number; next: Record<string, number[]>; }   // next: move -> [n, w, d, b]
+// Node: { c: { combo: [n,w,d,b] }, k: { move: { combo: [n,w,d,b] } } }, combo = "<rating band>|<speed>|<timeout><provisional>".
+// Filters (rating, speed, timeouts, provisional ratings) sum the matching combos; one player's games live in book/players/<name>/.
+type Combos = Record<string, number[]>;
+interface BookNode { c: Combos; k: Record<string, Combos>; }
+lid.explorerPlayers = ['BK', 'Folkert-Groenveld', 'JelleWiersma', 'Karimov', 'T3rm1n4t0r', 'WillemSchaap', 'Wolfgang', 'mazovia', 'siebewalinga'];
 const shardCache: Record<string, Promise<Record<string, BookNode>>> = {};
 const shardName = (path: string[]) => path.length ? path.slice(0, 4).join('_') : '_root';
-function loadShard(name: string): Promise<Record<string, BookNode>> {
-  return shardCache[name] || (shardCache[name] = fetch('book/shards/' + name + '.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));
+const BOOK_DEPTH = 30;
+function loadShard(dir: string, name: string): Promise<Record<string, BookNode>> {
+  const url = 'book/' + dir + '/' + name + '.json';
+  return shardCache[url] || (shardCache[url] = fetch(url).then(r => r.ok ? r.json() : {}).catch(() => ({})));
 }
-async function bookNode(path: string[]): Promise<BookNode | null> {
-  const sh = await loadShard(shardName(path));
-  return sh[path.length ? path.join(' ') : '_root'] || null;
+async function bookNode(dir: string, path: string[]): Promise<BookNode | null> {
+  const sh = await loadShard(dir, shardName(path));
+  return sh[path.length ? path.join(' ') : '_root'] || sh[path.length ? path.join(' ') : ''] || null;
 }
-const BOOK_INFO = 'Explorer: games of top Frisian players (book up to 16 plies), then the latest Daily Frisian Arena';
-// Moves played after this line (standard start only), with the results of the games that played them; null = outside the book.
-async function bookMoves(path: string[]): Promise<any[] | null> {
-  if (rootFen || path.length > 15) return null;
-  const node = await bookNode(path);
-  if (!node || !node.n) return null;
+interface BookFilter { ratings: number[]; speeds: string[]; years: number[]; player: string; noTimeouts: boolean; noProvisional: boolean; plain: boolean; }
+const RATING_STARTS = [0, 1400, 1600, 1800, 2000, 2200];
+const ALL_YEARS = 8;   // 2019 to 2026
+const ALL_SPEEDS = ['bullet', 'blitz', 'rapid', 'classical', 'corr'];
+function filterOf(data: any): BookFilter {
+  const arr = (v: any) => (Array.isArray(v) ? v : v === undefined || v === '' ? [] : [v]);
+  const ratings = arr(data && data['ratings[]']).map(Number), speeds = arr(data && data['speeds[]']).map(String);
+  const player = String(data && data.player || '');
+  const noTimeouts = String(data && data.noTimeouts) === '1', noProvisional = String(data && data.noProvisional) === '1';
+  const years = arr(data && data['years[]']).map(Number);
+  const plain = !player && !noTimeouts && !noProvisional && ratings.length >= RATING_STARTS.length && speeds.length >= ALL_SPEEDS.length && years.length >= ALL_YEARS;
+  return { ratings, speeds, years, player, noTimeouts, noProvisional, plain };
+}
+function comboOk(combo: string, f: BookFilter): boolean {
+  const p = combo.split('|'), band = p[0], speed = p[1], flags = p[2] || '00';
+  if (p[3] && f.years.length < ALL_YEARS && f.years.indexOf(+p[3]) < 0) return false;
+  if (f.noTimeouts && flags.charAt(0) === '1') return false;
+  if (f.noProvisional && flags.charAt(1) === '1') return false;
+  if (speed === 'other' ? f.speeds.length < ALL_SPEEDS.length : f.speeds.indexOf(speed) < 0) return false;
+  if (band === 'na') return f.ratings.length >= RATING_STARTS.length;
+  const b = +band;
+  let bucket = 0;
+  for (let i = 0; i < RATING_STARTS.length; i++) if (b >= RATING_STARTS[i]) bucket = i;
+  return f.ratings.indexOf(RATING_STARTS[bucket]) >= 0;
+}
+function sumCombos(c: Combos | undefined, f: BookFilter): number[] {
+  const t = [0, 0, 0, 0];
+  if (c) for (const k of Object.keys(c)) if (comboOk(k, f)) { for (let i = 0; i < 4; i++) t[i] += c[k][i]; }
+  return t;
+}
+function bookInfoText(f: BookFilter, n: number): string {
+  return 'Explorer: ' + (f.player ? 'games of ' + f.player : 'games of top Frisian players') + (f.plain ? '' : ' (filtered)') + ', ' + n.toLocaleString() + ' game' + (n === 1 ? '' : 's') + ' here (book up to ' + BOOK_DEPTH + ' plies)';
+}
+// Moves played after this line (standard start only) with the results of the matching games; null = outside the book.
+async function bookMoves(path: string[], f: BookFilter): Promise<{ moves: any[], total: number } | null> {
+  if (rootFen || path.length > BOOK_DEPTH) return null;
+  const node = await bookNode(f.player ? 'players/' + f.player : 'shards', path);
+  if (!node) return null;
+  const total = sumCombos(node.c, f)[0];
+  const list = Object.keys(node.k || {}).map(tok => ({ tok, r: sumCombos(node.k[tok], f) })).filter(e => e.r[0] > 0).sort((a, b) => b.r[0] - a.r[0]).slice(0, 12);
+  if (!list.length) return { moves: [], total };
   const pos = await rules.ask(path, 0);
   if (!pos || pos.error || pos.over) return null;
   const out: any[] = [];
-  for (const tok of Object.keys(node.next).sort((a, b) => node.next[b][0] - node.next[a][0])) {
-    const sq = tok.split(/[-x]/).map(Number);
+  for (const e of list) {
+    const sq = e.tok.split(/[-x]/).map(Number);
     if (sq.length < 2 || sq.some(isNaN)) continue;   // result tokens such as 0-2 are not moves
     const cand = pos.legal.filter((m: any) => m.from === sq[0] && m.to === sq[sq.length - 1]);
-    const m = cand.filter((x: any) => x.n === tok)[0] || cand[0];
+    const m = cand.filter((x: any) => x.n === e.tok)[0] || cand[0];
     if (!m) continue;
-    const r = node.next[tok];
-    out.push({ uci: uciOf(m.n), san: sanOf(m.n), white: r[1], draws: r[2], black: r[3], averageRating: 0 });
+    out.push({ uci: uciOf(m.n), san: sanOf(m.n), white: e.r[1], draws: e.r[2], black: e.r[3], averageRating: 0 });
   }
-  return out;
+  return { moves: out, total };
 }
 function arenaAnswer(o: any, dfd: any) {
   bookPromise = bookPromise || loadBook();
@@ -712,10 +752,12 @@ lid.explorerAjax = (o: any) => {
   // The line on the board must be the one the request is about
   const path: string[] | null = c && c.nodeList && c.node && fenKey(c.node.fen) === fenKey(fen) ? c.nodeList.slice(1).map(notationOfNode) : null;
   const setInfo = (t: string) => { bookInfo = t; const el = document.getElementById('pg-explorer'); if (el) el.textContent = t; };
-  (path && path.every(Boolean) ? bookMoves(path) : Promise.resolve(null)).then(moves => {
-    if (moves && moves.length) { setInfo(BOOK_INFO); dfd.resolve({ moves, topGames: [], recentGames: [] }); }
-    else arenaAnswer(o, dfd);
-  }, () => arenaAnswer(o, dfd));
+  const f = filterOf(o.data);
+  (path && path.every(Boolean) ? bookMoves(path, f) : Promise.resolve(null)).then(res => {
+    if (res) { setInfo(bookInfoText(f, res.total)); dfd.resolve({ moves: res.moves, topGames: [], recentGames: [] }); }
+    else if (f.plain) arenaAnswer(o, dfd);
+    else { setInfo(bookInfoText(f, 0)); dfd.resolve({ moves: [], topGames: [], recentGames: [] }); }
+  }, () => (f.plain ? arenaAnswer(o, dfd) : dfd.resolve({ moves: [], topGames: [], recentGames: [] })));
   return dfd.promise();
 };
 // Clicking a game in the explorer loads it into the board instead of opening lidraughts.org.

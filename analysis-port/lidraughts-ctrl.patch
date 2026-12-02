@@ -53,6 +53,128 @@ index 01423d0..68d5a0b 100644
        } else this.ceval.stop();
      }
    });
+diff --git a/ui/analyse/src/explorer/explorerConfig.ts b/ui/analyse/src/explorer/explorerConfig.ts
+index a9a89c4..703838b 100644
+--- a/ui/analyse/src/explorer/explorerConfig.ts
++++ b/ui/analyse/src/explorer/explorerConfig.ts
+@@ -6,8 +6,11 @@ import { bind, dataIcon } from '../util';
+ import { Game } from '../interfaces';
+ import { ExplorerDb, ExplorerSpeed, ExplorerConfigData, ExplorerConfigCtrl } from './interfaces';
+ 
+-const allSpeeds: ExplorerSpeed[] = ['bullet', 'blitz', 'rapid', 'classical'];
+-const allRatings = [1600, 1800, 2000, 2200, 2500];
++const allSpeeds: ExplorerSpeed[] = ['bullet', 'blitz', 'rapid', 'classical', 'corr'];
++// Port: rating buckets of the book (lower rating of the two players, bands of 100); a bucket runs up to the next one
++const allRatings = [0, 1400, 1600, 1800, 2000, 2200];
++const allYears = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
++const ratingLabel = (r: number, i: number) => i === 0 ? '<' + allRatings[1] : (i === allRatings.length - 1 ? r + '+' : r + '-' + (allRatings[i + 1] - 1));
+ 
+ export function controller(game: Game, onClose: () => void, trans: Trans, redraw: () => void): ExplorerConfigCtrl {
+ 
+@@ -26,12 +29,22 @@ export function controller(game: Game, onClose: () => void, trans: Trans, redraw
+     },
+     rating: {
+       available: allRatings,
+-      selected: storedJsonProp('explorer.rating', allRatings)
++      selected: storedJsonProp('explorer.rating.book', allRatings)
+     },
+     speed: {
+       available: allSpeeds,
+-      selected: storedJsonProp<ExplorerSpeed[]>('explorer.speed', allSpeeds)
+-    }
++      selected: storedJsonProp<ExplorerSpeed[]>('explorer.speed.book', allSpeeds)
++    },
++    year: {
++      available: allYears,
++      selected: storedJsonProp<number[]>('explorer.year.book', allYears)
++    },
++    player: {
++      available: (window.lidraughts as any).explorerPlayers || [],
++      selected: storedProp('explorer.player.book', '')
++    },
++    noTimeouts: storedProp('explorer.noTimeouts', false),
++    noProvisional: storedProp('explorer.noProvisional', false)
+   };
+ 
+   const toggleMany = function(c, value) {
+@@ -52,10 +65,18 @@ export function controller(game: Game, onClose: () => void, trans: Trans, redraw
+     },
+     toggleRating(v) { toggleMany(data.rating.selected, v) },
+     toggleSpeed(v) { toggleMany(data.speed.selected, v) },
++    toggleYear(v) { toggleMany(data.year.selected, v) },
++    togglePlayer(name) { data.player.selected(name); },
++    toggleFlag(which) {
++      if (which === 'timeouts') data.noTimeouts(!data.noTimeouts());
++      else data.noProvisional(!data.noProvisional());
++    },
+     fullHouse() {
+       return data.db.selected() === 'masters' || (
+         data.rating.selected().length === data.rating.available.length &&
+-          data.speed.selected().length === data.speed.available.length
++          data.speed.selected().length === data.speed.available.length &&
++          data.year.selected().length === data.year.available.length &&
++          !data.player.selected() && !data.noTimeouts() && !data.noProvisional()
+       );
+     }
+   };
+@@ -65,12 +86,12 @@ export function view(ctrl: ExplorerConfigCtrl): VNode[] {
+   const d = ctrl.data;
+   return [
+     h('section.db', [
+-      h('label', ctrl.trans.noarg('database')),
+-      h('div.choices', d.db.available.map(function(s) {
++      h('label', 'Players'),
++      h('div.choices', [''].concat(d.player.available).map(function(name) {
+         return h('span', {
+-          class: { selected: d.db.selected() === s },
+-          hook: bind('click', _ => ctrl.toggleDb(s), ctrl.redraw)
+-        }, s);
++          class: { selected: d.player.selected() === name },
++          hook: bind('click', _ => ctrl.togglePlayer(name), ctrl.redraw)
++        }, name || 'All');
+       }))
+     ]),
+     d.db.selected() === 'masters' ? h('div.masters.message', [
+@@ -78,13 +99,13 @@ export function view(ctrl: ExplorerConfigCtrl): VNode[] {
+       h('p', ctrl.trans('masterDbExplanation', 2200, '1952', '2019'))
+     ]) : h('div', [
+       h('section.rating', [
+-        h('label', ctrl.trans.noarg('averageElo')),
++        h('label', 'Rating of the lower-rated player'),
+         h('div.choices',
+-          d.rating.available.map(function(r) {
++          d.rating.available.map(function(r, i) {
+             return h('span', {
+               class: { selected: d.rating.selected().includes(r) },
+               hook: bind('click', _ => ctrl.toggleRating(r), ctrl.redraw)
+-            }, r.toString());
++            }, ratingLabel(r, i));
+           })
+         )
+       ]),
+@@ -98,6 +119,22 @@ export function view(ctrl: ExplorerConfigCtrl): VNode[] {
+             }, s);
+           })
+         )
++      ]),
++      h('section.speed', [
++        h('label', 'Year'),
++        h('div.choices', d.year.available.map(function(y) {
++          return h('span', {
++            class: { selected: d.year.selected().includes(y) },
++            hook: bind('click', _ => ctrl.toggleYear(y), ctrl.redraw)
++          }, '' + y);
++        }))
++      ]),
++      h('section.speed', [
++        h('label', 'Games'),
++        h('div.choices', [
++          h('span', { class: { selected: d.noTimeouts() }, hook: bind('click', _ => ctrl.toggleFlag('timeouts'), ctrl.redraw) }, 'Exclude timeouts'),
++          h('span', { class: { selected: d.noProvisional() }, hook: bind('click', _ => ctrl.toggleFlag('provisional'), ctrl.redraw) }, 'Exclude provisional ratings')
++        ])
+       ])
+     ]),
+     h('section.save',
 diff --git a/ui/analyse/src/explorer/explorerView.ts b/ui/analyse/src/explorer/explorerView.ts
 index d160ff5..0346a41 100644
 --- a/ui/analyse/src/explorer/explorerView.ts
@@ -65,6 +187,63 @@ index d160ff5..0346a41 100644
    const orientation = ctrl.draughtsground.state.orientation,
    fenParam = ctrl.node.ply > 0 ? ('?fen=' + ctrl.node.fen) : '';
    let url = '/' + gameId + '/' + orientation + fenParam;
+diff --git a/ui/analyse/src/explorer/explorerXhr.ts b/ui/analyse/src/explorer/explorerXhr.ts
+index 20a7775..c7efb97 100644
+--- a/ui/analyse/src/explorer/explorerXhr.ts
++++ b/ui/analyse/src/explorer/explorerXhr.ts
+@@ -13,6 +13,10 @@ export function opening(endpoint: string, variant: VariantKey, fen: Fen, config,
+     params['variant'] = variant;
+     params['speeds[]'] = config.speed.selected();
+     params['ratings[]'] = config.rating.selected();
++    params['years[]'] = config.year.selected();
++    params['player'] = config.player.selected();
++    params['noTimeouts'] = config.noTimeouts() ? 1 : 0;
++    params['noProvisional'] = config.noProvisional() ? 1 : 0;
+   }
+   return $.ajax({
+     url: endpoint + url,
+diff --git a/ui/analyse/src/explorer/interfaces.ts b/ui/analyse/src/explorer/interfaces.ts
+index 1b1b01a..c38ffa7 100644
+--- a/ui/analyse/src/explorer/interfaces.ts
++++ b/ui/analyse/src/explorer/interfaces.ts
+@@ -1,5 +1,5 @@
+ import { Prop } from 'common';
+-import { StoredProp, StoredJsonProp } from 'common/storage';
++import { StoredProp, StoredJsonProp, StoredBooleanProp } from 'common/storage';
+ 
+ export interface Hovering {
+   fen: Fen;
+@@ -8,7 +8,7 @@ export interface Hovering {
+ 
+ export type ExplorerDb = 'lidraughts' | 'masters';
+ 
+-export type ExplorerSpeed = 'bullet' | 'blitz' | 'rapid' | 'classical';
++export type ExplorerSpeed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'corr';
+ 
+ export interface ExplorerConfigData {
+   open: Prop<boolean>;
+@@ -24,6 +24,11 @@ export interface ExplorerConfigData {
+     available: ExplorerSpeed[];
+     selected: StoredJsonProp<ExplorerSpeed[]>;
+   };
++  // Port: filters of the static opening book
++  year: { available: number[]; selected: StoredJsonProp<number[]>; };
++  player: { available: string[]; selected: StoredProp<string>; };
++  noTimeouts: StoredBooleanProp;
++  noProvisional: StoredBooleanProp;
+ }
+ 
+ export interface ExplorerConfigCtrl {
+@@ -34,6 +39,9 @@ export interface ExplorerConfigCtrl {
+   toggleDb(db: ExplorerDb);
+   toggleRating(rating: number);
+   toggleSpeed(speed: string);
++  toggleYear(year: number);
++  togglePlayer(name: string);
++  toggleFlag(which: 'timeouts' | 'provisional');
+   fullHouse(): boolean;
+ }
+ 
 diff --git a/ui/analyse/src/main.ts b/ui/analyse/src/main.ts
 index 6dc4015..2d409b1 100644
 --- a/ui/analyse/src/main.ts
