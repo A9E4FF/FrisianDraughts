@@ -88,7 +88,7 @@ Pos Pos::succ(Move mv) const {
 
    Pos pos(piece[Man], piece[King], side[White], side[Black], all, def);
 
-   if (var::Variant == var::Frisian) {
+   if (var::is_frisian()) {
 
       if (m_count[def] != 0 && pos.is_piece(square_make(m_wolf[def]), King) && pos.man(def) != 0) {
          pos.m_wolf[def] = m_wolf[def];
@@ -122,7 +122,7 @@ bool operator==(const Pos & p0, const Pos & p1) { // for repetition detection
 
    if (p0.m_turn != p1.m_turn) return false;
 
-   if (var::Variant == var::Frisian) {
+   if (var::is_frisian()) {
 
       for (int sd = 0; sd < Side_Size; sd++) {
          if (p0.m_count[sd] != p1.m_count[sd]) return false;

@@ -12,11 +12,14 @@ namespace var {
 
 // types
 
-enum Variant_Type { Normal, Killer, BT, Frisian, Losing };
+enum Variant_Type { Normal, Killer, BT, Frisian, Losing, Malay };
 
 // variables
 
 extern Variant_Type Variant;
+
+// Malay draughts is Frisian plus the gap-capture rule and orthogonal king moves
+inline bool is_frisian () { return Variant == Frisian || Variant == Malay; }
 extern bool Book;
 extern int  Book_Ply;
 extern int  Book_Margin;
@@ -46,6 +49,7 @@ std::string get (const std::string & name);
 void        set (const std::string & name, const std::string & value);
 
 std::string variant_name ();
+std::string eval_name    (); // evaluation net suffix: Malay starts from the Frisian net
 
 } // namespace var
 

@@ -25,6 +25,8 @@ static void add_king_captures     (List & list, const Pos & pos, Bit bd, Bit be,
 static void add_king_captures_rec (List & list, const Pos & pos, Bit bd, Bit be, Square start, Square jump, Inc inc, Bit caps);
 
 static Bit  contact_captures (const Pos & pos, Side sd);
+static bool gap_ok           (Square from, Square to); // Malay: an empty square must lie between the pieces
+static Bit  gap_froms        (Bit froms, Bit bd, Bit be, Inc inc);
 static bool king_can_capture (const Pos & pos, Square from, Side def);
 
 static void add_moves_from (List & list, Bit froms, Inc inc);
@@ -80,7 +82,7 @@ static void gen_quiets(List & list, const Pos & pos) {
 
    for (Square from : pos.king(atk)) {
 
-      if (var::Variant == var::Frisian && pos.count(atk) >= 3 && from == pos.wolf(atk)) continue;
+      if (var::is_frisian() && pos.count(atk) >= 3 && from == pos.wolf(atk)) continue;
 
       add_king_moves(list, pos, from);
    }
@@ -103,12 +105,23 @@ static void add_man_moves(List & list, const Pos & pos, Bit froms) {
 
 static void add_man_captures(List & list, const Pos & pos, Bit bd, Bit be, Bit froms) {
 
+   if (var::Variant == var::Malay) {
+      for (int dir = 0; dir < Dir_Size; dir++) {
+         Inc inc = dir_inc(dir);
+         for (Square from : gap_froms(froms, bd, be, inc)) {
+            Square jump = square_make(from + inc * 2);
+            add_man_captures_rec(list, pos, bd, bit::add(be, from), from, jump, square_make(from + inc * 3), Bit(0));
+         }
+      }
+      return;
+   }
+
    for (Square from : froms & (bd << J1) & (be << J2)) add_man_captures(list, pos, bd, be, from, -J1);
    for (Square from : froms & (bd << I1) & (be << I2)) add_man_captures(list, pos, bd, be, from, -I1);
    for (Square from : froms & (bd >> I1) & (be >> I2)) add_man_captures(list, pos, bd, be, from, +I1);
    for (Square from : froms & (bd >> J1) & (be >> J2)) add_man_captures(list, pos, bd, be, from, +J1);
 
-   if (var::Variant == var::Frisian) {
+   if (var::is_frisian()) {
       for (Square from : froms & (bd << L1) & (be << L2)) add_man_captures(list, pos, bd, be, from, -L1);
       for (Square from : froms & (bd << K1) & (be << K2)) add_man_captures(list, pos, bd, be, from, -K1);
       for (Square from : froms & (bd >> K1) & (be >> K2)) add_man_captures(list, pos, bd, be, from, +K1);
@@ -127,6 +140,19 @@ static void add_man_captures_rec(List & list, const Pos & pos, Bit bd, Bit be, S
 
    bd = bit::remove(bd, jump);
    caps = bit::add(caps, jump);
+
+   if (var::Variant == var::Malay) {
+      for (int dir = 0; dir < Dir_Size; dir++) {
+         Inc inc = dir_inc(dir);
+         int mid = from + inc, sq = from + inc * 2, to = from + inc * 3;
+         if (!square_is_ok(mid) || !square_is_ok(sq) || !square_is_ok(to)) continue;
+         if (bit::has(be, square_make(mid)) && bit::has(bd, square_make(sq)) && bit::has(be, square_make(to))) {
+            add_man_captures_rec(list, pos, bd, be, start, square_make(sq), square_make(to), caps);
+         }
+      }
+      list.add_capture(start, from, caps, pos, 0);
+      return;
+   }
 
    for (Square sq : bit::man_captures(from) & bd) {
       Square to = square_make(sq * 2 - from); // square behind sq
@@ -150,7 +176,7 @@ static void add_king_captures(List & list, const Pos & pos, Bit bd, Bit be, Squa
    be = bit::add(be, from);
 
    for (Square sq : bit::king_captures(from) & bd) {
-      if (bit::is_incl(bit::capture_mask(from, sq), be)) {
+      if (gap_ok(from, sq) && bit::is_incl(bit::capture_mask(from, sq), be)) {
          Inc inc = bit::line_inc(from, sq);
          add_king_captures_rec(list, pos, bd, be, from, sq, inc, Bit(0));
       }
@@ -172,7 +198,7 @@ static void add_king_captures_rec(List & list, const Pos & pos, Bit bd, Bit be, 
 
       for (Square sq : bit::king_captures(from) & bd) {
 
-         if (bit::is_incl(bit::capture_mask(from, sq), be)) {
+         if (gap_ok(from, sq) && bit::is_incl(bit::capture_mask(from, sq), be)) {
 
             Inc new_inc = bit::line_inc(from, sq);
 
@@ -326,14 +352,14 @@ bool can_move(const Pos & pos, Side sd) {
 
    for (Square from : pos.king(atk)) {
 
-      if (var::Variant == var::Frisian && pos.count(atk) >= 3 && from == pos.wolf(atk)) continue;
+      if (var::is_frisian() && pos.count(atk) >= 3 && from == pos.wolf(atk)) continue;
 
       if ((bit::man_moves(from) & be) != 0) return true; // HACK: single step
    }
 
    // king captures
 
-   if (var::Variant == var::Frisian) { // superfluous for other variants
+   if (var::is_frisian()) { // superfluous for other variants
       for (Square from : pos.king(atk)) {
          if (king_can_capture(pos, from, def)) return true;
       }
@@ -366,12 +392,18 @@ static Bit contact_captures(const Pos & pos, Side sd) {
    Bit bd = pos.side(side_opp(sd));
    Bit be = pos.empty();
 
+   if (var::Variant == var::Malay) { // men (and kings at distance one) with a gap
+      Bit r(0);
+      for (int dir = 0; dir < Dir_Size; dir++) r = r | gap_froms(ba, bd, be, dir_inc(dir));
+      return r;
+   }
+
    uint64 b = 0;
 
    b |= ((bd << J1) & (be << J2)) | ((bd << I1) & (be << I2));
    b |= ((bd >> I1) & (be >> I2)) | ((bd >> J1) & (be >> J2));
 
-   if (var::Variant == var::Frisian) {
+   if (var::is_frisian()) {
       b |= ((bd << L1) & (be << L2)) | ((bd << K1) & (be << K2));
       b |= ((bd >> K1) & (be >> K2)) | ((bd >> L1) & (be >> L2));
    }
@@ -385,7 +417,7 @@ static bool king_can_capture(const Pos & pos, Square from, Side def) {
    Bit be = pos.empty();
 
    for (Square sq : bit::king_captures(from) & bd) {
-      if (bit::is_incl(bit::capture_mask(from, sq), be)) return true;
+      if (gap_ok(from, sq) && bit::is_incl(bit::capture_mask(from, sq), be)) return true;
    }
 
    return false;
@@ -403,3 +435,19 @@ static void add_moves_to(List & list, Bit tos, Inc inc) {
    }
 }
 
+
+static bool gap_ok(Square from, Square to) {
+   if (var::Variant != var::Malay) return true;
+   return to != square_make(from + bit::line_inc(from, to)); // not adjacent
+}
+
+// squares in froms with: empty at +inc, an opponent piece at +2 inc, empty at +3 inc
+static Bit gap_froms(Bit froms, Bit bd, Bit be, Inc inc) {
+   if (inc < 0) {
+      int s = -int(inc);
+      return froms & (be << s) & (bd << (2 * s)) & (be << (3 * s));
+   } else {
+      int s = int(inc);
+      return froms & (be >> s) & (bd >> (2 * s)) & (be >> (3 * s));
+   }
+}

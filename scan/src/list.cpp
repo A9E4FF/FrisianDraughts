@@ -26,7 +26,7 @@ void List::add_capture(Square from, Square to, Bit caps, const Pos & pos, int ki
    assert(caps != 0);
    assert(king >= 0 && king < 2);
 
-   int capture_score = (var::Variant == var::Frisian)
+   int capture_score = (var::is_frisian())
                      ? bit::count(caps & pos.man()) * 64 + bit::count(caps & pos.king()) * 126 + king
                      : bit::count(caps);
 

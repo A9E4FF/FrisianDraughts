@@ -21,7 +21,7 @@ void eval_init() {
 
    nn::init();
 
-   std::string file_name = std::string("data/eval") + var::variant_name() + ".net";
+   std::string file_name = std::string("data/eval") + var::eval_name() + ".net";
 
    G_Net = nn::net_new();
 

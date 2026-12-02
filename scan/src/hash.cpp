@@ -110,7 +110,7 @@ Key key(const Pos & pos) {
 
    // wolves
 
-   if (var::Variant == var::Frisian) {
+   if (var::is_frisian()) {
 
       for (int side = 0; side < Side_Size; side++) {
          Side sd = side_make(side);

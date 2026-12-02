@@ -129,6 +129,8 @@ void update() {
       Variant = BT;
    } else if (variant == "frisian") {
       Variant = Frisian;
+   } else if (variant == "malay") {
+      Variant = Malay;
    } else if (variant == "losing") {
       Variant = Losing;
    } else {
@@ -197,7 +199,12 @@ std::string variant_name() {
       case BT :      return "_bt";
       case Frisian : return "_frisian";
       case Losing :  return "_losing";
+      case Malay :   return "_malay";
    }
+}
+
+std::string eval_name() {
+   return Variant == Malay ? "_frisian" : variant_name();
 }
 
 } // namespace var
