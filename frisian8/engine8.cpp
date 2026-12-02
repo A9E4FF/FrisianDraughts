@@ -19,6 +19,8 @@
 //   engine8 check FILE          positions written by frisian_ref.py "playouts"
 
 #include <algorithm>
+#include <cmath>
+#include <random>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -278,9 +280,170 @@ std::string notation(const Move & m) {
    return s;
 }
 
+// ---- neural evaluation (summed vectors, the 10x10 layout on 8 x 8) -----------
+//
+// Same architecture as the 10x10 and 12x12 nets (scan/src/nnet.hpp): four
+// windows of 4 x 4 squares (8 dark squares, 3^8 states: empty, own man,
+// opponent man), kings, men near promotion, material and the king-restriction
+// counters. The vectors are summed, clipped to [0,1] and combined linearly.
+// The net sees the board from the side to move (the board is turned for Black),
+// and its output is in men for the side to move. File: "F8NET001" + 4 int32
+// dims (H, windows, configurations, material size) + the float arrays below.
+namespace nnet {
+
+const int H = 32, NW = 4, CONF = 6561, KROWS = 64, MEN_MAX = 20, KING_CAP = 7;
+const int MATS = (MEN_MAX + 1) * (KING_CAP + 1) * (MEN_MAX + 1) * (KING_CAP + 1);
+const int WOLFS = 16, PROMOS = 16;
+
+struct Net {
+   float table[NW][CONF][H];
+   float king[KROWS][H];        // own king 0..31 (view), opponent king 32..63
+   float bias[H];
+   float out[H];
+   float mat[MATS];             // in men
+   float wolf[WOLFS];           // in men
+   float promo[PROMOS];         // in men
+   float out_bias;
+};
+
+Net * G_Net = nullptr;
+int WSQ[NW][8];                 // view dense squares of each window, increasing
+int POW3[8];
+bool G_Geo = false;
+
+// view dense square d (0..31) -> row, column in view coordinates
+inline void view_rc(int d, int & r, int & c) { r = d / 4; c = 2 * (d % 4) + (r % 2 == 0 ? 1 : 0); }
+
+void init_geometry() {
+   if (G_Geo) return;
+   POW3[0] = 1;
+   for (int k = 1; k < 8; k++) POW3[k] = POW3[k - 1] * 3;
+   for (int w = 0; w < NW; w++) {
+      int r0 = (w / 2) * 4, c0 = (w % 2) * 4, n = 0;
+      for (int d = 0; d < 32; d++) {
+         int r, c;
+         view_rc(d, r, c);
+         if (r >= r0 && r < r0 + 4 && c >= c0 && c < c0 + 4) WSQ[w][n++] = d;
+      }
+   }
+   G_Geo = true;
+}
+
+struct Feat {
+   int win[NW];
+   int kings[24];
+   int nk;
+   int promo[16];
+   int np;
+   int mat;
+   int wolf;
+};
+
+void extract(const Pos & p, Feat & f) {
+   init_geometry();
+   int t = p.side;
+   signed char vb[32];
+   for (int d = 0; d < 32; d++) {
+      int r, c;
+      view_rc(d, r, c);
+      if (t == 1) { r = 7 - r; c = 7 - c; }
+      vb[d] = p.b[r * 8 + c];
+   }
+   for (int w = 0; w < NW; w++) {
+      int idx = 0;
+      for (int k = 0; k < 8; k++) {
+         int q = vb[WSQ[w][k]];
+         int digit = 0;
+         if (q == EMPTY) digit = 0;
+         else if (owner(q) == t) digit = is_king(q) ? 0 : 1;
+         else digit = is_king(q) ? 0 : 2;
+         idx += digit * POW3[k];
+      }
+      f.win[w] = idx;
+   }
+   f.nk = 0;
+   f.np = 0;
+   int om = 0, ok = 0, pm = 0, pk = 0;
+   for (int d = 0; d < 32; d++) {
+      int q = vb[d];
+      if (q == EMPTY) continue;
+      int r, c;
+      view_rc(d, r, c);
+      bool own = owner(q) == t;
+      if (is_king(q)) {
+         if (own) { f.kings[f.nk++] = d; ok++; } else { f.kings[f.nk++] = 32 + d; pk++; }
+      } else {
+         if (own) {
+            om++;
+            if (r >= 1 && r <= 2) f.promo[f.np++] = (r - 1) * 4 + c / 2;
+         } else {
+            pm++;
+            if (r >= 5 && r <= 6) f.promo[f.np++] = 8 + (r - 5) * 4 + c / 2;
+         }
+      }
+   }
+   om = std::min(om, MEN_MAX); pm = std::min(pm, MEN_MAX);
+   ok = std::min(ok, KING_CAP); pk = std::min(pk, KING_CAP);
+   f.mat = ((om * (KING_CAP + 1) + ok) * (MEN_MAX + 1) + pm) * (KING_CAP + 1) + pk;
+   int oc = std::min(std::max(p.streak_n[t], 0), 3);
+   int pc = std::min(std::max(p.streak_n[1 - t], 0), 3);
+   f.wolf = oc * 4 + pc;
+}
+
+float forward(const Feat & f) {
+   float s[H];
+   for (int j = 0; j < H; j++) s[j] = G_Net->bias[j];
+   for (int w = 0; w < NW; w++) {
+      const float * row = G_Net->table[w][f.win[w]];
+      for (int j = 0; j < H; j++) s[j] += row[j];
+   }
+   for (int i = 0; i < f.nk; i++) {
+      const float * row = G_Net->king[f.kings[i]];
+      for (int j = 0; j < H; j++) s[j] += row[j];
+   }
+   float y = G_Net->out_bias + G_Net->mat[f.mat] + G_Net->wolf[f.wolf];
+   for (int i = 0; i < f.np; i++) y += G_Net->promo[f.promo[i]];
+   for (int j = 0; j < H; j++) {
+      float a = s[j] < 0.0f ? 0.0f : (s[j] > 1.0f ? 1.0f : s[j]);
+      y += G_Net->out[j] * a;
+   }
+   return y;
+}
+
+bool load(const char * path) {
+   FILE * f = std::fopen(path, "rb");
+   if (!f) return false;
+   char magic[8];
+   int32_t dims[4];
+   bool ok = std::fread(magic, 1, 8, f) == 8 && std::memcmp(magic, "F8NET001", 8) == 0
+          && std::fread(dims, sizeof(int32_t), 4, f) == 4
+          && dims[0] == H && dims[1] == NW && dims[2] == CONF && dims[3] == MATS;
+   if (ok) {
+      G_Net = new Net;
+      ok = std::fread(G_Net, sizeof(Net), 1, f) == 1;
+      if (!ok) { delete G_Net; G_Net = nullptr; }
+   }
+   std::fclose(f);
+   return ok;
+}
+
+} // namespace nnet
+
 // ---- evaluation and search ------------------------------------------------
 
-int evaluate(const Pos & p) {   // from the side to move
+int G_EvalMode = 0;          // 1 = neural net (when loaded), 0 = material
+int evaluate_material(const Pos & p);
+
+int evaluate(const Pos & p) {   // from the side to move, centipawns
+   if (G_EvalMode == 1 && nnet::G_Net) {
+      nnet::Feat f;
+      nnet::extract(p, f);
+      return int(std::lround(100.0 * nnet::forward(f)));
+   }
+   return evaluate_material(p);
+}
+
+int evaluate_material(const Pos & p) {
    int s = 0;
    for (int i = 0; i < 64; i++) {
       if (!inside(i >> 3, i & 7)) continue;
@@ -529,8 +692,17 @@ bool pos_from_fen(const std::string & fen, Pos & p) {
 
 extern "C" {
 
+// load the net once: the browser build preloads it as /data/eval8.net (optional)
+void init_once() {
+   static bool done = false;
+   if (done) return;
+   done = true;
+   if (nnet::load("/data/eval8.net")) G_EvalMode = 1;
+}
+
 EMSCRIPTEN_KEEPALIVE
 const char * geometry() {
+   init_once();
    std::string s = "{\"geo\":[";
    for (int n = 1; n <= 32; n++) {
       int idx = idx_of(n);
@@ -548,6 +720,7 @@ void set_depth(int depth) {
 
 EMSCRIPTEN_KEEPALIVE
 const char * analyze_fen(const char * fen, const char * moves_text, int ms) {
+   init_once();
    Pos p;
    if (!pos_from_fen(fen ? fen : "", p)) return result_json("{\"error\":\"bad FEN\"}");
    std::string err = play_tokens(p, moves_text ? moves_text : "");
@@ -557,6 +730,7 @@ const char * analyze_fen(const char * fen, const char * moves_text, int ms) {
 
 EMSCRIPTEN_KEEPALIVE
 const char * analyze(const char * moves_text, int ms) {
+   init_once();
    Pos p = start_position();
    std::string err = play_tokens(p, moves_text ? moves_text : "");
    if (!err.empty()) return result_json("{\"error\":\"" + esc(err) + "\"}");
@@ -713,6 +887,130 @@ int main(int argc, char ** argv) {
          plies_total += plies;
       }
       std::printf("games %d white %d black %d draws %d avg plies %.1f\n", games, white, black, draws, double(plies_total) / games);
+      return 0;
+   }
+   if (argc >= 4 && std::strcmp(argv[1], "datagen") == 0) {
+      // datagen GAMES DEPTH SEED OUT [NET]: self-play; one line per position:
+      // board side wolf_w wolf_b score_cp result (result for the side to move)
+      int games = std::atoi(argv[2]), depth = std::atoi(argv[3]);
+      unsigned seed = argc > 4 ? unsigned(std::atoi(argv[4])) : 1u;
+      const char * out_name = argc > 5 ? argv[5] : "data.txt";
+      if (argc > 6 && !nnet::load(argv[6])) { std::printf("cannot load %s\n", argv[6]); return 1; }
+      G_EvalMode = nnet::G_Net ? 1 : 0;
+      std::mt19937 rng(seed);
+      FILE * out = std::fopen(out_name, "w");
+      long written = 0;
+      for (int g = 0; g < games; g++) {
+         Pos p = start_position();
+         std::vector<std::string> lines;
+         std::vector<int> sides;
+         int plies = 0;
+         int winner = -2;   // -1 white wins, 1 black wins, 0 draw
+         for (;;) {
+            std::vector<Move> mv;
+            legal_moves(p, mv);
+            if (mv.empty()) { winner = p.side == 0 ? 1 : -1; break; }
+            if (p.halfmove >= 100 || plies >= 300) { winner = 0; break; }
+            if (plies < 6) {
+               // random opening for variety
+               const Move & m = mv[rng() % mv.size()];
+               p = apply(p, m);
+               plies++;
+               continue;
+            }
+            Searcher se;
+            se.run(p, depth);
+            if (!se.have_best) { winner = 0; break; }
+            if (std::abs(se.best_score) < MATE - 1000) {
+               std::string line;
+               for (int i = 0; i < 64; i++) {
+                  if (!inside(i >> 3, i & 7)) continue;
+                  int q = p.b[i];
+                  line += q == WM ? 'w' : q == WK ? 'W' : q == BM ? 'b' : q == BK ? 'B' : '.';
+               }
+               char buf[160];
+               std::snprintf(buf, sizeof buf, " %d %d %d %d", p.side, p.streak_n[0], p.streak_n[1], se.best_score);
+               lines.push_back(line + buf);
+               sides.push_back(p.side);
+            }
+            p = apply(p, se.best);
+            plies++;
+         }
+         for (size_t i = 0; i < lines.size(); i++) {
+            int res = winner == 0 ? 0 : (winner == 1 ? (sides[i] == 1 ? 1 : -1) : (sides[i] == 0 ? 1 : -1));
+            std::fprintf(out, "%s %d\n", lines[i].c_str(), res);
+            written++;
+         }
+      }
+      std::fclose(out);
+      std::printf("wrote %ld positions from %d games\n", written, games);
+      return 0;
+   }
+   if (argc >= 5 && std::strcmp(argv[1], "match") == 0) {
+      // match GAMES DEPTH NET: the net against the material evaluation at equal depth,
+      // colours swapped, random 6-ply openings. Prints the net's score.
+      int games = std::atoi(argv[2]), depth = std::atoi(argv[3]);
+      if (!nnet::load(argv[4])) { std::printf("cannot load %s\n", argv[4]); return 1; }
+      int wins = 0, draws = 0, losses = 0;
+      for (int g = 0; g < games; g++) {
+         std::mt19937 rng(1000 + g);
+         Pos p = start_position();
+         for (int i = 0; i < 6; i++) {
+            std::vector<Move> mv;
+            legal_moves(p, mv);
+            if (mv.empty()) break;
+            p = apply(p, mv[rng() % mv.size()]);
+         }
+         int net_side = g % 2;   // net plays White in even games, Black in odd games
+         int winner = -2;        // -1 white, 1 black, 0 draw
+         int plies = 0;
+         for (;;) {
+            std::vector<Move> mv;
+            legal_moves(p, mv);
+            if (mv.empty()) { winner = p.side == 0 ? 1 : -1; break; }
+            if (p.halfmove >= 100 || plies >= 300) { winner = 0; break; }
+            G_EvalMode = (p.side == net_side) ? 1 : 0;
+            Searcher se;
+            se.run(p, depth);
+            if (!se.have_best) { winner = 0; break; }
+            p = apply(p, se.best);
+            plies++;
+         }
+         int net_result = winner == 0 ? 0 : (winner == 1 ? (net_side == 1 ? 1 : -1) : (net_side == 0 ? 1 : -1));
+         if (net_result > 0) wins++; else if (net_result < 0) losses++; else draws++;
+      }
+      std::printf("depth %d: net %d wins, %d draws, %d losses over %d games: %.1f%%\n",
+                  depth, wins, draws, losses, games, 100.0 * (wins + 0.5 * draws) / games);
+      return 0;
+   }
+   if (argc >= 4 && std::strcmp(argv[1], "netval") == 0) {
+      // netval NET FILE: static net score in centipawns for each datagen line (cross-check)
+      if (!nnet::load(argv[2])) { std::printf("cannot load %s\n", argv[2]); return 1; }
+      std::ifstream in(argv[3]);
+      std::string line;
+      while (std::getline(in, line)) {
+         std::vector<std::string> f;
+         std::string cur;
+         for (char ch : line) { if (ch == ' ') { f.push_back(cur); cur.clear(); } else cur += ch; }
+         f.push_back(cur);
+         if (f.size() < 5) continue;
+         Pos p;
+         std::memset(p.b, 0, sizeof(p.b));
+         for (int n = 1; n <= 32; n++) {
+            char ch = f[0][n - 1];
+            int idx = idx_of(n);
+            if (ch == 'w') p.b[idx] = WM; else if (ch == 'W') p.b[idx] = WK;
+            else if (ch == 'b') p.b[idx] = BM; else if (ch == 'B') p.b[idx] = BK;
+         }
+         p.side = std::atoi(f[1].c_str());
+         p.streak_sq[0] = p.streak_sq[1] = -1;
+         p.streak_n[0] = std::atoi(f[2].c_str());
+         p.streak_n[1] = std::atoi(f[3].c_str());
+         p.halfmove = 0;
+         nnet::Feat ft;
+         nnet::extract(p, ft);
+         std::printf("%d\n", int(std::lround(100.0 * nnet::forward(ft))));
+      }
       return 0;
    }
    std::printf("usage: engine8 perft DEPTH | check FILE | selfplay GAMES MS\n");

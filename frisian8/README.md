@@ -12,6 +12,8 @@ material and advancement evaluation.
 | `engine8.cpp` | The engine: move generator, search, the worker API used by the web pages, and a native test driver (`perft`, `check`, `selfplay`). |
 | `run_tests.sh` | Perft 1 to 6 against the reference, and 30,901 playout positions (two seeds) whose full legal move lists must match. |
 | `web/build.sh` | Emscripten build to `engine.js` / `engine.wasm`. |
+| `net/net8.py`, `net/run_train.py` | Net layout, transfer from the 10x10 net, numpy training. |
+| `net/eval8.net` | The net published to the site. |
 | `web/gh-pages-8x8.diff` | The page changes (analysis board `?variant=8`, play page button "Frisian 8x8"), applied to `gh-pages`. |
 
 ## Board and rules (assumptions, to be confirmed)
@@ -28,7 +30,9 @@ These are the same assumptions the 12x12 variant uses (king value, the three-mov
 
 ## Engine
 
-- Evaluation (centipawns, the page shows score / 100 men): man 100 plus 3 per row advanced, king 200. No net, no book, no bitbases.
+- Evaluation (centipawns, the page shows score / 100 men): the net (`net/eval8.net`, preloaded as `/data/eval8.net`) when present, otherwise material (man 100 plus 3 per row advanced, king 200). No book, no bitbases.
+- Net: the 10x10 summed-vector architecture on 8 x 8. Four 4 x 4 windows tile the board exactly (starts 0 and 4), each with 3^8 states. The window tables, king, promotion, material and king-counter tables are transferred from the 10x10 net (`net/net8.py`, `transfer`). Round 1 was trained on 1.74 million self-play positions (depth-6 labels, 2 epochs, `net/run_train.py`).
+- Net result: 400 games at equal depth 6 against the material engine, colours alternating: the net scores 62.9% (237 wins, 29 draws, 134 losses). The transferred net without training scores 62.8%, so the training round did not add measurable strength. Round 2 was started and stopped on request.
 - Search: iterative deepening, alpha-beta, captures searched one extra ply when forced (up to 8 times per line), a 100-ply draw check. Time per move comes from the page; the depth limit from `set_depth`.
 - Notation: quiet move `22-18`, capture `22x13x4` (landing squares only). Each legal move has a unique notation, checked by `run_tests.sh`.
 
@@ -42,5 +46,5 @@ These are the same assumptions the 12x12 variant uses (king value, the three-mov
 ## Not done
 
 - No rulebook check for 8 x 8 (see assumptions above).
-- No net, no opening book, no bitbases, no search tuning.
+- Net training is only one round; more rounds (deeper labels) are the next step. No opening book, no bitbases, no search tuning.
 - No hub notation / Windows executable for the 8 x 8 engine, no Lidraughts integration.
