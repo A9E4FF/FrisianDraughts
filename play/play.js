@@ -7712,7 +7712,6 @@
   }
   var init_throttle = __esm({
     "../lidraughts/ui/common/src/throttle.ts"() {
-      "use strict";
     }
   });
 
@@ -13521,7 +13520,14 @@
         current.moves.forEach((m, i) => {
           pdn += (i % 2 === (current.plyBase ? 1 : 0) ? ((i + current.plyBase) / 2 + 1 | 0) + ". " : "") + m + " ";
         });
-        window.open("../analysis/" + (current.v.id === "12" ? "?variant=12" : "") + "#pdn=" + encodeURIComponent(pdn), "_blank");
+        const url = "../analysis/" + (current.v.id === "12" ? "?variant=12" : "") + "#pdn=" + encodeURIComponent(pdn);
+        let w = null;
+        try {
+          w = window.open(url, "_blank");
+        } catch (err) {
+          w = null;
+        }
+        if (!w) location.href = url;
       }
     });
     if (auto) startGame(auto);
