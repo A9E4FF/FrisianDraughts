@@ -6898,7 +6898,6 @@
   var initial;
   var init_fen = __esm({
     "../lidraughts/ui/draughtsground/src/fen.ts"() {
-      "use strict";
       init_util();
       initial = "W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20";
     }
@@ -13100,11 +13099,10 @@
       label: "Frisian 12x12",
       boardKey: "144",
       size: [12, 12],
-      worker: "engine12/worker.js",
+      worker: "engine12v2/worker.js",
       startFen: "W:W" + range(43, 72) + ":B" + range(1, 30) + ":H0:F1",
       book: false,
-      analysis: false,
-      note: "Preview: the 12x12 engine is a small JavaScript placeholder (material only) until the real 12x12 engine is ready."
+      analysis: false
     }
   };
   var DEFAULTS = { variant: "10", depth: 10, seconds: 5, color: "white", clockMinutes: 0, clockInc: 0, book: true, randomBook: false };
