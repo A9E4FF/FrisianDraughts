@@ -662,9 +662,39 @@ async function loadBook(): Promise<void> {
   }
   info('Explorer data: ' + arena.fullName + ', ' + new Date(arena.startsAt).toISOString().slice(0, 10) + ', ' + games.length + ' games');
 }
-lid.explorerAjax = (o: any) => {
-  const dfd = ($ as any).Deferred();
-  if (IS12) { bookInfo = 'Explorer: no opening data for 12x12'; const el = document.getElementById('pg-explorer'); if (el) el.textContent = bookInfo; dfd.resolve({ moves: [], topGames: [], recentGames: [] }); return dfd.promise(); }
+// ---- Opening book: static shards of standard-start games of top players (book/shards, keyed by move path) ----
+interface BookNode { n: number; w: number; d: number; b: number; next: Record<string, number>; }
+const shardCache: Record<string, Promise<Record<string, BookNode>>> = {};
+const shardName = (path: string[]) => path.length ? path.slice(0, 4).join('_') : '_root';
+function loadShard(name: string): Promise<Record<string, BookNode>> {
+  return shardCache[name] || (shardCache[name] = fetch('book/shards/' + name + '.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));
+}
+async function bookNode(path: string[]): Promise<BookNode | null> {
+  const sh = await loadShard(shardName(path));
+  return sh[path.length ? path.join(' ') : '_root'] || null;
+}
+const BOOK_INFO = 'Explorer: 21,534 games of top Frisian players (book up to 15 plies), then the latest Daily Frisian Arena';
+// Moves played after this line (standard start only), with the results of the games that played them; null = outside the book.
+async function bookMoves(path: string[]): Promise<any[] | null> {
+  if (rootFen || path.length > 14) return null;   // a child must be in the book to show its results
+  const node = await bookNode(path);
+  if (!node || !node.n) return null;
+  const pos = await rules.ask(path, 0);
+  if (!pos || pos.error || pos.over) return null;
+  const out: any[] = [];
+  for (const tok of Object.keys(node.next).sort((a, b) => node.next[b] - node.next[a])) {
+    const sq = tok.split(/[-x]/).map(Number);
+    if (sq.length < 2 || sq.some(isNaN)) continue;   // result tokens such as 0-2 are not moves
+    const cand = pos.legal.filter((m: any) => m.from === sq[0] && m.to === sq[sq.length - 1]);
+    const m = cand.filter((x: any) => x.n === tok)[0] || cand[0];
+    if (!m) continue;
+    const child = await bookNode(path.concat(tok));
+    if (!child) continue;
+    out.push({ uci: uciOf(m.n), san: sanOf(m.n), white: child.w, draws: child.d, black: child.b, averageRating: 0 });
+  }
+  return out;
+}
+function arenaAnswer(o: any, dfd: any) {
   bookPromise = bookPromise || loadBook();
   bookPromise.then(() => {
     const fen = String(o.data && o.data.fen || '');
@@ -674,6 +704,19 @@ lid.explorerAjax = (o: any) => {
     const topGames = e ? e.games.slice(0, 4).map(g => ({ id: g.id, white: g.white, black: g.black, winner: g.winner, year: g.year })) : [];
     dfd.resolve({ moves, topGames, recentGames: [] });
   }, err => { bookPromise = null; console.log('explorer failed', err); dfd.reject(err); });
+}
+lid.explorerAjax = (o: any) => {
+  const dfd = ($ as any).Deferred();
+  if (IS12) { bookInfo = 'Explorer: no opening data for 12x12'; const el = document.getElementById('pg-explorer'); if (el) el.textContent = bookInfo; dfd.resolve({ moves: [], topGames: [], recentGames: [] }); return dfd.promise(); }
+  const c = getCtrl();
+  const fen = String(o.data && o.data.fen || '');
+  // The line on the board must be the one the request is about
+  const path: string[] | null = c && c.nodeList && c.node && fenKey(c.node.fen) === fenKey(fen) ? c.nodeList.slice(1).map(notationOfNode) : null;
+  const setInfo = (t: string) => { bookInfo = t; const el = document.getElementById('pg-explorer'); if (el) el.textContent = t; };
+  (path && path.every(Boolean) ? bookMoves(path) : Promise.resolve(null)).then(moves => {
+    if (moves && moves.length) { setInfo(BOOK_INFO); dfd.resolve({ moves, topGames: [], recentGames: [] }); }
+    else arenaAnswer(o, dfd);
+  }, () => arenaAnswer(o, dfd));
   return dfd.promise();
 };
 // Clicking a game in the explorer loads it into the board instead of opening lidraughts.org.
