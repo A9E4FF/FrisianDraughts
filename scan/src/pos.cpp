@@ -88,7 +88,7 @@ Pos Pos::succ(Move mv) const {
 
    Pos pos(piece[Man], piece[King], side[White], side[Black], all, def);
 
-   if (var::Variant == var::Frisian) {
+   if (var::is_frisian()) {
 
       if (m_count[def] != 0 && pos.is_piece(square_make(m_wolf[def]), King) && pos.man(def) != 0) {
          pos.m_wolf[def] = m_wolf[def];
@@ -122,7 +122,7 @@ bool operator==(const Pos & p0, const Pos & p1) { // for repetition detection
 
    if (p0.m_turn != p1.m_turn) return false;
 
-   if (var::Variant == var::Frisian) {
+   if (var::is_frisian()) {
 
       for (int sd = 0; sd < Side_Size; sd++) {
          if (p0.m_count[sd] != p1.m_count[sd]) return false;
@@ -157,6 +157,10 @@ bool Node::is_end() const {
 }
 
 bool Node::is_draw(int rep) const {
+
+   // Malay: 50 moves (100 plies) without a capture or a man move are a draw.
+   // m_ply counts the plies since the last capture or man move (see Node::succ).
+   if (var::Variant == var::Malay && m_ply >= 100) return true;
 
    if (m_ply < 4) return false;
 
@@ -265,6 +269,7 @@ int result(const Pos & pos, Side sd) { // for losing variant
    assert(is_end(pos));
 
    int res = (var::Variant == var::Losing) ? +1 : -1; // for turn
+   if (var::Variant == var::Malay) res = (pos.side(pos.turn()) != 0) ? +1 : -1; // club rule: stuck with pieces wins, no pieces loses
    res = score::side(res, pos.turn()); // for white
    return score::side(res, sd); // for sd
 }

@@ -129,6 +129,8 @@ void update() {
       Variant = BT;
    } else if (variant == "frisian") {
       Variant = Frisian;
+   } else if (variant == "malay") {
+      Variant = Malay;
    } else if (variant == "losing") {
       Variant = Losing;
    } else {
@@ -197,7 +199,15 @@ std::string variant_name() {
       case BT :      return "_bt";
       case Frisian : return "_frisian";
       case Losing :  return "_losing";
+      case Malay :   return "_malay";
    }
+}
+
+// Malay uses its own net once data/eval_malay.net exists; until then it starts from the Frisian net
+// (same board and same input windows, so the net transfers unchanged).
+std::string eval_name() {
+   if (Variant == Malay && !std::ifstream("data/eval_malay.net").good()) return "_frisian";
+   return variant_name();
 }
 
 } // namespace var

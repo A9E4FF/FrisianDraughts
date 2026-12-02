@@ -53,12 +53,12 @@ void init() {
 
          Inc inc = dir_inc(dir);
 
-         if (dir < 4) {
+         if (dir < 4 || var::Variant == var::Malay) { // Malay kings also move orthogonally
             Man_Moves[from]  |= ray_first(from, inc); // HACK: all directions
             King_Moves[from] |= ray_all  (from, inc);
          }
 
-         if (dir < 4 || var::Variant == var::Frisian) {
+         if (dir < 4 || var::is_frisian()) {
             Man_Captures[from]  |= ray_first(from, inc) & ~ray_last(from, inc);
             King_Captures[from] |= ray_all  (from, inc) & ~ray_last(from, inc);
          }

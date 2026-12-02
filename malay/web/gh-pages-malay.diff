@@ -1,0 +1,241 @@
+diff --git a/analysis/analyse.js b/analysis/analyse.js
+index ec3cb22..c91e011 100644
+--- a/analysis/analyse.js
++++ b/analysis/analyse.js
+@@ -8556,6 +8556,7 @@
+     const start6 = (path, steps, threatMode, forceMaxDepth, deeper) => {
+       if (!enabled() || !opts.possible) return;
+       if (opts.variant.board && opts.variant.board.key === "144") return;
++      if (window.lidraughts && window.lidraughts.cfg && window.lidraughts.cfg.key === "malay") return;
+       isDeeper(deeper);
+       const maxDepth2 = effectiveMaxDepth(forceMaxDepth);
+       const step2 = steps[steps.length - 1];
+@@ -21438,12 +21439,22 @@
+   };
+   var lid = window.lidraughts = window.lidraughts || {};
+   var IS12 = /[?&]variant=12(&|#|$)/.test(location.search);
++  var IS_MALAY = /[?&]variant=malay(&|#|$)/.test(location.search);
++  var SINGLE = IS12 || IS_MALAY;
+   var sqList = (a, b) => {
+     const r = [];
+     for (let i = a; i <= b; i++) r.push(i);
+     return r.join(",");
+   };
+-  var CFG = IS12 ? {
++  var CFG = IS_MALAY ? {
++    n: 50,
++    key: "malay",
++    boardKey: "100",
++    size: [10, 10],
++    name: "Malay",
++    worker: "engines/malay-v2/worker.js",
++    startFen: "W:W" + sqList(31, 50) + ":B" + sqList(1, 20) + ":H0:F1"
++  } : IS12 ? {
+     n: 72,
+     boardKey: "144",
+     size: [12, 12],
+@@ -21643,7 +21654,7 @@
+     const el = document.createElement("div");
+     el.id = "frisian-ceval";
+     el.className = "ceval enabled";
+-    el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">' + (IS12 ? "Scan 12x12 (72 squares)" : "Frisian engine") + '</span><span class="info" data-f="info">loading</span></div>';
++    el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">' + (IS12 ? "Scan 12x12 (72 squares)" : IS_MALAY ? "Malay engine" : "Frisian engine") + '</span><span class="info" data-f="info">loading</span></div>';
+     const pv = document.createElement("div");
+     pv.id = "frisian-pv";
+     pv.className = "pv_box";
+@@ -21800,7 +21811,7 @@
+   lid.importFen = async (text) => {
+     const c = getCtrl();
+     if (!c) return;
+-    if (!IS12 && fenMax(text) > 50) {
++    if (!SINGLE && fenMax(text) > 50) {
+       location.href = "?variant=12#fen=" + encodeURIComponent(text);
+       return;
+     }
+@@ -21847,7 +21858,11 @@
+     const { moves: toks, fen } = pdnMoves(pdn);
+     if (!toks.length) throw new Error("No moves found in the PDN");
+     const high = toks.some((t) => t.split(/[-x]/).some((q) => +q > 50)) || fenMax(fen) > 50;
+-    if (high && !IS12) {
++    if (!SINGLE && /\[\s*Variant\s+"Malay"/i.test(pdn)) {
++      location.href = "?variant=malay#pdn=" + encodeURIComponent(pdn);
++      throw new Error("This is a Malay game, opening the Malay board\u2026");
++    }
++    if (high && !SINGLE) {
+       location.href = "?variant=12#pdn=" + encodeURIComponent(pdn);
+       throw new Error("This is a 12x12 game, opening the 12x12 board\u2026");
+     }
+@@ -21944,7 +21959,7 @@
+   };
+   async function frisianToDepth(w, moves, depth) {
+     let ms = 250, r = null;
+-    if (IS12) {
++    if (SINGLE) {
+       r = await w.ask(moves, 12e4, void 0, depth);
+       if (!r || r.error) return null;
+       return { cp: clampMen((r.turn === "w" ? 1 : -1) * r.score / 100), depth: Number(r.depth), best: r.engine || "", fixed: true };
+@@ -21965,7 +21980,7 @@
+   function showStatus() {
+     const el = statusEl();
+     if (!el) return;
+-    el.textContent = IS12 ? progress.running || progress.frisian[1] ? "Depth " + progress.depth + " \xB7 Scan 12x12 " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "" : progress.running || progress.scan[1] ? "Depth " + progress.depth + " \xB7 Scan " + progress.scan[0] + "/" + progress.scan[1] + " \xB7 Frisian " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "";
++    el.textContent = SINGLE ? progress.running || progress.frisian[1] ? "Depth " + progress.depth + (IS12 ? " \xB7 Scan 12x12 " : " \xB7 Malay ") + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "" : progress.running || progress.scan[1] ? "Depth " + progress.depth + " \xB7 Scan " + progress.scan[0] + "/" + progress.scan[1] + " \xB7 Frisian " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "";
+   }
+   lid.fixedDepth = async (path) => {
+     const c = getCtrl();
+@@ -21983,11 +21998,11 @@
+     for (let i = first2; i < list.length; i++) jobs.push(list.slice(1, i + 1).map(notationOfNode));
+     const token = ++fdToken;
+     if (scanFixed) scanFixed.stop();
+-    if (!IS12) scanFixed = scanFixed || new ScanFixed("vendor/scan/scan_frisian.wasm.js");
++    if (!SINGLE) scanFixed = scanFixed || new ScanFixed("vendor/scan/scan_frisian.wasm.js");
+     fixedWorker = fixedWorker || new FrisianWorker(CFG.worker);
+     progress.depth = depth;
+     progress.running = true;
+-    progress.scan = [0, IS12 ? 0 : jobs.length];
++    progress.scan = [0, SINGLE ? 0 : jobs.length];
+     progress.frisian = [0, jobs.length];
+     showStatus();
+     const run = async (engine) => {
+@@ -22005,7 +22020,7 @@
+         renderGraphs(true);
+       }
+     };
+-    await Promise.all([IS12 ? Promise.resolve() : run("scan"), run("frisian")]);
++    await Promise.all([SINGLE ? Promise.resolve() : run("scan"), run("frisian")]);
+     if (token === fdToken) {
+       progress.running = false;
+       showStatus();
+@@ -22104,7 +22119,7 @@
+     under.appendChild(box);
+     const v = document.createElement("div");
+     v.id = "port-vgraphs";
+-    v.innerHTML = "<div" + (IS12 ? ' style="display:none"' : "") + '><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div><div><div class="pg-title">' + (IS12 ? "Scan 12x12" : "Frisian") + '</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
++    v.innerHTML = "<div" + (SINGLE ? ' style="display:none"' : "") + '><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div><div><div class="pg-title">' + (IS12 ? "Scan 12x12" : IS_MALAY ? "Malay" : "Frisian") + '</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
+     side3.appendChild(v);
+     document.getElementById("pg-run").onclick = () => lid.fixedDepth("");
+     document.getElementById("pg-stop").onclick = stopFixed;
+@@ -22189,8 +22204,8 @@
+   }
+   lid.explorerAjax = (o) => {
+     const dfd = import_jquery.default.Deferred();
+-    if (IS12) {
+-      bookInfo = "Explorer: no opening data for 12x12";
++    if (SINGLE) {
++      bookInfo = IS12 ? "Explorer: no opening data for 12x12" : "Explorer: no opening data for Malay draughts";
+       const el = document.getElementById("pg-explorer");
+       if (el) el.textContent = bookInfo;
+       dfd.resolve({ moves: [], topGames: [], recentGames: [] });
+diff --git a/analysis/index.html b/analysis/index.html
+index 3ac7f78..44fd038 100644
+--- a/analysis/index.html
++++ b/analysis/index.html
+@@ -18,7 +18,7 @@
+ /* 12x12: Lidraughts' own Scan is 10x10 only; the page runs its own 72-square engine panel */
+ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__tools .ceval:not(#frisian-ceval) pearl, body.v12 .analyse__tools .pv_box:not(#frisian-pv) { display: none; }
+ </style>
+-<script src="analyse.js?v=1796197401"></script>
++<script src="analyse.js?v=1796310000"></script>
+ </head>
+ <body class="light brown coords-1" data-theme="light" style="--zoom:100">
+ <header id="top">
+@@ -65,7 +65,7 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
+         <input type="checkbox" class="mselect__toggle fullscreen-toggle" id="mselect-analyse-variant" autocomplete="off">
+         <label for="mselect-analyse-variant" class="mselect__label"><span class="text" data-icon="">Frisian</span></label>
+         <label for="mselect-analyse-variant" class="fullscreen-mask"></label>
+-        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a></nav>
++        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a><a id="v-malay" data-icon="" href="?variant=malay">Malay</a></nav>
+       </div>
+     </aside>
+     <div class="analyse__board main-board"></div>
+@@ -80,8 +80,9 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
+     try {
+     if (!window.lidraughtsAnalyse || !window.lidraughtsLocalServer) throw new Error('analyse.js did not load completely (cached copy?). Reload with Ctrl+F5.');
+     var cfg = li.cfg, is12 = cfg.boardKey === '144';
+-    if (is12) { document.body.classList.add('v12'); document.title = 'Analysis board • Frisian 12x12'; }
+-    var cur = document.getElementById(is12 ? 'v-12' : 'v-10'); if (cur) cur.className = 'current';
++    var isMalay = cfg.key === 'malay';
++    if (is12 || isMalay) { document.body.classList.add('v12'); document.title = 'Analysis board • ' + (isMalay ? 'Malay draughts' : 'Frisian 12x12'); }
++    var cur = document.getElementById(isMalay ? 'v-malay' : is12 ? 'v-12' : 'v-10'); if (cur) cur.className = 'current';
+     var lab = document.querySelector('.mselect__label .text'); if (lab) lab.textContent = cfg.name;
+     var data = li.makeData([{ id: '', ply: 0, fen: cfg.startFen }], 0);
+     var api = window.lidraughtsAnalyse.start({
+diff --git a/play/index.html b/play/index.html
+index 0902773..47d91a7 100644
+--- a/play/index.html
++++ b/play/index.html
+@@ -8,7 +8,7 @@
+ <link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css?v=20261201231244">
+ <script src="i18n.js?v=20261201231244"></script>
+ <script src="runtime.js?v=20261201231244"></script>
+-<script src="play.js?v=1796199873"></script>
++<script src="play.js?v=1796310000"></script>
+ <style>
+ 
+ /* 12x12 board: the same rules as the 10x10 ones in Lidraughts' board CSS, for 12 squares per side */
+diff --git a/play/play.js b/play/play.js
+index d1f9110..18313e2 100644
+--- a/play/play.js
++++ b/play/play.js
+@@ -7791,7 +7791,8 @@
+     userTxt: () => userTxt
+   });
+   function aiName(ctrl3, level) {
+-    return "Frisian engine, depth " + level;
++    const vk = window.lidraughtsPlayVariant;
++    return (vk === "malay" ? "Malay engine" : "Frisian engine") + ", depth " + level;
+   }
+   function userHtml(ctrl3, player, position) {
+     const d = ctrl3.data, user = player.user, perf = user ? user.perfs[d.game.perf] : null, rating = player.rating ? player.rating : perf && perf.rating, rd = player.ratingDiff, ratingDiff = rd === 0 ? (0, import_snabbdom6.h)("span", "\xB10") : rd && rd > 0 ? (0, import_snabbdom6.h)("good", "+" + rd) : rd && rd < 0 ? (0, import_snabbdom6.h)("bad", "\u2212" + -rd) : void 0;
+@@ -13103,6 +13104,18 @@
+       startFen: "W:W" + range(43, 72) + ":B" + range(1, 30) + ":H0:F1",
+       book: false,
+       analysis: true
++    },
++    "malay": {
++      id: "malay",
++      label: "Malay Draughts",
++      boardKey: "100",
++      size: [10, 10],
++      worker: "../analysis/engines/malay-v2/worker.js",
++      startFen: START_FEN,
++      book: false,
++      analysis: true,
++      engineName: "Malay engine",
++      note: "Frisian draughts with the Malay rules: no piece captures an adjacent piece, kings also move along rows and columns, a side with pieces but no legal move wins, and 50 moves without a capture or a man move are a draw. The engine uses the Frisian net with a fitted blockade term."
+     }
+   };
+   var DEFAULTS = { variant: "10", depth: 10, seconds: 5, color: "white", clockMinutes: 0, clockInc: 0, book: true, randomBook: false };
+@@ -13170,6 +13183,7 @@
+         else if (t === "rematch-yes") this.onRematch();
+       });
+       this.v = VARIANTS[s.variant] || VARIANTS["10"];
++      window.lidraughtsPlayVariant = this.v.id;
+       this.rules = new FrisianWorker(this.v.worker);
+       this.engine = new FrisianWorker(this.v.worker);
+       this.color = s.color === "random" ? Math.random() < 0.5 ? "white" : "black" : s.color;
+@@ -13452,7 +13466,7 @@
+     });
+     g.api = api;
+     window.lidraughtsRound = api;
+-    el("#game-info").innerHTML = '<div class="header"><span class="setup">' + g.v.label + ' \xB7 casual</span></div><div class="infos">Opponent: Frisian engine, search depth ' + s.depth + " (up to " + s.seconds + " s per move)<br>" + (s.clockMinutes ? "Clock: " + s.clockMinutes + "+" + s.clockInc : "No clock") + (g.startFen ? "<br>Opening: random book position" : "") + "</div>";
++    el("#game-info").innerHTML = '<div class="header"><span class="setup">' + g.v.label + ' \xB7 casual</span></div><div class="infos">Opponent: ' + (g.v.engineName || "Frisian engine") + ', search depth ' + s.depth + " (up to " + s.seconds + " s per move)<br>" + (s.clockMinutes ? "Clock: " + s.clockMinutes + "+" + s.clockInc : "No clock") + (g.startFen ? "<br>Opening: random book position" : "") + "</div>";
+     setTimeout(() => g.engineTurn(), 700);
+   }
+   function buildSetup(s) {
+@@ -13514,13 +13528,13 @@
+       const an = current && e.target.closest('a[href^="/' + current.id + '"]');
+       if (an && current) {
+         e.preventDefault();
+-        let pdn = '[GameType "40"]\n';
++        let pdn = '[GameType "40"]\n' + (current.v.id === "malay" ? '[Variant "Malay"]\n' : "");
+         if (current.startFen) pdn += '[FEN "' + current.startFen + '"]\n';
+         pdn += "\n";
+         current.moves.forEach((m, i) => {
+           pdn += (i % 2 === (current.plyBase ? 1 : 0) ? ((i + current.plyBase) / 2 + 1 | 0) + ". " : "") + m + " ";
+         });
+-        const url = "../analysis/" + (current.v.id === "12" ? "?variant=12" : "") + "#pdn=" + encodeURIComponent(pdn);
++        const url = "../analysis/" + (current.v.id === "12" ? "?variant=12" : current.v.id === "malay" ? "?variant=malay" : "") + "#pdn=" + encodeURIComponent(pdn);
+         let w = null;
+         try {
+           w = window.open(url, "_blank");
