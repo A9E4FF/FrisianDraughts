@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Play against the Frisian engine</title>
+<link rel="stylesheet" href="css/lidraughts.play.css?v=20261201231244">
+<link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css?v=20261201231244">
+<script src="i18n.js?v=20261201231244"></script>
+<script src="runtime.js?v=20261201231244"></script>
+<script src="play.js?v=20261201231244"></script>
+<style>
+
+/* 12x12 board: the same rules as the 10x10 ones in Lidraughts' board CSS, for 12 squares per side */
+.brown .is2d .is144 cg-board { background-image: url(images/board/svg/brown_144.svg); }
+.is144 square, .is144 piece { width: 8.3333%; height: 8.3333%; }
+.is144 fieldnumber { width: 8.3333%; }
+.is144 cg-helper { width: 8.3333%; padding-bottom: 8.3333%; }
+.is144 cg-container { width: 1200%; height: 1200%; }
+#setup { grid-area: main; justify-self: center; width: min(520px, calc(100% - 32px)); margin: 24px 16px; padding: 20px; box-sizing: border-box; }
+#setup h2 { margin-top: 0; }
+#setup .form-group { margin: 16px 0; }
+#setup .form-label { display: block; margin-bottom: 6px; opacity: .8; }
+#setup .levels, #setup .color-submits { display: flex; gap: 6px; flex-wrap: wrap; }
+</style>
+</head>
+<body class="light brown coords-1" data-theme="light" style="--zoom:100">
+<header id="top">
+  <div class="site-title-nav">
+    <input type="checkbox" id="tn-tg" class="topnav-toggle fullscreen-toggle" autocomplete="off" aria-label="Navigation">
+    <label for="tn-tg" class="fullscreen-mask"></label>
+    <label for="tn-tg" class="hbg"><span class="hbg__in"></span></label>
+    <h1 class="site-title"><a href="https://lidraughts.org/">lidraughts<span>.org</span></a></h1>
+    <nav id="topnav" class="hover">
+      <section>
+        <a href="https://lidraughts.org/"><span class="play">Play</span><span class="home">lidraughts.org</span></a>
+        <div role="group">
+          <a href="https://lidraughts.org/?any#hook">Create a game</a>
+          <a href="https://lidraughts.org/tournament">Arena tournaments</a>
+          <a href="https://lidraughts.org/swiss">Swiss tournaments</a>
+          <a href="https://lidraughts.org/simul">Simultaneous exhibitions</a>
+        </div>
+      </section>
+      <section>
+        <a href="https://lidraughts.org/training">Learn</a>
+        <div role="group">
+          <a href="https://lidraughts.org/training">Training</a>
+          <a href="https://lidraughts.org/practice">Practice</a>
+          <a href="https://lidraughts.org/study">Study</a>
+          <a href="https://lidraughts.org/variant">Rules &amp; variants</a>
+        </div>
+      </section>
+      <section>
+        <a href="https://lidraughts.org/analysis">Tools</a>
+        <div role="group">
+          <a href="https://lidraughts.org/analysis">Analysis board</a>
+          <a href="https://lidraughts.org/editor">Board editor</a>
+          <a href="https://lidraughts.org/paste">Import game</a>
+        </div>
+      </section>
+    </nav>
+  </div>
+  <div class="site-buttons"></div>
+</header>
+<div id="main-wrap" class="is2d">
+  <div id="setup" class="box box-pad"></div>
+  <main class="round" id="round-main">
+    <aside class="round__side"><div class="game__meta"><section id="game-info"></section></div></aside>
+    <div class="round__app"></div>
+    <div class="round__underboard"></div>
+  </main>
+</div>
+<footer style="position:relative;z-index:1;padding:8px 12px 40px;font:12px system-ui;color:#888;text-align:center">Lidraughts game UI (AGPL-3.0) · <a href="https://github.com/A9E4FF/FrisianDraughts/tree/claude/project-thread-9yt63r/play-port">source for this page</a> · <a href="NOTICE.md">notices</a> · <a href="LICENSE">AGPL-3.0</a></footer>
+<script>window.addEventListener('load', function () { window.lidraughtsPlay.boot(); });</script>
+</body>
+</html>
