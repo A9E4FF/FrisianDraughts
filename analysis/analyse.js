@@ -7927,6 +7927,7 @@
   }
   var init_throttle = __esm({
     "../lidraughts/ui/common/src/throttle.ts"() {
+      "use strict";
     }
   });
 
@@ -22195,23 +22196,22 @@
     const sh = await loadShard(shardName(path));
     return sh[path.length ? path.join(" ") : "_root"] || null;
   }
-  var BOOK_INFO = "Explorer: 21,534 games of top Frisian players (book up to 15 plies), then the latest Daily Frisian Arena";
+  var BOOK_INFO = "Explorer: games of top Frisian players (book up to 16 plies), then the latest Daily Frisian Arena";
   async function bookMoves(path) {
-    if (rootFen || path.length > 14) return null;
+    if (rootFen || path.length > 15) return null;
     const node2 = await bookNode(path);
     if (!node2 || !node2.n) return null;
     const pos = await rules.ask(path, 0);
     if (!pos || pos.error || pos.over) return null;
     const out = [];
-    for (const tok of Object.keys(node2.next).sort((a, b) => node2.next[b] - node2.next[a])) {
+    for (const tok of Object.keys(node2.next).sort((a, b) => node2.next[b][0] - node2.next[a][0])) {
       const sq = tok.split(/[-x]/).map(Number);
       if (sq.length < 2 || sq.some(isNaN)) continue;
       const cand = pos.legal.filter((m2) => m2.from === sq[0] && m2.to === sq[sq.length - 1]);
       const m = cand.filter((x) => x.n === tok)[0] || cand[0];
       if (!m) continue;
-      const child = await bookNode(path.concat(tok));
-      if (!child) continue;
-      out.push({ uci: uciOf(m.n), san: sanOf(m.n), white: child.w, draws: child.d, black: child.b, averageRating: 0 });
+      const r = node2.next[tok];
+      out.push({ uci: uciOf(m.n), san: sanOf(m.n), white: r[1], draws: r[2], black: r[3], averageRating: 0 });
     }
     return out;
   }
