@@ -21,7 +21,7 @@ saved = dict(m.RULES)
 for k in m.RULES: m.RULES[k] = False
 check("frisian anchor perft 10x10 d1..4", [m.perft(m.start_position(10), d) for d in (1, 2, 3, 4)], [9, 81, 658, 3874])
 m.RULES.update(saved)
-m.RULES.update({"gap_capture": True, "king_ortho_moves": True, "club_rule": False})
+m.RULES.update({"gap_capture": True, "king_ortho_moves": True, "club_rule": True})
 
 # squares: row r, col c -> r*5 + c//2 + 1.  (r+c) odd are dark.
 # Man at 28 (r5,c2), enemy adjacent at 23 (r4,c1), empty behind at 18 (r3,c0): adjacent, no capture with gap.
@@ -47,14 +47,18 @@ p = pos(10, "wk%d,bm%d" % (sq(5, 4), sq(0, 1)))
 q = moves(p)
 check("king moves along a row", "%d>%d" % (sq(5, 4), sq(5, 8)) in q and "%d>%d" % (sq(5, 4), sq(5, 0) if (5 + 0) % 2 else sq(5, 2)) in q, True)
 check("king moves along a column", "%d>%d" % (sq(5, 4), sq(7, 4)) in q or "%d>%d" % (sq(5, 4), sq(3, 4)) in q, True)
-# club rule: stuck side wins
+# club rule: a side with pieces and no legal move wins, a side with no pieces loses
 p = pos(10, "wm%d,bm%d,bm%d" % (sq(9, 0), sq(8, 1), sq(7, 2)), "w")
-no = m.legal_moves(p) == []
-check("stuck side has no moves in this position", no, True)
+check("stuck position has no moves", m.legal_moves(p), [])
+check("club rule: stuck side with pieces wins", m.result(p), "w")
 m.RULES["club_rule"] = False
-check("normal rule: stuck side loses", m.result(p), "b")
+check("Frisian rule: stuck side loses", m.result(p), "b")
 m.RULES["club_rule"] = True
-check("club rule: stuck side wins", m.result(p), "w")
-m.RULES["club_rule"] = False
+p = pos(10, "bm%d" % sq(2, 1), "w")
+check("club rule: side with no pieces loses", m.result(p), "b")
+# a mandatory capture unblocks the stuck side: white man in the corner is blocked, black offers a piece
+p = pos(10, "wm%d,bm%d,bm%d,bm%d" % (sq(9, 2), sq(8, 1), sq(8, 3), sq(9, 6)), "w")
+check("blocked man but a capture exists: not stuck, game goes on", m.result(p), None)
+check("the capture is forced", all("(" in x for x in moves(p)) and len(moves(p)) > 0, True)
 print("failures:", fails)
 raise SystemExit(1 if fails else 0)

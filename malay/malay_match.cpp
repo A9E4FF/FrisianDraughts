@@ -120,7 +120,7 @@ int main(int argc, char * argv[]) {
          const Node & node = nodes.back();
          const Pos & pos = node;
 
-         if (pos::is_end(pos)) { winner = (pos.turn() == White) ? 1 : 0; break; }
+         if (pos::is_end(pos)) { winner = pos::result(pos, White) > 0 ? 0 : 1; break; } // club rule aware
          if (node.is_end()) { winner = -1; break; }
 
          List list;

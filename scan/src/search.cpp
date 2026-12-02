@@ -1128,8 +1128,9 @@ Score Search_Local::search(const Node & node, Score alpha, Score beta, Depth dep
 
    if (local.list.size() == 0) return end_score(node, local.ply); // no legal moves => end
 
-   if (score::loss(local.ply + Ply(2)) >= local.beta) { // loss-distance pruning
-      return leaf(score::loss(local.ply + Ply(2)), local.ply);
+   // loss-distance pruning (Malay: the opponent can be stuck, and win, one ply earlier)
+   if (score::loss(local.ply + (var::Variant == var::Malay ? Ply(1) : Ply(2))) >= local.beta) {
+      return leaf(score::loss(local.ply + (var::Variant == var::Malay ? Ply(1) : Ply(2))), local.ply);
    }
 
    if (local.ply >= Ply_Max) return leaf(eval(node), local.ply);
@@ -1308,9 +1309,12 @@ Score Search_Local::qs(const Node & node, Score alpha, Score beta, Depth depth, 
 
    if (pos::is_wipe(node)) return end_score(node, ply); // for BT variant
 
-   if (score::loss(ply + Ply(2)) >= beta) { // loss-distance pruning
-      return leaf(score::loss(ply + Ply(2)), ply);
+   // loss-distance pruning (Malay: the opponent can be stuck, and win, one ply earlier)
+   if (score::loss(ply + (var::Variant == var::Malay ? Ply(1) : Ply(2))) >= beta) {
+      return leaf(score::loss(ply + (var::Variant == var::Malay ? Ply(1) : Ply(2))), ply);
    }
+
+   if (var::Variant == var::Malay && pos::is_end(node)) return end_score(node, ply); // stuck side wins
 
    if (ply >= Ply_Max) return leaf(eval(node), ply);
 
@@ -1451,6 +1455,7 @@ void Search_Local::inc_node() {
 Score Search_Local::end_score(const Pos & pos, Ply ply) { // pos for debug
    assert(pos::is_end(pos));
    Score sc = (var::Variant == var::Losing) ? score::win(ply) : score::loss(ply);
+   if (var::Variant == var::Malay) sc = (pos.side(pos.turn()) != 0) ? score::win(ply) : score::loss(ply); // club rule
    return leaf(sc, ply);
 }
 

@@ -6,7 +6,8 @@ The book says the setup and rules are the same as Frisian Draughts, with these d
 1. A piece captures only if there is an empty square between it and the opponent's piece.
 2. A king captures only if there is at least one empty square between it and the opponent's piece.
 3. Kings also move vertically and horizontally.
-4. Club rule (De Ruge Wolf): a player who is stuck and cannot capture or move wins.
+4. Club rule (De Ruge Wolf): a player who is stuck and cannot capture or move wins (a player with no pieces loses).
+5. Draws: Frisian draw rules plus a 50-move rule (B, 2 Dec): 50 moves (100 plies) without a capture or a man move are a draw.
 
 The book gives no board size, no diagrams (they did not come through in the text), no notation, and no positional weights.
 
@@ -16,7 +17,7 @@ The book gives no board size, no diagrams (they did not come through in the text
 |---|---|---|
 | `gap_capture` | Adjacent pieces cannot be captured. A man captures a piece two lattice steps away (the square between must exist and be empty) and lands directly behind it. A king needs at least one empty square before the captured piece and may land on any empty square beyond. The same applies after each jump in a sequence. | on |
 | `king_ortho_moves` | Kings fly along the four orthogonal lines (next dark square in a row or column) as well as the four diagonals. | on |
-| `club_rule` | A stuck side wins instead of losing. `result()` reports it; perft is unaffected. | off |
+| `club_rule` | A stuck side with pieces wins; a side with no pieces loses. `result()` reports it; perft is unaffected. | on |
 
 Everything else is plain Frisian: 10x10 assumed, mandatory maximal capture by value (man 1000, king 1999), king capture preferred on equal value, three quiet king moves limit, men move one step forward diagonally and capture in all eight directions.
 
@@ -24,7 +25,7 @@ Everything else is plain Frisian: 10x10 assumed, mandatory maximal capture by va
 
 - Does "piece" in rule 1 mean men too? The reading above makes men unable to capture adjacent pieces, which changes the opening a lot: Malay perft is 9, 25, 128, 606, 3091 at depths 1 to 5 against Frisian 9, 81, 658, 3874, 21265, because white's first move leaves a hole that black can jump into.
 - Is the board 10x10, and is the start position the Frisian one?
-- Does the club rule apply to every game or only to club events? It is off by default.
+- Club rule: B confirmed (2 Dec) that it is always on. A side with pieces and no legal move wins, a side with no pieces loses, and a mandatory capture counts as a move (so it unblocks a stuck side).
 - Do the three-quiet-move king limit and the king value 1999 still hold?
 
 ## Status (roadmap steps)
@@ -49,5 +50,6 @@ Everything else is plain Frisian: 10x10 assumed, mandatory maximal capture by va
 - 1.6 baseline games: the engine with the transferred net plays itself (6 random opening plies, then depth 4). 1,000 games, 93,895 plies: no crash, no illegal move, and all 94,847 positions agree with `malay_ref.py` (0 mismatches). Another 100 games at depth 8 (12,404 positions): 0 mismatches. Results: white 265, black 658, draws 29, 48 unfinished at 300 plies (depth 4); white 22, black 62, draws 2, unfinished 14 (depth 8).
 - **Observation:** black wins about 2.5 times as often as white. This may be a real property of the gap rule (white's first move leaves a hole black can jump into), or a weakness of the net, which was trained on Frisian. It should be checked against Malay game records, if any exist, before training.
 - Phases 2 and 3 (web): see `web/README.md`. Malay is a third game on the play page and `?variant=malay` on the analysis board, with a Malay WASM build of Scan (`VARIANT=malay scan/wasm/build.sh`). Tested locally; not published.
-- Known limits: bitbases (`bb_index.cpp`) and the opening book are Frisian only, so keep `bb-size = 0` and `book = false` for Malay. The club rule (stuck side wins) is not in the engine yet. The quiet-move helpers `add_sacs` and the `contact_captures` fast path assume nothing about Malay, but search heuristics have not been tuned.
+- Step 0 of the evaluation work (club rule and 50-move rule): in the engine, `pos::result` and the search terminal score (`end_score`) give a stuck side with pieces the win and a side with no pieces the loss; the search checks for a stuck side in quiescence too, and the loss-distance pruning allows a loss one ply earlier. `Node::is_draw` ends a game after 100 plies without a capture or a man move. Checks: result of every terminal position in 23,305 random-game positions agrees with `malay_ref.py` (0 mismatches); in 1,000 engine games, 22 positions reached 100 quiet plies and all were ended as draws by the engine (0 missed). Hand tests cover stuck-wins, no-pieces-loses and the forced capture that unblocks. With the club rule, the 1,000 baseline games give white 370, black 573, draws 56 (before: 265, 658, 29): the colour imbalance shrank but is still there.
+- Known limits: bitbases (`bb_index.cpp`) and the opening book are Frisian only, so keep `bb-size = 0` and `book = false` for Malay. The quiet-move helpers `add_sacs` and the `contact_captures` fast path assume nothing about Malay, but search heuristics have not been tuned.
 - Next: 1.5 notation and hub protocol check, 1.6 baseline games; training (1.9) when B wants it.

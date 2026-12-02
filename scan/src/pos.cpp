@@ -158,6 +158,10 @@ bool Node::is_end() const {
 
 bool Node::is_draw(int rep) const {
 
+   // Malay: 50 moves (100 plies) without a capture or a man move are a draw.
+   // m_ply counts the plies since the last capture or man move (see Node::succ).
+   if (var::Variant == var::Malay && m_ply >= 100) return true;
+
    if (m_ply < 4) return false;
 
    int n = 1;
@@ -265,6 +269,7 @@ int result(const Pos & pos, Side sd) { // for losing variant
    assert(is_end(pos));
 
    int res = (var::Variant == var::Losing) ? +1 : -1; // for turn
+   if (var::Variant == var::Malay) res = (pos.side(pos.turn()) != 0) ? +1 : -1; // club rule: stuck with pieces wins, no pieces loses
    res = score::side(res, pos.turn()); // for white
    return score::side(res, sd); // for sd
 }

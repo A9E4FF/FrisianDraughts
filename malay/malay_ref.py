@@ -57,7 +57,7 @@ import sys
 #                    of an adjacent piece)
 #   king_ortho_moves kings also move along the four orthogonal lines
 #   club_rule        a player who is stuck (no legal move) wins instead of losing
-RULES = {"gap_capture": True, "king_ortho_moves": True, "club_rule": False}
+RULES = {"gap_capture": True, "king_ortho_moves": True, "club_rule": True}
 
 MAN_VALUE = 1000
 KING_VALUE = 1999
@@ -265,10 +265,14 @@ def apply_move(pos, move):
 
 
 def result(pos):
-    """None while the game goes on, else the winning side."""
+    """None while the game goes on, else the winning side.
+    Club rule (on): a side with pieces and no legal move wins; a side with no pieces loses.
+    Without it (Frisian): a side with no legal move loses."""
     if legal_moves(pos):
         return None
-    return pos.side if RULES["club_rule"] else other(pos.side)
+    if RULES["club_rule"] and any(v[0] == pos.side for v in pos.board.values()):
+        return pos.side
+    return other(pos.side)
 
 
 # ---- perft and playouts ---------------------------------------------------

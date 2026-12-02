@@ -95,7 +95,10 @@ static std::string position_line(const Pos & pos) {
    std::string moves;
    for (size_t i = 0; i < names.size(); i++) moves += (i ? ";" : "") + names[i];
 
-   return std::string("N=10\tside=") + (pos.turn() == White ? "w" : "b") + "\tstreak_w=" + streak[0] + "\tstreak_b=" + streak[1]
+   std::string result = "-";
+   if (list.size() == 0 && pos::is_end(pos)) result = pos::result(pos, White) > 0 ? "w" : "b";
+
+   return std::string("N=10\tresult=") + result + "\tside=" + (pos.turn() == White ? "w" : "b") + "\tstreak_w=" + streak[0] + "\tstreak_b=" + streak[1]
         + "\tpieces=" + p + "\tmoves=" + moves;
 }
 
@@ -143,7 +146,7 @@ int main(int argc, char * argv[]) {
       G_TT.set_size(var::TT_Size);
       (void) argv[3]; // the search is deterministic, games differ by the start position only
       std::mt19937 rng(unsigned(std::atoi(argv[3])));
-      long long positions = 0, plies = 0, white = 0, black = 0, draws = 0, unfinished = 0;
+      long long positions = 0, plies = 0, white = 0, black = 0, draws = 0, unfinished = 0, fifty = 0, fifty_missed = 0;
       for (int g = 0; g < games; g++) {
          // the first 6 plies are random so that the games differ
          Pos start = pos::Start;
@@ -159,12 +162,14 @@ int main(int argc, char * argv[]) {
          G_TT.clear();
          int winner = -1;
          bool finished = false;
+         int since = 0; // plies since the last capture or man move, counted here independently of Scan
          for (int ply = 0; ply < 300; ply++) {
             const Node & node = nodes.back();
             const Pos & pos = node;
+            if (since >= 100) { fifty++; if (!node.is_end()) fifty_missed++; }
             out << position_line(pos) << "\n";
             positions++;
-            if (pos::is_end(pos)) { winner = (pos.turn() == White) ? 1 : 0; finished = true; break; }
+            if (pos::is_end(pos)) { winner = pos::result(pos, White) > 0 ? 0 : 1; finished = true; break; }
             if (node.is_end()) { finished = true; break; }
             List list;
             gen_moves(list, pos);
@@ -177,6 +182,7 @@ int main(int argc, char * argv[]) {
                search(so, node, si);
                mv = so.move;
             }
+            since = move::is_conversion(mv, pos) ? 0 : since + 1;
             nodes.push_back(node.succ(mv));
             plies++;
          }
@@ -185,8 +191,9 @@ int main(int argc, char * argv[]) {
          else if (winner == 1) black++;
          else draws++;
       }
-      std::printf("%d games at depth %d: %lld plies, %lld positions written, white %lld black %lld draws %lld unfinished %lld\n",
-                  games, depth, plies, positions, white, black, draws, unfinished);
+      std::printf("%d games at depth %d: %lld plies, %lld positions written, white %lld black %lld draws %lld unfinished %lld, fifty-move positions %lld (missed %lld)\n",
+                  games, depth, plies, positions, white, black, draws, unfinished, fifty, fifty_missed);
+      if (fifty_missed) return 1;
       return 0;
    }
    std::cerr << "bad arguments\n";

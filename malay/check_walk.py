@@ -25,6 +25,11 @@ for line in open(args[0]):
     pos = m.Position(n, board, f["side"], streak)
     want = ";".join(m.canonical_moves(pos))
     n_lines += 1
+    if "result" in f and not want:
+        won = m.result(pos)
+        if won != f["result"]:
+            mismatches += 1
+            print("RESULT MISMATCH line", n_lines, "scan:", f["result"], "reference:", won)
     if want != f["moves"]:
         mismatches += 1
         if mismatches <= 5:
