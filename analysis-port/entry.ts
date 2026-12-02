@@ -11,6 +11,15 @@ import { piotr } from 'draughts';
 
 // ---- Shared helpers: controller access, notation, per-engine evaluation store -----------------------
 const lid: any = ((window as any).lidraughts = (window as any).lidraughts || {});
+// Variant of this page: ?variant=12 selects Frisian 12x12 (72 squares, one engine: Scan on 72 squares); default is Frisian 10x10.
+const IS12 = /[?&]variant=12(&|#|$)/.test(location.search);
+const sqList = (a: number, b: number) => { const r: number[] = []; for (let i = a; i <= b; i++) r.push(i); return r.join(','); };
+const CFG = IS12
+  ? { n: 72, boardKey: '144', size: [12, 12], name: 'Frisian 12x12', worker: 'engines/frisian12/worker.js',
+      startFen: 'W:W' + sqList(43, 72) + ':B' + sqList(1, 30) + ':H0:F1' }
+  : { n: 50, boardKey: '100', size: [10, 10], name: 'Frisian', worker: 'engines/frisian-fen/worker.js',
+      startFen: 'W:W' + sqList(31, 50) + ':B' + sqList(1, 20) + ':H0:F1' };
+lid.cfg = CFG;
 const getCtrl = (): any => lid.analyseCtrl;
 // Notation of a tree node as the engines take it (a single capture is told from a move by its san).
 function notationOfNode(n: { uci: string, san: string }): string {
@@ -63,12 +72,14 @@ class FrisianWorker {
     });
   }
   // fen: start position of the game (default: the page's current root; null: the standard start)
-  ask(moves: string[], ms: number, fen?: string | null): Promise<any> {
+  ask(moves: string[], ms: number, fen?: string | null, depth?: number): Promise<any> {
     const f = fen === undefined ? rootFenForEngine() : fen;
     return this.ready.then(() => new Promise(resolve => {
       const id = ++this.nextId;
       this.waiting[id] = resolve;
-      this.worker!.postMessage(f ? { id, moves, ms, book: false, fen: f } : { id, moves, ms, book: false });
+      const msg: any = f ? { id, moves, ms, book: false, fen: f } : { id, moves, ms, book: false };
+      if (depth) msg.depth = depth;
+      this.worker!.postMessage(msg);
     }));
   }
 }
@@ -89,7 +100,7 @@ function sanOf(n: string): string {
 
 function fenOf(board: string, turn: string, plies: number): string {
   const w: string[] = [], b: string[] = [];
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < board.length; i++) {
     const c = board.charAt(i), n = String(i + 1);
     if (c === 'w') w.push(n); else if (c === 'W') w.push('K' + n);
     else if (c === 'b') b.push(n); else if (c === 'B') b.push('K' + n);
@@ -109,7 +120,7 @@ function destsOf(legal: any[]): { dests: string, destsUci?: string[] } {
   return maxCaps > 0 ? { dests, destsUci: legal.map(m => uciOf(m.n)) } : { dests };
 }
 
-const rules = new FrisianWorker('engines/frisian-fen/worker.js');
+const rules = new FrisianWorker(CFG.worker);
 const pathMoves: Record<string, string[]> = { '': [] };   // tree path -> notation list from the start
 let receiver: ((type: string, data: any) => void) | null = null;
 const queued: Array<[string, any]> = [];
@@ -157,12 +168,12 @@ const localServer = {
 
 // ---- Second engine panel: the Frisian engine next to Scan ---------------------------------------
 const FRISIAN_MS = 3000;
-const analysisWorker = new FrisianWorker('engines/frisian-fen/worker.js');
+const analysisWorker = new FrisianWorker(CFG.worker);
 const panel = (() => {
   const el = document.createElement('div');
   el.id = 'frisian-ceval';
   el.className = 'ceval enabled';
-  el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">Frisian engine</span><span class="info" data-f="info">loading</span></div>';
+  el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">' + (IS12 ? 'Scan 12x12 (72 squares)' : 'Frisian engine') + '</span><span class="info" data-f="info">loading</span></div>';
   const pv = document.createElement('div');
   pv.id = 'frisian-pv';
   pv.className = 'pv_box';
@@ -230,11 +241,11 @@ analysisWorker.onReady = () => { setInfo('ready'); frisianRun(); };
 
 
 // ---- Page data (also used when a PDN is imported) ---------------------------------------------------
-const START_FEN = 'W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20:H0:F1';
+const START_FEN = CFG.startFen;
 lid.makeData = (treeParts: any[], turns: number) => ({
   game: { id: 'synthetic', status: { id: 20, name: 'started' }, player: (plyBase + turns) % 2 ? 'black' : 'white', turns, startedAtTurn: 0,
     source: 'import', speed: 'correspondence', initialFen: treeParts[0].fen,
-    variant: { key: 'frisian', name: 'Frisian', short: 'Frisian', gameType: '40', board: { key: '100', name: '10x10', size: [10, 10] } },
+    variant: { key: 'frisian', name: CFG.name, short: 'Frisian', gameType: '40', board: { key: CFG.boardKey, name: CFG.size[0] + 'x' + CFG.size[1], size: CFG.size } },
     perf: 'correspondence' },
   player: { color: 'white', user: null }, opponent: { color: 'black', user: null },
   orientation: 'white', takebackable: false, moretimeable: false, userAnalysis: true, puzzleEditor: false,
@@ -262,7 +273,7 @@ function parseFen(text: string): ParsedFen {
       if (!m) throw new Error('Bad square in FEN: ' + tok);
       const a = +m[1], b = m[2] ? +m[2] : a;
       for (let q = a; q <= b; q++) {
-        if (q < 1 || q > 50 || seen[q]) throw new Error('Bad or repeated square in FEN: ' + q);
+        if (q < 1 || q > 72 || seen[q]) throw new Error('Bad or repeated square in FEN: ' + q);
         seen[q] = true;
         (c === 'W' ? out.white : out.black).push([q, king]);
       }
@@ -277,7 +288,7 @@ function buildFen(f: ParsedFen): string {
 }
 function fenToScan(fen: string): string {
   const f = parseFen(fen), b: string[] = [];
-  for (let i = 0; i < 50; i++) b.push('e');
+  for (let i = 0; i < 50; i++) b.push('e'); // 10x10 only (Scan hub protocol)
   f.white.forEach(e => { b[e[0] - 1] = e[1] ? 'W' : 'w'; });
   f.black.forEach(e => { b[e[0] - 1] = e[1] ? 'B' : 'b'; });
   return f.turn + b.join('');
@@ -286,6 +297,7 @@ function fenToScan(fen: string): string {
 async function setRoot(fenText: string | null): Promise<{ canon: string, pos: any }> {
   const prev = { rootFen, plyBase };
   const parsed = fenText && fenText.trim() ? parseFen(fenText) : null;
+  if (parsed && parsed.white.concat(parsed.black).some(e => e[0] > CFG.n)) throw new Error('This position uses squares above ' + CFG.n + ' (a ' + (IS12 ? '10x10' : '12x12') + ' position)');
   const canon = parsed ? buildFen(parsed) : START_FEN;
   rootFen = canon === START_FEN ? null : canon;
   plyBase = parsed && parsed.turn === 'B' ? 1 : 0;
@@ -301,6 +313,7 @@ async function setRoot(fenText: string | null): Promise<{ canon: string, pos: an
 lid.importFen = async (text: string) => {
   const c = getCtrl();
   if (!c) return;
+  if (!IS12 && fenMax(text) > 50) { location.href = '?variant=12#fen=' + encodeURIComponent(text); return; }
   const prev = { rootFen, plyBase };
   try {
     const { canon, pos } = await setRoot(text);
@@ -330,12 +343,18 @@ function pdnMoves(pdn: string): { moves: string[], fen?: string } {
   for (let i = 0; i < 8; i++) text = text.replace(/\([^()]*\)/g, ' ');   // variations are not imported
   text = text.replace(/\$\d+/g, ' ').replace(/\d+\.(\.\.)?/g, ' ');
   const moves = text.split(/\s+/).filter(t => /^\d+([-x]\d+)+$/.test(t) && !RESULTS.test(t))
-    .filter(t => t.split(/[-x]/).every(q => +q >= 1 && +q <= 50));
+    .filter(t => t.split(/[-x]/).every(q => +q >= 1 && +q <= 72));
   return { moves, fen: fenTag ? fenTag[1] : undefined };
+}
+function fenMax(text?: string): number {
+  if (!text) return 0;
+  try { const f = parseFen(text); return Math.max(0, ...f.white.concat(f.black).map(e => e[0])); } catch (e) { return 0; }
 }
 async function pdnToData(pdn: string): Promise<any> {
   const { moves: toks, fen } = pdnMoves(pdn);
   if (!toks.length) throw new Error('No moves found in the PDN');
+  const high = toks.some(t => t.split(/[-x]/).some(q => +q > 50)) || fenMax(fen) > 50;
+  if (high && !IS12) { location.href = '?variant=12#pdn=' + encodeURIComponent(pdn); throw new Error('This is a 12x12 game, opening the 12x12 board…'); }
   const moves: string[] = [];
   const prevRoot = { rootFen, plyBase };
   let canon = START_FEN, pos: any, path = '';
@@ -418,6 +437,11 @@ class ScanFixed {
 // The Frisian engine takes a time limit only, so a depth is reached by searching longer until it reports that depth.
 async function frisianToDepth(w: FrisianWorker, moves: string[], depth: number): Promise<Ev | null> {
   let ms = 250, r: any = null;
+  if (IS12) {   // the 72-square engine takes a depth limit directly
+    r = await w.ask(moves, 120000, undefined, depth);
+    if (!r || r.error) return null;
+    return { cp: clampMen(((r.turn === 'w' ? 1 : -1) * r.score) / 100), depth: Number(r.depth), best: r.engine || '', fixed: true };
+  }
   for (;;) {
     r = await w.ask(moves, ms);
     if (!r || r.error) return null;
@@ -435,7 +459,9 @@ const statusEl = () => document.getElementById('pg-status');
 function showStatus() {
   const el = statusEl();
   if (!el) return;
-  el.textContent = progress.running || progress.scan[1]
+  el.textContent = IS12
+    ? (progress.running || progress.frisian[1] ? 'Depth ' + progress.depth + ' · Scan 12x12 ' + progress.frisian[0] + '/' + progress.frisian[1] + (progress.running ? '' : ' · finished') : '')
+    : progress.running || progress.scan[1]
     ? 'Depth ' + progress.depth + ' · Scan ' + progress.scan[0] + '/' + progress.scan[1] + ' · Frisian ' + progress.frisian[0] + '/' + progress.frisian[1] + (progress.running ? '' : ' · finished')
     : '';
 }
@@ -452,10 +478,10 @@ lid.fixedDepth = async (path?: string) => {
   for (let i = first; i < list.length; i++) jobs.push(list.slice(1, i + 1).map(notationOfNode));
   const token = ++fdToken;
   if (scanFixed) scanFixed.stop();
-  scanFixed = scanFixed || new ScanFixed('vendor/scan/scan_frisian.wasm.js');
-  fixedWorker = fixedWorker || new FrisianWorker('engines/frisian-fen/worker.js');
+  if (!IS12) scanFixed = scanFixed || new ScanFixed('vendor/scan/scan_frisian.wasm.js');
+  fixedWorker = fixedWorker || new FrisianWorker(CFG.worker);
   progress.depth = depth; progress.running = true;
-  progress.scan = [0, jobs.length]; progress.frisian = [0, jobs.length];
+  progress.scan = [0, IS12 ? 0 : jobs.length]; progress.frisian = [0, jobs.length];
   showStatus();
   const run = async (engine: 'scan' | 'frisian') => {
     for (const moves of jobs) {
@@ -472,7 +498,7 @@ lid.fixedDepth = async (path?: string) => {
       renderGraphs(true);
     }
   };
-  await Promise.all([run('scan'), run('frisian')]);
+  await Promise.all([IS12 ? Promise.resolve() : run('scan'), run('frisian')]);
   if (token === fdToken) { progress.running = false; showStatus(); }
 };
 function stopFixed() { fdToken++; progress.running = false; if (scanFixed) scanFixed.stop(); showStatus(); }
@@ -562,8 +588,8 @@ function ensureGraphPanel() {
   const v = document.createElement('div');
   v.id = 'port-vgraphs';
   v.innerHTML =
-    '<div><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div>' +
-    '<div><div class="pg-title">Frisian</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
+    '<div' + (IS12 ? ' style="display:none"' : '') + '><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div>' +
+    '<div><div class="pg-title">' + (IS12 ? 'Scan 12x12' : 'Frisian') + '</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
   side.appendChild(v);
   (document.getElementById('pg-run') as HTMLElement).onclick = () => lid.fixedDepth('');
   (document.getElementById('pg-stop') as HTMLElement).onclick = stopFixed;
@@ -587,7 +613,7 @@ setInterval(() => { ensureGraphPanel(); renderGraphs(); }, 500);
 // ---- Opening explorer: a local book built from the latest Daily Frisian Arena (fetched from lidraughts.org) ----
 interface BookGame { id: string; white: { name: string, rating: number }; black: { name: string, rating: number }; winner?: string; year: string; moves: string[]; }
 interface BookMove { uci: string; san: string; white: number; draws: number; black: number; rating: number; n: number; }
-const bookWorker = new FrisianWorker('engines/frisian-fen/worker.js');
+const bookWorker = new FrisianWorker(CFG.worker);
 const book: Record<string, { moves: Record<string, BookMove>, games: BookGame[] }> = {};
 const bookGames: Record<string, BookGame> = {};
 let bookPromise: Promise<void> | null = null;
@@ -638,6 +664,7 @@ async function loadBook(): Promise<void> {
 }
 lid.explorerAjax = (o: any) => {
   const dfd = ($ as any).Deferred();
+  if (IS12) { bookInfo = 'Explorer: no opening data for 12x12'; const el = document.getElementById('pg-explorer'); if (el) el.textContent = bookInfo; dfd.resolve({ moves: [], topGames: [], recentGames: [] }); return dfd.promise(); }
   bookPromise = bookPromise || loadBook();
   bookPromise.then(() => {
     const fen = String(o.data && o.data.fen || '');

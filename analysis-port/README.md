@@ -26,3 +26,11 @@ Files:
 
 Licence: this port is derived from Lidraughts (AGPL-3.0). The Lidraughts sources and this shim
 must be published with the page.
+
+## 12x12 (?variant=12)
+
+`index.html?variant=12` opens the Frisian 12x12 board (72 squares). The same page code serves both: `entry.ts` has a
+variant config (`CFG`). 12x12 has one engine, Scan on 72 squares (`scan72/wasm` in A9E4FF/FrisianDraughts12, with the net
+transferred from the 10x10 net), shown in the second panel and graph; Lidraughts' own 10x10 Scan is not used there.
+FEN/PDN import takes squares 1 to 72; 12x12 material pasted into the 10x10 page opens the 12x12 page. No opening explorer for 12x12.
+The lidraughts-ctrl.patch now also covers ui/draughts (piotr up to 72), ui/tree (node ids) and ui/ceval (skip on 12x12).
