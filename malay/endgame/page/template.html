@@ -75,7 +75,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button></div>
 
  <section class="pane on" id="p-train">
-  <div id="loading">Loading the solver table…</div>
+  <div id="loading">Loading the solver table (about 8 MB, a few seconds)…</div>
   <div id="trainUI" style="display:none">
    <div class="pre">
      <select id="presetSel"></select>
@@ -92,10 +92,10 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
      <button id="bEditDone" class="primary">Done</button>
    </div>
    <div id="evalBox" class="eval">…</div>
-   <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button><button id="bSearch" style="display:none">Search for a win (up to 5 plies)</button></div>
+   <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button><button id="bSearch" style="display:none">Search for a win (up to 5 plies, 5+ kings)</button></div>
    <div id="moves"></div>
    <div id="outcomes"></div>
-   <p class="note">Positions with up to 3 white kings and 1 black king come from the exact table. With 4 or more kings the page can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
+   <p class="note">Positions with up to 4 white kings and 1 black king come from the exact table. With 5 or more kings the page can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
   </div>
  </section>
 
@@ -183,7 +183,7 @@ function moveStr(m){return (m.from+1)+(m.taken.length?"x":"-")+(m.to+1)}
 /* ---------- the exact table (blocks of 0..3 white kings, 1 black king) ---------- */
 const C=Array.from({length:51},()=>[1,0,0,0,0]);
 for(let n=1;n<=50;n++)for(let k=1;k<=4;k++)C[n][k]=C[n-1][k-1]+C[n-1][k];
-const BASE=[0];for(let a=0;a<=3;a++)BASE.push(BASE[a]+C[50][a]*102);
+const BASE=[0];for(let a=0;a<=4;a++)BASE.push(BASE[a]+C[50][a]*102);
 let TAB=null;
 function slot(p){
   const A=[];let D=50;
@@ -197,7 +197,7 @@ function evalPos(p){
   if(w===0&&k===0)return{r:'d',n:0,t:'no pieces'};
   if(k===0)return{r:'w',n:0,over:true};
   if(w===0)return{r:'b',n:0,over:true};
-  if(k===1&&w<=3&&TAB){
+  if(k===1&&w<=4&&TAB){
     const c=TAB[slot(p)];
     if(c===0)return{r:'d',n:0};
     const mover=p.side===0?'w':'b',other=p.side===0?'b':'w';
@@ -312,13 +312,13 @@ function render(){
     txt=`<b>${who} wins</b> in ${ev.n} ${ev.n===1?'ply':'plies'} with best play`+(ev.n>0?` <span class="small">(${Math.ceil(ev.n/2)} ${who} move${Math.ceil(ev.n/2)===1?'':'s'})</span>`:'');
     box.classList.add(ev.r==='w'?'win':'loss');
   } else if(ev.r==='d'){txt="<b>Draw</b>: neither side can force a win."+(w<=2?" Two kings against one cannot win.":"");box.classList.add('draw')}
-  else{txt=`<b>${w} white and ${k} black king${k===1?'':'s'}</b>: no table for this material.`+(e.note?"":" Use the search button to look for a short win.");box.classList.add('draw')}
+  else{txt=`<b>${w} white and ${k} black king${k===1?'':'s'}</b>: no table for this material.`+((w>=5&&k===1&&!e.note)?" Use the search button to look for a short win.":"");box.classList.add('draw')}
   if(e.note)txt+=`<div class="small" style="margin-top:4px">${e.note}</div>`;
   box.innerHTML=txt;
-  $("bSearch").style.display=(w>=4&&k===1)?"":"none";
+  $("bSearch").style.display=(w>=5&&k===1)?"":"none";
   // outcomes of each move
   const out=$("outcomes");
-  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(w<=3&&k===1&&mv.length&&$("optOutcomes").checked)){
+  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(w<=4&&k===1&&mv.length&&$("optOutcomes").checked)){
     const rows=mv.map(m=>{const c=apply(p,m),ce=evalPos(c);return{m,ce}});
     const score=(r)=>{const mine=p.side===0?'w':'b';const ce=r.ce;if(ce.over||ce.r===mine&&ce.n===0)return[0,0];if(ce.r===mine)return[0,ce.n];if(ce.r==='d')return[1,0];return[2,-ce.n]};
     rows.sort((a,b)=>{const x=score(a),y=score(b);return x[0]-y[0]||x[1]-y[1]||a.m.from-b.m.from});
@@ -365,7 +365,7 @@ function autoReply(){
   const p=curPos(),ms=mySide();
   if(ms===2||ms===p.side)return;
   if(evalPos(p).over)return;
-  const [w,k]=count(p);if(!(k===1&&w<=3))return;
+  const [w,k]=count(p);if(!(k===1&&w<=4))return;
   const m=bestMove(p);if(m)play(m);
 }
 function load(A,D,side,note){

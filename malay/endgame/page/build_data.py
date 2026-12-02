@@ -10,7 +10,7 @@ from tables import *
 T3 = Table(3, "/tmp/k3.bin"); T4 = Table(4, "/tmp/k4.bin")
 b3 = T3.base[3]
 v = T3.val[b3:]; d = T3.dist[b3:]
-code = np.where(T3.val == 0, 0, np.where(T3.val == 1, 1 + T3.dist, 40 + T3.dist)).astype(np.uint8)   # whole table: blocks of 0..3 attackers
+code = np.where(T4.val == 0, 0, np.where(T4.val == 1, 1 + T4.dist, 40 + T4.dist)).astype(np.uint8)   # whole 4-king table: blocks of 0..4 attackers
 t3 = base64.b64encode(zlib.compress(code.tobytes(), 9)).decode()
 
 # per defender square statistics (attackers to move, 3 kings)
