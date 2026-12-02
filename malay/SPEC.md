@@ -20,7 +20,7 @@ The book gives no board size, no diagrams (they did not come through in the text
 
 Everything else is plain Frisian: 10x10 assumed, mandatory maximal capture by value (man 1000, king 1999), king capture preferred on equal value, three quiet king moves limit, men move one step forward diagonally and capture in all eight directions.
 
-## Open points for B (the book text is ambiguous)
+## Open points (readings confirmed by B except the club rule)
 
 - Does "piece" in rule 1 mean men too? The reading above makes men unable to capture adjacent pieces, which changes the opening a lot: Malay perft is 9, 25, 128, 606, 3091 at depths 1 to 5 against Frisian 9, 81, 658, 3874, 21265, because white's first move leaves a hole that black can jump into.
 - Is the board 10x10, and is the start position the Frisian one?
@@ -32,4 +32,6 @@ Everything else is plain Frisian: 10x10 assumed, mandatory maximal capture by va
 - 1.1 spec: this file. Needs B's answers above.
 - 1.2 Python reference: `malay_ref.py`. Anchor passes: with all switches off (`--frisian`), perft 10x10 depths 1 to 6 is 9, 81, 658, 3874, 21265, 102431, the same as Scan.
 - Hand tests: `python3 test_malay.py` (11 checks, all pass).
-- 1.3 C++ movegen: not started, waiting for the rule answers, since a wrong reading would be built into the engine.
+- 1.3 C++ movegen: `malay_movegen.cpp`, run `sh run_tests.sh`. Malay perft 10x10 depths 1 to 6 is 9, 25, 128, 606, 3091, 15744 in both implementations. 22,827 random-playout positions on 10x10 and 22,198 on 12x12 give 0 mismatches. The Frisian engine on Malay positions gives 20,517 mismatches, so the checks bite.
+- Rule readings (gap rule for men and kings, king orthogonal moves, 10x10 board) confirmed by B on 2026-12-02. Club rule still off by default.
+- Next: wire into Scan's bitboard code (roadmap 1.4 is small here because the board is the Frisian 10x10 board), then 1.5 onward.
