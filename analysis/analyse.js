@@ -7927,7 +7927,6 @@
   }
   var init_throttle = __esm({
     "../lidraughts/ui/common/src/throttle.ts"() {
-      "use strict";
     }
   });
 
@@ -8997,6 +8996,10 @@
       params["variant"] = variant;
       params["speeds[]"] = config.speed.selected();
       params["ratings[]"] = config.rating.selected();
+      params["years[]"] = config.year.selected();
+      params["player"] = config.player.selected();
+      params["noTimeouts"] = config.noTimeouts() ? 1 : 0;
+      params["noProvisional"] = config.noProvisional() ? 1 : 0;
     }
     return $.ajax({
       url: endpoint + url,
@@ -13266,8 +13269,10 @@
   init_common();
   init_storage();
   init_util2();
-  var allSpeeds = ["bullet", "blitz", "rapid", "classical"];
-  var allRatings = [1600, 1800, 2e3, 2200, 2500];
+  var allSpeeds = ["bullet", "blitz", "rapid", "classical", "corr"];
+  var allRatings = [0, 1400, 1600, 1800, 2e3, 2200];
+  var allYears = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+  var ratingLabel = (r, i) => i === 0 ? "<" + allRatings[1] : i === allRatings.length - 1 ? r + "+" : r + "-" + (allRatings[i + 1] - 1);
   function controller(game2, onClose, trans, redraw) {
     const variant = game2.variant.key === "fromPosition" ? "standard" : game2.variant.key;
     const available = ["lidraughts"];
@@ -13282,12 +13287,22 @@
       },
       rating: {
         available: allRatings,
-        selected: storedJsonProp("explorer.rating", allRatings)
+        selected: storedJsonProp("explorer.rating.book", allRatings)
       },
       speed: {
         available: allSpeeds,
-        selected: storedJsonProp("explorer.speed", allSpeeds)
-      }
+        selected: storedJsonProp("explorer.speed.book", allSpeeds)
+      },
+      year: {
+        available: allYears,
+        selected: storedJsonProp("explorer.year.book", allYears)
+      },
+      player: {
+        available: window.lidraughts.explorerPlayers || [],
+        selected: storedProp("explorer.player.book", "")
+      },
+      noTimeouts: storedProp("explorer.noTimeouts", false),
+      noProvisional: storedProp("explorer.noProvisional", false)
     };
     const toggleMany = function(c, value) {
       if (!c().includes(value)) c(c().concat([value]));
@@ -13310,8 +13325,18 @@
       toggleSpeed(v) {
         toggleMany(data.speed.selected, v);
       },
+      toggleYear(v) {
+        toggleMany(data.year.selected, v);
+      },
+      togglePlayer(name) {
+        data.player.selected(name);
+      },
+      toggleFlag(which) {
+        if (which === "timeouts") data.noTimeouts(!data.noTimeouts());
+        else data.noProvisional(!data.noProvisional());
+      },
       fullHouse() {
-        return data.db.selected() === "masters" || data.rating.selected().length === data.rating.available.length && data.speed.selected().length === data.speed.available.length;
+        return data.db.selected() === "masters" || data.rating.selected().length === data.rating.available.length && data.speed.selected().length === data.speed.available.length && data.year.selected().length === data.year.available.length && !data.player.selected() && !data.noTimeouts() && !data.noProvisional();
       }
     };
   }
@@ -13319,12 +13344,12 @@
     const d = ctrl14.data;
     return [
       (0, import_snabbdom8.h)("section.db", [
-        (0, import_snabbdom8.h)("label", ctrl14.trans.noarg("database")),
-        (0, import_snabbdom8.h)("div.choices", d.db.available.map(function(s) {
+        (0, import_snabbdom8.h)("label", "Players"),
+        (0, import_snabbdom8.h)("div.choices", [""].concat(d.player.available).map(function(name) {
           return (0, import_snabbdom8.h)("span", {
-            class: { selected: d.db.selected() === s },
-            hook: bind("click", (_) => ctrl14.toggleDb(s), ctrl14.redraw)
-          }, s);
+            class: { selected: d.player.selected() === name },
+            hook: bind("click", (_) => ctrl14.togglePlayer(name), ctrl14.redraw)
+          }, name || "All");
         }))
       ]),
       d.db.selected() === "masters" ? (0, import_snabbdom8.h)("div.masters.message", [
@@ -13332,14 +13357,14 @@
         (0, import_snabbdom8.h)("p", ctrl14.trans("masterDbExplanation", 2200, "1952", "2019"))
       ]) : (0, import_snabbdom8.h)("div", [
         (0, import_snabbdom8.h)("section.rating", [
-          (0, import_snabbdom8.h)("label", ctrl14.trans.noarg("averageElo")),
+          (0, import_snabbdom8.h)("label", "Rating of the lower-rated player"),
           (0, import_snabbdom8.h)(
             "div.choices",
-            d.rating.available.map(function(r) {
+            d.rating.available.map(function(r, i) {
               return (0, import_snabbdom8.h)("span", {
                 class: { selected: d.rating.selected().includes(r) },
                 hook: bind("click", (_) => ctrl14.toggleRating(r), ctrl14.redraw)
-              }, r.toString());
+              }, ratingLabel(r, i));
             })
           )
         ]),
@@ -13354,6 +13379,22 @@
               }, s);
             })
           )
+        ]),
+        (0, import_snabbdom8.h)("section.speed", [
+          (0, import_snabbdom8.h)("label", "Year"),
+          (0, import_snabbdom8.h)("div.choices", d.year.available.map(function(y) {
+            return (0, import_snabbdom8.h)("span", {
+              class: { selected: d.year.selected().includes(y) },
+              hook: bind("click", (_) => ctrl14.toggleYear(y), ctrl14.redraw)
+            }, "" + y);
+          }))
+        ]),
+        (0, import_snabbdom8.h)("section.speed", [
+          (0, import_snabbdom8.h)("label", "Games"),
+          (0, import_snabbdom8.h)("div.choices", [
+            (0, import_snabbdom8.h)("span", { class: { selected: d.noTimeouts() }, hook: bind("click", (_) => ctrl14.toggleFlag("timeouts"), ctrl14.redraw) }, "Exclude timeouts"),
+            (0, import_snabbdom8.h)("span", { class: { selected: d.noProvisional() }, hook: bind("click", (_) => ctrl14.toggleFlag("provisional"), ctrl14.redraw) }, "Exclude provisional ratings")
+          ])
         ])
       ]),
       (0, import_snabbdom8.h)(
@@ -22187,33 +22228,73 @@
     }
     info("Explorer data: " + arena.fullName + ", " + new Date(arena.startsAt).toISOString().slice(0, 10) + ", " + games.length + " games");
   }
+  lid.explorerPlayers = ["BK", "Folkert-Groenveld", "JelleWiersma", "Karimov", "T3rm1n4t0r", "WillemSchaap", "Wolfgang", "mazovia", "siebewalinga"];
   var shardCache = {};
   var shardName = (path) => path.length ? path.slice(0, 4).join("_") : "_root";
-  function loadShard(name) {
-    return shardCache[name] || (shardCache[name] = fetch("book/shards/" + name + ".json").then((r) => r.ok ? r.json() : {}).catch(() => ({})));
+  var BOOK_DEPTH = 30;
+  function loadShard(dir, name) {
+    const url = "book/" + dir + "/" + name + ".json";
+    return shardCache[url] || (shardCache[url] = fetch(url).then((r) => r.ok ? r.json() : {}).catch(() => ({})));
   }
-  async function bookNode(path) {
-    const sh = await loadShard(shardName(path));
-    return sh[path.length ? path.join(" ") : "_root"] || null;
+  async function bookNode(dir, path) {
+    const sh = await loadShard(dir, shardName(path));
+    return sh[path.length ? path.join(" ") : "_root"] || sh[path.length ? path.join(" ") : ""] || null;
   }
-  var BOOK_INFO = "Explorer: games of top Frisian players (book up to 16 plies), then the latest Daily Frisian Arena";
-  async function bookMoves(path) {
-    if (rootFen || path.length > 15) return null;
-    const node2 = await bookNode(path);
-    if (!node2 || !node2.n) return null;
+  var RATING_STARTS = [0, 1400, 1600, 1800, 2e3, 2200];
+  var ALL_YEARS = 8;
+  var ALL_SPEEDS = ["bullet", "blitz", "rapid", "classical", "corr"];
+  function filterOf(data) {
+    const arr = (v) => Array.isArray(v) ? v : v === void 0 || v === "" ? [] : [v];
+    const ratings = arr(data && data["ratings[]"]).map(Number), speeds = arr(data && data["speeds[]"]).map(String);
+    const player = String(data && data.player || "");
+    const noTimeouts = String(data && data.noTimeouts) === "1", noProvisional = String(data && data.noProvisional) === "1";
+    const years = arr(data && data["years[]"]).map(Number);
+    const plain = !player && !noTimeouts && !noProvisional && ratings.length >= RATING_STARTS.length && speeds.length >= ALL_SPEEDS.length && years.length >= ALL_YEARS;
+    return { ratings, speeds, years, player, noTimeouts, noProvisional, plain };
+  }
+  function comboOk(combo, f) {
+    const p = combo.split("|"), band = p[0], speed = p[1], flags = p[2] || "00";
+    if (p[3] && f.years.length < ALL_YEARS && f.years.indexOf(+p[3]) < 0) return false;
+    if (f.noTimeouts && flags.charAt(0) === "1") return false;
+    if (f.noProvisional && flags.charAt(1) === "1") return false;
+    if (speed === "other" ? f.speeds.length < ALL_SPEEDS.length : f.speeds.indexOf(speed) < 0) return false;
+    if (band === "na") return f.ratings.length >= RATING_STARTS.length;
+    const b = +band;
+    let bucket = 0;
+    for (let i = 0; i < RATING_STARTS.length; i++) if (b >= RATING_STARTS[i]) bucket = i;
+    return f.ratings.indexOf(RATING_STARTS[bucket]) >= 0;
+  }
+  function sumCombos(c, f) {
+    const t = [0, 0, 0, 0];
+    if (c) {
+      for (const k of Object.keys(c)) if (comboOk(k, f)) {
+        for (let i = 0; i < 4; i++) t[i] += c[k][i];
+      }
+    }
+    return t;
+  }
+  function bookInfoText(f, n) {
+    return "Explorer: " + (f.player ? "games of " + f.player : "games of top Frisian players") + (f.plain ? "" : " (filtered)") + ", " + n.toLocaleString() + " game" + (n === 1 ? "" : "s") + " here (book up to " + BOOK_DEPTH + " plies)";
+  }
+  async function bookMoves(path, f) {
+    if (rootFen || path.length > BOOK_DEPTH) return null;
+    const node2 = await bookNode(f.player ? "players/" + f.player : "shards", path);
+    if (!node2) return null;
+    const total = sumCombos(node2.c, f)[0];
+    const list = Object.keys(node2.k || {}).map((tok) => ({ tok, r: sumCombos(node2.k[tok], f) })).filter((e) => e.r[0] > 0).sort((a, b) => b.r[0] - a.r[0]).slice(0, 12);
+    if (!list.length) return { moves: [], total };
     const pos = await rules.ask(path, 0);
     if (!pos || pos.error || pos.over) return null;
     const out = [];
-    for (const tok of Object.keys(node2.next).sort((a, b) => node2.next[b][0] - node2.next[a][0])) {
-      const sq = tok.split(/[-x]/).map(Number);
+    for (const e of list) {
+      const sq = e.tok.split(/[-x]/).map(Number);
       if (sq.length < 2 || sq.some(isNaN)) continue;
       const cand = pos.legal.filter((m2) => m2.from === sq[0] && m2.to === sq[sq.length - 1]);
-      const m = cand.filter((x) => x.n === tok)[0] || cand[0];
+      const m = cand.filter((x) => x.n === e.tok)[0] || cand[0];
       if (!m) continue;
-      const r = node2.next[tok];
-      out.push({ uci: uciOf(m.n), san: sanOf(m.n), white: r[1], draws: r[2], black: r[3], averageRating: 0 });
+      out.push({ uci: uciOf(m.n), san: sanOf(m.n), white: e.r[1], draws: e.r[2], black: e.r[3], averageRating: 0 });
     }
-    return out;
+    return { moves: out, total };
   }
   function arenaAnswer(o, dfd) {
     bookPromise = bookPromise || loadBook();
@@ -22253,12 +22334,17 @@
       const el = document.getElementById("pg-explorer");
       if (el) el.textContent = t;
     };
-    (path && path.every(Boolean) ? bookMoves(path) : Promise.resolve(null)).then((moves) => {
-      if (moves && moves.length) {
-        setInfo2(BOOK_INFO);
-        dfd.resolve({ moves, topGames: [], recentGames: [] });
-      } else arenaAnswer(o, dfd);
-    }, () => arenaAnswer(o, dfd));
+    const f = filterOf(o.data);
+    (path && path.every(Boolean) ? bookMoves(path, f) : Promise.resolve(null)).then((res) => {
+      if (res) {
+        setInfo2(bookInfoText(f, res.total));
+        dfd.resolve({ moves: res.moves, topGames: [], recentGames: [] });
+      } else if (f.plain) arenaAnswer(o, dfd);
+      else {
+        setInfo2(bookInfoText(f, 0));
+        dfd.resolve({ moves: [], topGames: [], recentGames: [] });
+      }
+    }, () => f.plain ? arenaAnswer(o, dfd) : dfd.resolve({ moves: [], topGames: [], recentGames: [] }));
     return dfd.promise();
   };
   lid.explorerOpenGame = (id) => {

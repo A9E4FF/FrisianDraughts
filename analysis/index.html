@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Analysis board • Frisian draughts, two engines</title>
-<link rel="stylesheet" href="css/lidraughts.analyse.css?v=1796225903">
-<link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css?v=1796225903">
-<script src="i18n.js?v=1796225903"></script>
-<script src="runtime.js?v=1796225903"></script>
+<link rel="stylesheet" href="css/lidraughts.analyse.css?v=1796227131">
+<link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css?v=1796227131">
+<script src="i18n.js?v=1796227131"></script>
+<script src="runtime.js?v=1796227131"></script>
 <style>
+/* explorer settings: choices wrap onto several lines in the narrow side panel */
+.explorer-box { overflow-y: auto; }
+.explorer-box .config .choices { display: flex; flex-wrap: wrap; gap: 4px; }
+.explorer-box .config .choices span { flex: 0 0 auto; padding: 5px 9px; border-radius: 3px; }
 /* 12x12 board: the same rules as the 10x10 ones in Lidraughts' board CSS, for 12 squares per side */
 .brown .is2d .is144 cg-board { background-image: url(images/board/svg/brown_144.svg); }
 .is144 square, .is144 piece { width: 8.3333%; height: 8.3333%; }
@@ -18,7 +22,7 @@
 /* 12x12: Lidraughts' own Scan is 10x10 only; the page runs its own 72-square engine panel */
 body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__tools .ceval:not(#frisian-ceval) pearl, body.v12 .analyse__tools .pv_box:not(#frisian-pv) { display: none; }
 </style>
-<script src="analyse.js?v=1796225903"></script>
+<script src="analyse.js?v=1796227131"></script>
 </head>
 <body class="light brown coords-1" data-theme="light" style="--zoom:100">
 <header id="top">
@@ -65,7 +69,7 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
         <input type="checkbox" class="mselect__toggle fullscreen-toggle" id="mselect-analyse-variant" autocomplete="off">
         <label for="mselect-analyse-variant" class="mselect__label"><span class="text" data-icon="">Frisian</span></label>
         <label for="mselect-analyse-variant" class="fullscreen-mask"></label>
-        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a><a id="v-malay" data-icon="" href="?variant=malay">Malay</a></nav>
+        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a></nav>
       </div>
     </aside>
     <div class="analyse__board main-board"></div>
@@ -80,9 +84,8 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
     try {
     if (!window.lidraughtsAnalyse || !window.lidraughtsLocalServer) throw new Error('analyse.js did not load completely (cached copy?). Reload with Ctrl+F5.');
     var cfg = li.cfg, is12 = cfg.boardKey === '144';
-    var isMalay = cfg.key === 'malay';
-    if (is12 || isMalay) { document.body.classList.add('v12'); document.title = 'Analysis board • ' + (isMalay ? 'Malay draughts' : 'Frisian 12x12'); }
-    var cur = document.getElementById(isMalay ? 'v-malay' : is12 ? 'v-12' : 'v-10'); if (cur) cur.className = 'current';
+    if (is12) { document.body.classList.add('v12'); document.title = 'Analysis board • Frisian 12x12'; }
+    var cur = document.getElementById(is12 ? 'v-12' : 'v-10'); if (cur) cur.className = 'current';
     var lab = document.querySelector('.mselect__label .text'); if (lab) lab.textContent = cfg.name;
     var data = li.makeData([{ id: '', ply: 0, fen: cfg.startFen }], 0);
     var api = window.lidraughtsAnalyse.start({
