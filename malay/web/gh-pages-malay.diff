@@ -1,5 +1,5 @@
 diff --git a/analysis/analyse.js b/analysis/analyse.js
-index ec3cb22..b4cb444 100644
+index ec3cb22..c91e011 100644
 --- a/analysis/analyse.js
 +++ b/analysis/analyse.js
 @@ -8556,6 +8556,7 @@
@@ -28,7 +28,7 @@ index ec3cb22..b4cb444 100644
 +    boardKey: "100",
 +    size: [10, 10],
 +    name: "Malay",
-+    worker: "engines/malay/worker.js",
++    worker: "engines/malay-v2/worker.js",
 +    startFen: "W:W" + sqList(31, 50) + ":B" + sqList(1, 20) + ":H0:F1"
 +  } : IS12 ? {
      n: 72,
@@ -127,7 +127,7 @@ index ec3cb22..b4cb444 100644
        if (el) el.textContent = bookInfo;
        dfd.resolve({ moves: [], topGames: [], recentGames: [] });
 diff --git a/analysis/index.html b/analysis/index.html
-index 3ac7f78..f8d1297 100644
+index 3ac7f78..44fd038 100644
 --- a/analysis/index.html
 +++ b/analysis/index.html
 @@ -18,7 +18,7 @@
@@ -135,7 +135,7 @@ index 3ac7f78..f8d1297 100644
  body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__tools .ceval:not(#frisian-ceval) pearl, body.v12 .analyse__tools .pv_box:not(#frisian-pv) { display: none; }
  </style>
 -<script src="analyse.js?v=1796197401"></script>
-+<script src="analyse.js?v=1796300000"></script>
++<script src="analyse.js?v=1796310000"></script>
  </head>
  <body class="light brown coords-1" data-theme="light" style="--zoom:100">
  <header id="top">
@@ -161,7 +161,7 @@ index 3ac7f78..f8d1297 100644
      var data = li.makeData([{ id: '', ply: 0, fen: cfg.startFen }], 0);
      var api = window.lidraughtsAnalyse.start({
 diff --git a/play/index.html b/play/index.html
-index 0902773..19aa74a 100644
+index 0902773..47d91a7 100644
 --- a/play/index.html
 +++ b/play/index.html
 @@ -8,7 +8,7 @@
@@ -169,12 +169,12 @@ index 0902773..19aa74a 100644
  <script src="i18n.js?v=20261201231244"></script>
  <script src="runtime.js?v=20261201231244"></script>
 -<script src="play.js?v=1796199873"></script>
-+<script src="play.js?v=1796300200"></script>
++<script src="play.js?v=1796310000"></script>
  <style>
  
  /* 12x12 board: the same rules as the 10x10 ones in Lidraughts' board CSS, for 12 squares per side */
 diff --git a/play/play.js b/play/play.js
-index d1f9110..8796738 100644
+index d1f9110..18313e2 100644
 --- a/play/play.js
 +++ b/play/play.js
 @@ -7791,7 +7791,8 @@
@@ -197,12 +197,12 @@ index d1f9110..8796738 100644
 +      label: "Malay Draughts",
 +      boardKey: "100",
 +      size: [10, 10],
-+      worker: "../analysis/engines/malay/worker.js",
++      worker: "../analysis/engines/malay-v2/worker.js",
 +      startFen: START_FEN,
 +      book: false,
 +      analysis: true,
 +      engineName: "Malay engine",
-+      note: "Frisian draughts with the Malay rules: no piece captures an adjacent piece, and kings also move along rows and columns. The engine uses the Frisian evaluation net, not yet trained for Malay."
++      note: "Frisian draughts with the Malay rules: no piece captures an adjacent piece, kings also move along rows and columns, a side with pieces but no legal move wins, and 50 moves without a capture or a man move are a draw. The engine uses the Frisian net with a fitted blockade term."
      }
    };
    var DEFAULTS = { variant: "10", depth: 10, seconds: 5, color: "white", clockMinutes: 0, clockInc: 0, book: true, randomBook: false };

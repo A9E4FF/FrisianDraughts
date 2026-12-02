@@ -15,12 +15,12 @@ Nothing here has been published. `gh-pages-malay.diff` is the change to the page
 
 ```
 source ~/emsdk/emsdk_env.sh
-VARIANT=malay OUT=/path/to/gh-pages/analysis/engines/malay scan/wasm/build.sh   # engine.js, engine.wasm, engine.data
-cp <gh-pages>/analysis/engines/frisian12/worker.js <gh-pages>/analysis/engines/malay/worker.js   # worker with search depth support
+VARIANT=malay OUT=/path/to/gh-pages/analysis/engines/malay-v2 scan/wasm/build.sh   # engine.js, engine.wasm, engine.data
+cp <gh-pages>/analysis/engines/frisian12/worker.js <gh-pages>/analysis/engines/malay-v2/worker.js   # worker with search depth support
 cd <gh-pages> && git apply /path/to/malay/web/gh-pages-malay.diff
 ```
 
-The play page loads the same engine files (`../analysis/engines/malay/worker.js`), so there is one copy of the 7.7 MB data file.
+The play page loads the same engine files (`../analysis/engines/malay-v2/worker.js`), so there is one copy of the 7.7 MB data file.
 
 ## Tested locally (Chromium, local web server)
 
@@ -33,8 +33,11 @@ The play page loads the same engine files (`../analysis/engines/malay/worker.js`
 
 The pages are AGPL-3.0 (Lidraughts code), the engine is GPL-3.0 (Scan). Malay adds no new third-party code. The source link and notices on the pages stay as they are.
 
+## Update (2 Dec, later)
+
+The engine on the pages now has the club rule, the 50-move rule and the blockade term (`../EVAL.md`). It lives in `analysis/engines/malay-v2/` (a new folder name so that browsers do not keep the old engine). The play-page note describes the rules.
+
 ## Not done
 
-- Publishing to `gh-pages` (waiting for B).
-- The Malay net is the Frisian net; the club rule (stuck side wins) is not in the engine. Both are shown to the player only in the rules note.
+- The Malay net is still the Frisian net plus the fitted blockade term; no Malay net training.
 - No Malay opening data for the explorer, no Windows exe build of the Malay engine (the existing build scripts only need `variant = malay` in `scan.ini`).
