@@ -22,3 +22,12 @@ cd ../malay
 python3 check_walk.py "$OUT/walk_frisian.txt" --frisian
 echo "== mutation check: Frisian positions against the Malay reference must mismatch"
 if python3 check_walk.py "$OUT/walk_frisian.txt" > /dev/null; then echo "MUTATION NOT CAUGHT"; exit 1; else echo "caught"; fi
+
+echo "== net transfer (roadmap 1.8): Frisian net as the Malay net against material only, equal depth"
+cd ../scan
+CXXF="-std=c++14 -fno-rtti -O2 -mpopcnt -mbmi2 -pthread -Isrc"
+g++ $CXXF -Deval=eval_new -Deval_init=eval_init_new -c -o "$OUT/eval_new.o" src/eval.cpp
+g++ $CXXF -o "$OUT/malay_match" ../malay/malay_match.cpp "$OUT/eval_new.o" $(ls src/*.cpp | grep -v 'main.cpp\|eval.cpp')
+for v in frisian malay; do
+  echo "$v:"; "$OUT/malay_match" --openings tools/frisian_book_6-14_60.txt --games 100 --depth 6 --seed 7 --variant $v 2>&1 | tail -1
+done

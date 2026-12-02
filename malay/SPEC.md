@@ -35,5 +35,15 @@ Everything else is plain Frisian: 10x10 assumed, mandatory maximal capture by va
 - 1.3 C++ movegen: `malay_movegen.cpp`, run `sh run_tests.sh`. Malay perft 10x10 depths 1 to 6 is 9, 25, 128, 606, 3091, 15744 in both implementations. 22,827 random-playout positions on 10x10 and 22,198 on 12x12 give 0 mismatches. The Frisian engine on Malay positions gives 20,517 mismatches, so the checks bite.
 - Rule readings (gap rule for men and kings, king orthogonal moves, 10x10 board) confirmed by B on 2026-12-02. Club rule still off by default.
 - 1.4 Scan wiring: `variant = malay` in `scan.ini`. New `var::Malay`, `var::is_frisian()` for the shared Frisian code (wolf counter, capture scores), gap-capture logic and orthogonal king moves in `gen.cpp` and `bit.cpp`. Run `sh run_scan_tests.sh`: Frisian anchor perft 102,431, Malay perft 9, 25, 128, 606, 3091, 15744 (same as the reference), 23,305 random-game positions with 0 mismatches against `malay_ref.py` (8,988 with kings, 1,364 with a restricted king). The existing `scan/tools/difftest` still passes. The engine searches in Malay mode over the hub protocol with the Frisian net (`eval_name()`).
+- 1.8 net transfer: same board and same input windows as Frisian, so the Frisian net is used unchanged (`var::eval_name()`; a file `data/eval_malay.net` takes over once it exists). `malay_match.cpp` plays the net against a material-only evaluation at equal depth (100 games, colours swapped, Frisian book positions as starts):
+
+  | variant | depth | seed | net score |
+  |---|---|---|---|
+  | Frisian (sanity) | 6 | 7 | 99.0% |
+  | Malay | 6 | 7 | 65.0% |
+  | Malay | 6 | 3 | 57.5% |
+  | Malay | 8 | 7 | 69.5% |
+
+  The transfer works but is much weaker than for Frisian (99%) or 12x12 (90.5%): the gap-capture rule changes the tactics, so the Frisian weights fit only partly. The roadmap target of about 90% needs self-play and training (1.9), which B has put off for now. Matches are equal depth, not equal time.
 - Known limits: bitbases (`bb_index.cpp`) and the opening book are Frisian only, so keep `bb-size = 0` and `book = false` for Malay. The club rule (stuck side wins) is not in the engine yet. The quiet-move helpers `add_sacs` and the `contact_captures` fast path assume nothing about Malay, but search heuristics have not been tuned.
-- Next: 1.5 notation and hub protocol check, 1.6 baseline games, then net transfer and training (1.8, 1.9).
+- Next: 1.5 notation and hub protocol check, 1.6 baseline games; training (1.9) when B wants it.

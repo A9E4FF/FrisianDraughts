@@ -203,8 +203,11 @@ std::string variant_name() {
    }
 }
 
+// Malay uses its own net once data/eval_malay.net exists; until then it starts from the Frisian net
+// (same board and same input windows, so the net transfers unchanged).
 std::string eval_name() {
-   return Variant == Malay ? "_frisian" : variant_name();
+   if (Variant == Malay && !std::ifstream("data/eval_malay.net").good()) return "_frisian";
+   return variant_name();
 }
 
 } // namespace var
