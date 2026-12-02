@@ -37,7 +37,10 @@ Score eval_new(const Pos & pos);
 Score eval_old(const Pos & pos);
 
 // material only: a man is 100, a king 199 (the engine's king value 1999 / 1000 scaled), side to move
+static bool G_Vs_Net = false; // --vs net: the other side uses the net alone (no blockade term)
+
 Score eval_old(const Pos & pos) {
+   if (G_Vs_Net) return eval_net(pos);
    int white = 100 * bit::count(pos.wm()) + 199 * bit::count(pos.wk());
    int black = 100 * bit::count(pos.bm()) + 199 * bit::count(pos.bk());
    int sc = (pos.turn() == White) ? white - black : black - white;
@@ -71,6 +74,7 @@ int main(int argc, char * argv[]) {
       else if (a == "--depth") depth = std::atoi(next().c_str());
       else if (a == "--seed") seed = (unsigned) std::atoi(next().c_str());
       else if (a == "--variant") variant = next();
+      else if (a == "--vs") G_Vs_Net = (next() == "net");
       else if (a == "--tt") tt = std::atoi(next().c_str());
       else { std::cerr << "unknown option " << a << "\n"; return 2; }
    }

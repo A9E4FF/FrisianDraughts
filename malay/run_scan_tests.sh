@@ -40,3 +40,7 @@ echo "== baseline games (roadmap 1.6): engine plays itself, every position check
 "$OUT/scan_malay_walk" play 1000 21 "$OUT/play1000.txt" 4
 cd ../malay
 python3 check_walk.py "$OUT/play1000.txt"
+
+echo "== blockade term (EVAL.md): net + blockade against net only, equal depth, 100 games"
+cd ../scan
+"$OUT/malay_match" --openings tools/frisian_book_6-14_60.txt --games 100 --depth 6 --seed 11 --variant malay --vs net 2>&1 | tail -1
