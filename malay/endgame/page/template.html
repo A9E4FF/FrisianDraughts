@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malay kings endgames</title>
+<style>
+/* colours and board follow the Lidraughts dark theme and its "basic" piece set (AGPL-3.0) */
+:root{--bg:#161512;--panel:#262421;--panel2:#302e2c;--line:#3c3a37;--text:#bababa;--strong:#e8e8e8;--green:#629924;--blue:#3692e7;--red:#c33;--gold:#d59020;--dark:#b58863;--light:#f0d9b5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+header{background:#1f1d1a;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;font-weight:600;color:var(--strong)}
+header span{font-size:13px;opacity:.8}
+main{display:grid;grid-template-columns:minmax(300px,600px) minmax(320px,1fr);gap:18px;max-width:1300px;margin:16px auto;padding:0 16px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#boardwrap{position:sticky;top:8px;align-self:start}
+#board{display:block;width:100%;height:auto;user-select:none;border-radius:3px}
+#board .sq{cursor:default}
+#board .click{cursor:pointer}
+.controls{display:flex;gap:6px;padding:8px;flex-wrap:wrap;align-items:center}
+button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{background:#3b3935;color:var(--strong)}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button.primary:hover{background:#74b02c}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:11px 8px;border-bottom:3px solid transparent;font-weight:600}
+.tabs button.on{color:var(--strong);border-bottom-color:var(--green)}
+.pane{display:none;padding:14px 16px 18px}
+.pane.on{display:block}
+h2{font-size:17px;color:var(--strong);margin:18px 0 6px;font-weight:600}
+h2:first-child{margin-top:0}
+p{margin:6px 0}
+.eval{border-left:5px solid var(--line);background:var(--panel2);padding:8px 12px;margin:8px 0;border-radius:3px}
+.eval b{font-size:18px;color:var(--strong)}
+.eval.win{border-color:var(--green)}.eval.draw{border-color:var(--gold)}.eval.loss{border-color:var(--red)}
+table{border-collapse:collapse;width:100%}
+td,th{padding:3px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}
+th{color:var(--strong);font-weight:600}
+tr.mv{cursor:pointer}tr.mv:hover{background:var(--panel2)}
+.tag{display:inline-block;border-radius:3px;padding:0 6px;font-size:12px;color:#fff}
+.tag.win{background:var(--green)}.tag.draw{background:var(--gold)}.tag.loss{background:var(--red)}.tag.unk{background:#666}
+#moves{display:flex;flex-wrap:wrap;gap:2px 4px;margin:8px 0;max-height:150px;overflow:auto}
+#moves span{padding:1px 6px;border-radius:3px;cursor:pointer;font-variant-numeric:tabular-nums}
+#moves span.cur{background:var(--green);color:#fff}
+#moves span.w{color:var(--strong)}
+.note{font-size:13px;opacity:.85}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.bar{fill:var(--green)}
+.small{font-size:12px;opacity:.8}
+.list{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:3px}
+.list div{padding:3px 8px;cursor:pointer;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.list div:hover,.list div.on{background:var(--panel2)}
+code{background:var(--panel2);padding:0 4px;border-radius:3px}
+footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opacity:.7}
+#loading{padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Malay kings endgames</h1><span>how three kings beat one, and where a fourth or fifth king is needed. Exact solver tables, local page.</span></header>
+<main>
+<div id="boardwrap" class="card">
+ <svg id="board" viewBox="0 0 100 100"></svg>
+ <div class="controls">
+  <button id="bFirst" title="First position">⏮</button><button id="bPrev" title="Back">◀</button><button id="bNext" title="Forward">▶</button><button id="bLast" title="Last position">⏭</button>
+  <button id="bFlip" title="Flip board">⇅ Flip</button>
+  <span id="status" class="small" style="margin-left:auto"></span>
+ </div>
+</div>
+<div class="card">
+ <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button></div>
+
+ <section class="pane on" id="p-train">
+  <div id="loading">Loading the solver table…</div>
+  <div id="trainUI" style="display:none">
+   <div class="pre">
+     <select id="presetSel"></select>
+     <button id="bEdit">Set up position</button>
+     <button id="bUndo">Take back</button>
+   </div>
+   <div class="pre" id="sideRow">
+     I play: <select id="mySide"><option value="0">White (the kings)</option><option value="1">Black (the lone king)</option><option value="2">Both sides</option></select>
+     <label><input type="checkbox" id="optOutcomes" checked> show move outcomes</label>
+   </div>
+   <div id="editRow" class="pre" style="display:none">
+     <span class="small">Click a square to cycle empty → white king → black king. Side to move:</span>
+     <select id="editSide"><option value="0">White</option><option value="1">Black</option></select>
+     <button id="bEditDone" class="primary">Done</button>
+   </div>
+   <div id="evalBox" class="eval">…</div>
+   <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button><button id="bSearch" style="display:none">Search for a win (up to 5 plies)</button></div>
+   <div id="moves"></div>
+   <div id="outcomes"></div>
+   <p class="note">Positions with up to 3 white kings and 1 black king come from the exact table. With 4 or more kings the page can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
+  </div>
+ </section>
+
+ <section class="pane" id="p-how">
+  <h2>The result in one line</h2>
+  <p>Three kings beat a lone king from <b>99.67%</b> of all positions with White to move, always within <b>19 plies</b> (10 White moves). Two kings never force a win. Every position was solved exactly, so each statement below is a fact about the rules, not a rule of thumb.</p>
+  <h2>How the win works</h2>
+  <p><b>1. The win is a combination, not a squeeze.</b> In 400 randomly sampled optimal lines of 3 plies or more, White gives up one or two kings in every single one, in the last 2 to 6 plies. Captures are compulsory and the maximum capture must be played, so White can force the lone king to take a king and land on a square where a remaining king captures it. The quiet moves before it only build that pattern. Open the model lines below and watch the last moves: a move like <code>1-31</code> hangs kings on purpose.</p>
+  <p><b>2. A king left en prise by accident almost always throws the win away.</b> If the lone king has a capture it is forced to take it, and the resulting 2 against 1 is a draw. Of the positions where the lone king has a capture, it loses in only 5.4% and draws in 87.5%. With no capture available it loses in 97.1% of positions. So give a king away only when the move list shows <span class="tag win">wins in N</span>; the trainer marks every move with its exact result.</p>
+  <p><b>3. The corners and edges are the lone king's refuge.</b> A king on the edge cannot be jumped across the edge (no landing square), so the longest and the drawn cases are mostly there. See the maps below and the edge-case tab.</p>
+  <p><b>4. Do not worry about the 50-move rule.</b> The longest forced win is 19 plies, the draw rule needs 100.</p>
+  <h2>How long do the wins take? (White to move, 3 kings)</h2>
+  <div id="histSvg"></div>
+  <h2>Where the lone king stands: how often White still wins</h2>
+  <p class="small">Each square shows the longest forced win (plies) with the lone king on it, over all placements of the three kings with White to move. Squares in red can also be drawn.</p>
+  <svg id="heatLong" viewBox="0 0 100 100" style="width:100%;max-width:420px;border-radius:3px"></svg>
+  <h2>Watch the best play</h2>
+  <p class="small">Each button loads a model position into the trainer and plays the best line (White picks the fastest win, Black the longest resistance). Use the arrows under the board to step through it.</p>
+  <div id="modelBtns" class="pre" style="flex-direction:column;align-items:stretch"></div>
+ </section>
+
+ <section class="pane" id="p-edge">
+  <h2>Where three kings are not enough</h2>
+  <p>Of the 921,200 positions with three kings against one and White to move, <b>3,054</b> (0.33%) are drawn. In 2,950 of them every legal move of White leaves a king that the lone king must and can capture: White is in zugzwang, and the forced capture leads to a drawn 2 against 1. In the other 104 White has quiet moves, but none of them wins. Of the drawn positions, 2,894 have the lone king on the edge.</p>
+  <p><b>A fourth king fixes every one of them:</b> for each drawn position between 36 and 47 squares for an extra king win, and the quickest win is at most 5 plies. The extra king gives White a spare tempo, or an immediate attack.</p>
+  <h2>Where four kings are not enough</h2>
+  <p>With four kings, <b>534</b> of 10,593,800 positions (0.005%) with White to move are still drawn, again with the lone king on the edge. <b>A fifth king wins all of them</b> within 9 plies (searched; shortest wins are 3 plies). Often the win is a sacrifice: the lone king has to take the maximum capture, and the last king captures it. I did not check whether positions with five kings can still be drawn.</p>
+  <h2>Drawn positions with three kings: lone king on…</h2>
+  <p class="small">The number on each square is how many drawn positions (3 kings, White to move) have the lone king there. Click a square to list them.</p>
+  <svg id="heatDraw" viewBox="0 0 100 100" style="width:100%;max-width:420px;border-radius:3px"></svg>
+  <div id="drawInfo" class="small" style="margin-top:6px"></div>
+  <div id="drawList" class="list" style="margin-top:6px"></div>
+  <div id="drawDetail"></div>
+  <h2>Worked examples</h2>
+  <p class="small">The board shows the drawn position with three kings, then the extra king, then the winning line.</p>
+  <div id="lines34" class="pre" style="flex-direction:column;align-items:stretch"></div>
+  <h2>Four kings drawn, a fifth king wins</h2>
+  <div id="lines45" class="pre" style="flex-direction:column;align-items:stretch"></div>
+ </section>
+</div>
+</main>
+<footer>Rules: Malay Draughts as implemented in <code>malay_ref.py</code> (10×10, gap capture, kings also move on rows and columns, club rule, no men). Board colours and piece style adapted from the Lidraughts "basic" set (AGPL-3.0). Tables built by <code>kings_retro.cpp</code>; positions are counted over all placements (attackers or lone king to move).</footer>
+
+<script>
+"use strict";
+const DATA = "__DATA__";
+
+/* ---------- geometry and rules ---------- */
+const SQR=[],SQC=[],IDX=Array.from({length:10},()=>Array(10).fill(-1));
+{let n=0;for(let r=0;r<10;r++)for(let c=0;c<10;c++)if((r+c)&1){SQR[n]=r;SQC[n]=c;IDX[r][c]=n++}}
+const DIRS=[[-1,-1],[-1,1],[1,-1],[1,1],[-2,0],[2,0],[0,-2],[0,2]];
+const RAY=[];
+for(let s=0;s<50;s++){RAY[s]=DIRS.map(([dr,dc])=>{const a=[];let r=SQR[s]+dr,c=SQC[s]+dc;while(r>=0&&r<10&&c>=0&&c<10&&((r+c)&1)){a.push(IDX[r][c]);r+=dr;c+=dc}return a})}
+
+function mk(A,D,side){const b=new Uint8Array(50);for(const a of A)b[a-1]=1;if(D>0)b[D-1]=2;return{b,side}}
+function copy(p){return{b:p.b.slice(),side:p.side}}
+function count(p){let w=0,k=0;for(let i=0;i<50;i++){if(p.b[i]===1)w++;else if(p.b[i]===2)k++}return[w,k]}
+
+function genMoves(p){
+  const own=p.side===0?1:2,opp=3-own,caps=[];let best=0;
+  const rec=(work,at,taken,start)=>{
+    let found=false;
+    for(let d=0;d<8;d++){
+      const ray=RAY[at][d];let k=0;
+      while(k<ray.length&&work[ray[k]]===0)k++;
+      if(k>=ray.length||k===0)continue;
+      const over=ray[k];
+      if(work[over]!==opp||taken.includes(over))continue;
+      for(let j=k+1;j<ray.length&&work[ray[j]]===0;j++){found=true;rec(work,ray[j],taken.concat(over),start)}
+    }
+    if(!found&&taken.length>0){
+      if(taken.length>best){best=taken.length;caps.length=0}
+      if(taken.length===best)caps.push({from:start,to:at,taken:taken.slice().sort((a,b)=>a-b)});
+    }
+  };
+  for(let s=0;s<50;s++)if(p.b[s]===own){const w=p.b.slice();w[s]=0;rec(w,s,[],s)}
+  if(caps.length){const seen=new Set(),out=[];for(const m of caps){const k=m.from+"-"+m.to+"-"+m.taken.join(",");if(!seen.has(k)){seen.add(k);out.push(m)}}return out}
+  const out=[];
+  for(let s=0;s<50;s++)if(p.b[s]===own)for(let d=0;d<8;d++){const ray=RAY[s][d];for(let k=0;k<ray.length&&p.b[ray[k]]===0;k++)out.push({from:s,to:ray[k],taken:[]})}
+  return out;
+}
+function apply(p,m){const q=copy(p);const own=p.side===0?1:2;q.b[m.from]=0;for(const t of m.taken)q.b[t]=0;q.b[m.to]=own;q.side=1-p.side;return q}
+function moveStr(m){return (m.from+1)+(m.taken.length?"x":"-")+(m.to+1)}
+
+/* ---------- the exact table (blocks of 0..3 white kings, 1 black king) ---------- */
+const C=Array.from({length:51},()=>[1,0,0,0,0]);
+for(let n=1;n<=50;n++)for(let k=1;k<=4;k++)C[n][k]=C[n-1][k-1]+C[n-1][k];
+const BASE=[0];for(let a=0;a<=3;a++)BASE.push(BASE[a]+C[50][a]*102);
+let TAB=null;
+function slot(p){
+  const A=[];let D=50;
+  for(let i=0;i<50;i++){if(p.b[i]===1)A.push(i);else if(p.b[i]===2)D=i}
+  let r=0;for(let i=0;i<A.length;i++)r+=C[A[i]][i+1];
+  return BASE[A.length]+(r*51+D)*2+p.side;
+}
+/* evaluation of a position: {r:'w'|'b'|'d'|'?', n:plies} */
+function evalPos(p){
+  const [w,k]=count(p);
+  if(w===0&&k===0)return{r:'d',n:0,t:'no pieces'};
+  if(k===0)return{r:'w',n:0,over:true};
+  if(w===0)return{r:'b',n:0,over:true};
+  if(k===1&&w<=3&&TAB){
+    const c=TAB[slot(p)];
+    if(c===0)return{r:'d',n:0};
+    const mover=p.side===0?'w':'b',other=p.side===0?'b':'w';
+    return c<40?{r:mover,n:c-1}:{r:other,n:c-40};
+  }
+  return{r:'?',n:0};
+}
+function winsFor(e,side){return e.r===(side===0?'w':'b')}
+
+/* ---------- small search for 4+ kings (white wins within a few plies) ---------- */
+let budget=0;
+const memo=new Map();
+function whiteWins(p,depth){
+  const e=evalPos(p);
+  if(e.r==='w')return e.n<=depth;
+  if(e.r==='b'||e.r==='d')return false;
+  const key=slot4(p)+":"+depth,m0=memo.get(key);if(m0!==undefined)return m0;
+  if(--budget<0)throw new Error("budget");
+  const mv=genMoves(p);let res;
+  if(!mv.length){res=(p.side===0)===(count(p)[p.side===0?0:1]>0)}
+  else if(depth<=0)res=false;
+  else if(p.side===0){res=false;for(const m of mv)if(whiteWins(apply(p,m),depth-1)){res=true;break}}
+  else{res=true;for(const m of mv)if(!whiteWins(apply(p,m),depth-1)){res=false;break}}
+  memo.set(key,res);return res;
+}
+function slot4(p){let s="";for(let i=0;i<50;i++)if(p.b[i])s+=String.fromCharCode(48+i)+p.b[i];return s+p.side}
+function winDepth(p,maxd){for(let d=0;d<=maxd;d++)if(whiteWins(p,d))return d;return -1}
+function searchLine(p,maxd){
+  budget=4000000;memo.clear();
+  let d0;try{d0=winDepth(p,maxd)}catch(e){return{err:"The search budget ran out before it found a win."}}
+  if(d0<0)return{err:"No forced win within "+maxd+" plies (this does not prove a draw)."};
+  const line=[p];let q=p;
+  try{
+    for(let ply=0;ply<40;ply++){
+      const mv=genMoves(q);if(!mv.length)break;
+      let bestV=q.side===0?1e9:-2,bm=mv[0];
+      for(const m of mv){const c=apply(q,m),w=winDepth(c,maxd);if(w<0)continue;if(q.side===0?w<bestV:w>bestV){bestV=w;bm=m}}
+      q=apply(q,bm);line.push(q);
+    }
+  }catch(e){return{err:"The search budget ran out while building the line."}}
+  return{n:d0,line};
+}
+
+/* ---------- board drawing ---------- */
+let flipped=false;
+function cell(sq){let r=SQR[sq],c=SQC[sq];if(flipped){r=9-r;c=9-c}return[c*10,r*10]}
+function boardSVG(p,o){
+  o=o||{};
+  let s='<rect width="100" height="100" fill="#f0d9b5"/>';
+  for(let i=0;i<50;i++){const[x,y]=cell(i);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="${o.fill&&o.fill[i]||'#b58863'}" class="sq${o.click?' click':''}" data-sq="${i}"/>`}
+  if(o.last){const m=o.last;for(const sq of [m.from,m.to]){const[x,y]=cell(sq);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="rgba(155,199,0,.41)" pointer-events="none"/>`}
+    for(const t of m.taken){const[x,y]=cell(t);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="rgba(220,40,40,.38)" pointer-events="none"/>`}}
+  for(let i=0;i<50;i++){const[x,y]=cell(i);s+=`<text x="${x+1}" y="${y+3.2}" font-size="2.6" fill="#f0d9b5" opacity=".75" pointer-events="none">${i+1}</text>`}
+  if(o.sel!=null){const[x,y]=cell(o.sel);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="rgba(20,85,30,.5)" pointer-events="none"/>`}
+  if(o.marks)for(const mk of o.marks){const[x,y]=cell(mk.sq);s+=`<circle cx="${x+5}" cy="${y+5}" r="${mk.ring?4.3:1.9}" fill="${mk.ring?'none':mk.color||'rgba(20,85,30,.6)'}" stroke="${mk.color||'rgba(20,85,30,.7)'}" stroke-width="${mk.ring?1.1:0}" pointer-events="none"/>`;
+    if(mk.text)s+=`<text x="${x+5}" y="${y+7.6}" font-size="4.6" text-anchor="middle" fill="#fff" pointer-events="none" font-weight="bold">${mk.text}</text>`}
+  if(p)for(let i=0;i<50;i++){const v=p.b[i];if(!v)continue;const[x,y]=cell(i),cx=x+5,cy=y+5;
+    if(v===1)s+=`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="3.9" fill="#fff" stroke="#fff" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="1.5" fill="#fff" stroke="#000" stroke-width="1"/></g>`;
+    else s+=`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="3.9" fill="#000" stroke="#000" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="1.5" fill="#000" stroke="#fff" stroke-width="1"/></g>`}
+  return s;
+}
+function heatSVG(el,vals,colorFn,labelFn,onClick){
+  let s='<rect width="100" height="100" fill="#f0d9b5"/>';
+  for(let i=0;i<50;i++){const r=SQR[i],c=SQC[i];
+    s+=`<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="${colorFn(i,vals[i])}" data-sq="${i}" ${onClick?'style="cursor:pointer"':''}><title>square ${i+1}</title></rect>`;
+    s+=`<text x="${c*10+5}" y="${r*10+6.4}" font-size="4" text-anchor="middle" fill="#fff" pointer-events="none">${labelFn(i,vals[i])}</text>`;
+    s+=`<text x="${c*10+1}" y="${r*10+3}" font-size="2.2" fill="#f0d9b5" opacity=".7" pointer-events="none">${i+1}</text>`}
+  el.innerHTML=s;
+  if(onClick)el.onclick=e=>{const t=e.target.closest("[data-sq]");if(t)onClick(+t.dataset.sq)};
+}
+
+/* ---------- viewer state (the history is also used for the preset lines) ---------- */
+const S={hist:[],cur:0,sel:null,edit:false,editSide:0,note:"",marks:null};
+// each entry: {p, m (move that led here or null), label, note}
+function curPos(){return S.hist[S.cur].p}
+function lastMove(){return S.hist[S.cur].m||null}
+function pushPos(p,m,label,note){S.hist=S.hist.slice(0,S.cur+1);S.hist.push({p,m,label,note});S.cur=S.hist.length-1}
+function diffMove(a,b){
+  const own=a.side===0?1:2,opp=3-own;let from=-1,to=-1;const taken=[];
+  for(let i=0;i<50;i++){if(a.b[i]===own&&b.b[i]!==own)from=i;if(b.b[i]===own&&a.b[i]!==own)to=i;if(a.b[i]===opp&&b.b[i]!==opp)taken.push(i)}
+  if(from<0||to<0)return null;return{from,to,taken};
+}
+
+const $=id=>document.getElementById(id);
+function legalFrom(p,sq){return genMoves(p).filter(m=>m.from===sq)}
+
+function render(){
+  const e=S.hist[S.cur],p=e.p,mv=genMoves(p);
+  const board=$("board");
+  const myTurn=!S.edit&&S.hist.length&&S.cur===S.hist.length-1&&S.mode==="play"&&(mySide()===2||mySide()===p.side)&&evalPos(p).over!==true&&mv.length>0;
+  const marks=[];
+  if(S.sel!=null&&myTurn)for(const m of legalFrom(p,S.sel))marks.push({sq:m.to});
+  if(S.marks)for(const k of S.marks)marks.push(k);
+  board.innerHTML=boardSVG(p,{last:e.m,sel:S.sel,marks,click:true});
+  $("status").textContent=(p.side===0?"White":"Black")+" to move · "+S.hist.length+" positions";
+  // move list
+  let h="";
+  for(let i=0;i<S.hist.length;i++){
+    const x=S.hist[i];
+    h+=`<span data-i="${i}" class="${i===S.cur?'cur':''} ${i>0&&S.hist[i-1].p.side===0?'w':''}">${i===0?'start':(i>0?plyLabel(i):'')+' '+(x.label||'')}</span>`;
+  }
+  $("moves").innerHTML=h;
+  const cur=$("moves").querySelector(".cur");if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:"nearest"});
+  // evaluation and outcomes
+  const ev=evalPos(p);const box=$("evalBox");
+  box.className="eval";let txt="";
+  const [w,k]=count(p);
+  if(ev.over){txt=ev.r==='w'?"<b>White wins</b>: Black has no pieces left.":"<b>Black wins</b>: White has no pieces left."; box.classList.add(ev.r==='w'?'win':'loss')}
+  else if(!mv.length){const winner=p.side===0?'White':'Black';txt=`<b>${winner} wins</b>: stuck with pieces (club rule).`;box.classList.add((p.side===0)?'win':'loss')}
+  else if(ev.r==='w'||ev.r==='b'){
+    const mover=p.side===0?'White':'Black',who=ev.r==='w'?'White':'Black';
+    txt=`<b>${who} wins</b> in ${ev.n} ${ev.n===1?'ply':'plies'} with best play`+(ev.n>0?` <span class="small">(${Math.ceil(ev.n/2)} ${who} move${Math.ceil(ev.n/2)===1?'':'s'})</span>`:'');
+    box.classList.add(ev.r==='w'?'win':'loss');
+  } else if(ev.r==='d'){txt="<b>Draw</b>: neither side can force a win."+(w<=2?" Two kings against one cannot win.":"");box.classList.add('draw')}
+  else{txt=`<b>${w} white and ${k} black king${k===1?'':'s'}</b>: no table for this material.`+(e.note?"":" Use the search button to look for a short win.");box.classList.add('draw')}
+  if(e.note)txt+=`<div class="small" style="margin-top:4px">${e.note}</div>`;
+  box.innerHTML=txt;
+  $("bSearch").style.display=(w>=4&&k===1)?"":"none";
+  // outcomes of each move
+  const out=$("outcomes");
+  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(w<=3&&k===1&&mv.length&&$("optOutcomes").checked)){
+    const rows=mv.map(m=>{const c=apply(p,m),ce=evalPos(c);return{m,ce}});
+    const score=(r)=>{const mine=p.side===0?'w':'b';const ce=r.ce;if(ce.over||ce.r===mine&&ce.n===0)return[0,0];if(ce.r===mine)return[0,ce.n];if(ce.r==='d')return[1,0];return[2,-ce.n]};
+    rows.sort((a,b)=>{const x=score(a),y=score(b);return x[0]-y[0]||x[1]-y[1]||a.m.from-b.m.from});
+    let t='<table><tr><th>Move</th><th>Result after it</th></tr>';
+    for(const r of rows.slice(0,60)){
+      const mine=p.side===0?'w':'b';let tag;
+      if(r.ce.r===mine)tag=`<span class="tag win">wins in ${r.ce.n+1}</span>`;
+      else if(r.ce.r==='d')tag='<span class="tag draw">draw</span>';
+      else if(r.ce.r==='?')tag='<span class="tag unk">no table</span>';
+      else tag=`<span class="tag loss">loses in ${r.ce.n+1}</span>`;
+      const cap=r.m.taken.length?` <span class="small">takes ${r.m.taken.map(x=>x+1).join(",")}</span>`:'';
+      t+=`<tr class="mv" data-from="${r.m.from}" data-to="${r.m.to}"><td>${moveStr(r.m)}${cap}</td><td>${tag}</td></tr>`;
+    }
+    if(rows.length>60)t+=`<tr><td colspan="2" class="small">${rows.length-60} more moves not shown</td></tr>`;
+    out.innerHTML=t+'</table>';
+  } else out.innerHTML="";
+  for(const b of ["bFirst","bPrev"])$(b).disabled=S.cur===0;
+  for(const b of ["bNext","bLast"])$(b).disabled=S.cur===S.hist.length-1;
+}
+function plyLabel(i){// i>=1: number of the ply that led to entry i
+  return Math.ceil(i/2)+(i%2===1?".":"…");
+}
+function mySide(){return +$("mySide").value}
+
+/* ---------- playing ---------- */
+function bestMove(p){
+  const mv=genMoves(p);if(!mv.length)return null;
+  const mine=p.side===0?'w':'b';let best=null,bs=null;
+  for(const m of mv){
+    const ce=evalPos(apply(p,m));let sc;
+    if(ce.over||(ce.r===mine&&ce.n===0))sc=[0,0];else if(ce.r===mine)sc=[0,ce.n];else if(ce.r==='d')sc=[1,0];else if(ce.r==='?')sc=[1,0];else sc=[2,-ce.n];
+    if(!bs||sc[0]<bs[0]||(sc[0]===bs[0]&&sc[1]<bs[1])){bs=sc;best=m}
+  }
+  return best;
+}
+function play(m){
+  const p=curPos();S.sel=null;S.marks=null;
+  pushPos(apply(p,m),m,moveStr(m));S.mode="play";
+  render();
+  setTimeout(autoReply,350);
+}
+function autoReply(){
+  if(S.edit||S.cur!==S.hist.length-1)return;
+  const p=curPos(),ms=mySide();
+  if(ms===2||ms===p.side)return;
+  if(evalPos(p).over)return;
+  const [w,k]=count(p);if(!(k===1&&w<=3))return;
+  const m=bestMove(p);if(m)play(m);
+}
+function load(A,D,side,note){
+  S.hist=[];S.cur=0;S.sel=null;S.marks=null;S.mode="play";
+  S.hist.push({p:mk(A,D,side),m:null,label:"",note:note||""});
+  render();setTimeout(autoReply,350);
+}
+$("board").addEventListener("click",ev=>{
+  const t=ev.target.closest("[data-sq]");if(!t)return;const sq=+t.dataset.sq;
+  if(S.edit){const p=S.hist[S.cur].p;const v=p.b[sq];p.b[sq]=(v+1)%3;render();return}
+  if(S.mode!=="play"||S.cur!==S.hist.length-1)return;
+  const p=curPos();
+  if(!(mySide()===2||mySide()===p.side))return;
+  if(S.sel!=null){const ms=legalFrom(p,S.sel).filter(m=>m.to===sq);if(ms.length){play(ms[0]);return}}
+  const own=p.side===0?1:2;
+  S.sel=(p.b[sq]===own&&legalFrom(p,sq).length)?sq:null;render();
+});
+$("outcomes").addEventListener("click",ev=>{
+  const tr=ev.target.closest("tr.mv");if(!tr||S.cur!==S.hist.length-1||S.mode!=="play")return;
+  const p=curPos();const m=genMoves(p).find(m=>m.from==+tr.dataset.from&&m.to==+tr.dataset.to);if(m)play(m);
+});
+$("moves").addEventListener("click",ev=>{const t=ev.target.closest("span[data-i]");if(t){S.cur=+t.dataset.i;S.sel=null;render()}});
+$("bFirst").onclick=()=>{S.cur=0;S.sel=null;render()};
+$("bPrev").onclick=()=>{S.cur=Math.max(0,S.cur-1);S.sel=null;render()};
+$("bNext").onclick=()=>{S.cur=Math.min(S.hist.length-1,S.cur+1);S.sel=null;render()};
+$("bLast").onclick=()=>{S.cur=S.hist.length-1;S.sel=null;render()};
+$("bFlip").onclick=()=>{flipped=!flipped;render()};
+$("bUndo").onclick=()=>{if(S.hist.length>1&&S.mode==="play"){S.hist=S.hist.slice(0,S.hist.length-(mySide()===2||S.hist.length<3?1:2));S.cur=S.hist.length-1;S.sel=null;render()}};
+$("bBest").onclick=()=>{if(S.cur!==S.hist.length-1)S.cur=S.hist.length-1;const m=bestMove(curPos());if(m&&!evalPos(curPos()).over){S.mode="play";const keep=$("mySide").value;$("mySide").value="2";play(m);$("mySide").value=keep}};
+$("bAuto").onclick=()=>{
+  S.cur=S.hist.length-1;S.mode="play";S.sel=null;
+  let guard=0;
+  while(guard++<80){const p=curPos();if(evalPos(p).over)break;const m=bestMove(p);if(!m)break;pushPos(apply(p,m),m,moveStr(m))}
+  S.cur=S.hist.length-1;render();
+};
+$("bSearch").onclick=()=>{
+  const p=curPos();$("evalBox").innerHTML="Searching…";
+  setTimeout(()=>{
+    const r=searchLine(p,5);
+    if(r.err){$("evalBox").className="eval draw";$("evalBox").innerHTML=r.err;return}
+    for(let i=1;i<r.line.length;i++){const m=diffMove(r.line[i-1],r.line[i]);pushPos(r.line[i],m,m?moveStr(m):"")}
+    S.cur=S.hist.length-1;S.mode="line";render();
+    S.hist[S.hist.length-1].note="";
+    $("evalBox").className="eval win";$("evalBox").innerHTML=`<b>White wins in ${r.n} plies</b> (found by search; the line is the quickest win against the longest defence).`;
+  },30);
+};
+$("bEdit").onclick=()=>{S.edit=true;S.mode="edit";$("editRow").style.display="flex";$("editSide").value=curPos().side;
+  const p=copy(curPos());S.hist=[{p,m:null,label:"",note:""}];S.cur=0;S.sel=null;render()};
+$("bEditDone").onclick=()=>{S.edit=false;S.mode="play";$("editRow").style.display="none";const p=S.hist[0].p;p.side=+$("editSide").value;render();setTimeout(autoReply,350)};
+$("editSide").onchange=()=>{if(S.edit){S.hist[0].p.side=+$("editSide").value;render()}};
+$("mySide").onchange=()=>{render();setTimeout(autoReply,100)};
+$("optOutcomes").onchange=render;
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id==="p-"+b.dataset.tab));
+});
+function showTab(t){document.querySelector(`.tabs button[data-tab="${t}"]`).click()}
+
+/* ---------- content built from the data ---------- */
+function bitList(hex){const bits=[];let v=BigInt("0x"+hex);for(let i=0;i<50;i++)if((v>>BigInt(i))&1n)bits.push(i);return bits}
+function buildHow(){
+  // histogram
+  const h=DATA.hist,hd=DATA.histDef,max=Math.max(...h.map(x=>x[1]),...hd.map(x=>x[1]));
+  let s='<svg viewBox="0 0 420 190" style="width:100%;max-width:520px">';
+  const bw=14;
+  const xs=[1,3,5,7,9,11,13,15,17,19,21];
+  h.forEach(([d,n])=>{const x=24+(d)*18,hgt=130*n/max;s+=`<rect class="bar" x="${x}" y="${150-hgt}" width="${bw}" height="${hgt}"><title>${d} plies: ${n.toLocaleString()} positions</title></rect>`;s+=`<text x="${x+7}" y="166" font-size="9" text-anchor="middle" fill="#bababa">${d}</text>`});
+  hd.forEach(([d,n])=>{const x=24+(d)*18,hgt=130*n/max;s+=`<rect x="${x}" y="${150-hgt}" width="${bw}" height="${hgt}" fill="#d59020"><title>${d} plies: ${n.toLocaleString()} positions (lone king to move, loses)</title></rect>`;s+=`<text x="${x+7}" y="166" font-size="9" text-anchor="middle" fill="#bababa">${d}</text>`});
+  s+='<text x="24" y="184" font-size="10" fill="#bababa">plies to win · green: White to move, orange: lone king to move (bars are positions)</text></svg>';
+  $("histSvg").innerHTML=s;
+  // heat of longest wins
+  const heat=DATA.heat;
+  heatSVG($("heatLong"),heat,(i,v)=>v.win<v.total?"#8c2b2b":("hsl(100,"+(25+v.max*2)+"%,"+(46-v.max*1.1)+"%)"),(i,v)=>v.max);
+  // model buttons
+  const box=$("modelBtns");box.innerHTML="";
+  DATA.presets.forEach((p,i)=>{
+    const b=document.createElement("button");
+    b.innerHTML=`<b>${p.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · kings on ${p.A.join(", ")}, lone king on ${p.d} · ${p.dist} plies</span>`;
+    b.style.textAlign="left";
+    b.onclick=()=>{$("mySide").value="2";load(p.A,p.d,p.side,"");$("bAuto").click();showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
+    box.appendChild(b);
+  });
+  const sel=$("presetSel");
+  sel.innerHTML='<option value="">Load a model position…</option>'+DATA.presets.map((p,i)=>`<option value="${i}">${p.title}</option>`).join("");
+  sel.onchange=()=>{if(sel.value==="")return;const p=DATA.presets[+sel.value];load(p.A,p.d,p.side,"");sel.value=""};
+}
+let drawSel=null;
+function buildEdge(){
+  const byD=new Array(50).fill(0);for(const x of DATA.draws)byD[x.d-1]++;
+  const mx=Math.max(...byD);
+  heatSVG($("heatDraw"),byD,(i,v)=>v?`hsl(25,70%,${50-28*Math.log(1+v)/Math.log(1+mx)}%)`:"#6b5440",(i,v)=>v||"",sq=>{if(byD[sq])pickDrawSq(sq)});
+  $("drawInfo").textContent="Click a square with a number.";
+  // static lines
+  const mkBtn=(box,l,kind)=>{
+    const b=document.createElement("button");b.style.textAlign="left";
+    const nk=kind===34?4:5;
+    b.innerHTML=`<b>${nk-1} kings drawn, ${nk}th king on ${l.add} wins in ${l.win} ${l.win===1?'ply':'plies'}</b> <span class="small">· lone king on ${l.base.d} (${l.count} drawn positions in this corner class) · kings on ${l.base.A.join(", ")}</span>`;
+    b.onclick=()=>{loadLine(l,nk);window.scrollTo({top:0,behavior:"smooth"})};
+    box.appendChild(b);
+  };
+  DATA.lines34.forEach(l=>mkBtn($("lines34"),l,34));
+  DATA.lines45.forEach(l=>mkBtn($("lines45"),l,45));
+}
+function loadLine(l,nk){
+  S.hist=[];S.cur=0;S.sel=null;S.marks=null;S.mode="line";
+  const base=mk(l.base.A,l.base.d,0);
+  S.hist.push({p:base,m:null,label:"",note:`<b>${nk-1} kings: this position is drawn</b> with White to move (every try fails). Click ▶ to add a king.`});
+  l.pos.forEach((q,i)=>{
+    const p=mk(q.A,q.d,q.side);
+    if(i===0){S.hist.push({p,m:null,label:"+K"+l.add,note:`<b>With a ${nk}th king on ${l.add}, White wins in ${l.win} plies.</b>`})}
+    else{const m=diffMove(S.hist[S.hist.length-1].p,p);S.hist.push({p,m,label:m?moveStr(m):"",note:i===l.pos.length-1?"Game over.":""})}
+  });
+  S.cur=0;showTab("train");render();
+}
+function pickDrawSq(sq){
+  drawSel=sq;const items=DATA.draws.filter(x=>x.d===sq+1);
+  $("drawInfo").textContent=`${items.length} drawn positions with the lone king on ${sq+1}. Click one to load it; green rings show the squares where a 4th king wins.`;
+  const el=$("drawList");el.innerHTML=items.slice(0,300).map((x,i)=>`<div data-i="${i}">kings on ${x.A.join(", ")} · a 4th king wins in ${x.best} (quickest, on ${x.bestSq})</div>`).join("")+(items.length>300?`<div class="small">${items.length-300} more not listed</div>`:"");
+  el.onclick=ev=>{const t=ev.target.closest("div[data-i]");if(!t)return;el.querySelectorAll(".on").forEach(n=>n.classList.remove("on"));t.classList.add("on");loadDraw(items[+t.dataset.i])};
+}
+function loadDraw(x){
+  $("mySide").value="2";load(x.A,x.d,0,`<b>Drawn with 3 kings.</b> Green rings: squares where a 4th king would win (quickest: ${x.best} plies on ${x.bestSq}). Try any move below: each one loses a king or gives up the win.`);
+  S.marks=bitList(x.fix).map(sq=>({sq,ring:true,color:"rgba(98,153,36,.95)"}));
+  S.marks.push({sq:x.bestSq-1,ring:true,color:"#ffd34d",text:x.best});
+  showTab("train");render();
+}
+
+/* ---------- start ---------- */
+async function boot(){
+  try{
+    const bin=Uint8Array.from(atob(DATA.t3),c=>c.charCodeAt(0));
+    const ds=new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate")));
+    TAB=new Uint8Array(await ds.arrayBuffer());
+  }catch(e){$("loading").textContent="Could not decompress the table in this browser ("+e+"). Use a current Chrome, Edge or Firefox.";return}
+  $("loading").style.display="none";$("trainUI").style.display="";
+  buildHow();buildEdge();
+  const p=DATA.presets[0];$("mySide").value="0";load(p.A,p.d,p.side,"Play the White kings. Black replies with the best defence.");
+}
+boot();
+</script>
+</body>
+</html>
