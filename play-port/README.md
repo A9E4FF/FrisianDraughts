@@ -11,10 +11,10 @@ checkout at /tmp/lidraughts and runs it on a static page. The opponent is the Fr
 
 Licence: derived from Lidraughts (AGPL-3.0); the sources must be published with the page.
 
-## 12x12 Frisian mode (core)
+## 12x12 Frisian mode
 
-The setup screen has a Game selector (10x10 / 12x12). The 12x12 variant table in entry.ts points at
-`engine12/worker.js`, a placeholder JS engine (full Frisian 12x12 rules, material-only negamax, no book).
-To plug in the real engine, replace `engine12/worker.js` with a worker that speaks the same message API
-(`{id, moves, ms, depth?}` -> board, turn, over, result, legal, engine, score, depth, nodes).
-12x12 uses `brown_144.svg` as board image and has no opening book or analysis handoff yet.
+The setup screen has a Game selector (10x10 / 12x12). The 12x12 worker is `engine12v2/worker.js` (same message API as
+the 10x10 worker) with `engine.js/wasm/data` built from `scan72/wasm` in the repo A9E4FF/FrisianDraughts12
+(`OUT=... scan72/wasm/build.sh`, needs Emscripten and `scan72/data/eval_frisian12.net`, the net transferred from the 10x10 net).
+The engine is Scan ported to 72 squares with that net; there is no opening book or bitbases, and no analysis handoff for 12x12.
+Board image: `brown_144.svg`.

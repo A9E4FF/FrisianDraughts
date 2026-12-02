@@ -92,9 +92,8 @@ interface Variant {
 const range = (a: number, b: number) => { const r: number[] = []; for (let i = a; i <= b; i++) r.push(i); return r.join(','); };
 const VARIANTS: Record<string, Variant> = {
   '10': { id: '10', label: 'Frisian 10x10', boardKey: '100', size: [10, 10], worker: 'engine/worker.js', startFen: START_FEN, book: true, analysis: true },
-  '12': { id: '12', label: 'Frisian 12x12', boardKey: '144', size: [12, 12], worker: 'engine12/worker.js',
-    startFen: 'W:W' + range(43, 72) + ':B' + range(1, 30) + ':H0:F1', book: false, analysis: false,
-    note: 'Preview: the 12x12 engine is a small JavaScript placeholder (material only) until the real 12x12 engine is ready.' }
+  '12': { id: '12', label: 'Frisian 12x12', boardKey: '144', size: [12, 12], worker: 'engine12v2/worker.js',
+    startFen: 'W:W' + range(43, 72) + ':B' + range(1, 30) + ':H0:F1', book: false, analysis: false }
 };
 
 // ---- Settings ---------------------------------------------------------------------------------------
