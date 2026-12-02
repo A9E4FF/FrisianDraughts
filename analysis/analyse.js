@@ -6442,7 +6442,7 @@
   var init_util = __esm({
     "../lidraughts/ui/draughtsground/src/util.ts"() {
       colors = ["white", "black"];
-      allKeys = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50"];
+      allKeys = Array.from({ length: 72 }, (_, i) => (i < 9 ? "0" : "") + (i + 1));
       algebraicKeys = ["b8", "d8", "f8", "h8", "a7", "c7", "e7", "g7", "b6", "d6", "f6", "h6", "a5", "c5", "e5", "g5", "b4", "d4", "f4", "h4", "a3", "c3", "e3", "g3", "b2", "d2", "f2", "h2", "a1", "c1", "e1", "g1"];
       san2alg = { "1": "b8", "2": "d8", "3": "f8", "4": "h8", "5": "a7", "6": "c7", "7": "e7", "8": "g7", "9": "b6", "10": "d6", "11": "f6", "12": "h6", "13": "a5", "14": "c5", "15": "e5", "16": "g5", "17": "b4", "18": "d4", "19": "f4", "20": "h4", "21": "a3", "22": "c3", "23": "e3", "24": "g3", "25": "b2", "26": "d2", "27": "f2", "28": "h2", "29": "a1", "30": "c1", "31": "e1", "32": "g1" };
       ranksRev = ["8", "7", "6", "5", "4", "3", "2", "1"];
@@ -7045,7 +7045,29 @@
         "U": "47",
         "V": "48",
         "W": "49",
-        "X": "50"
+        "X": "50",
+        "0": "51",
+        "1": "52",
+        "2": "53",
+        "3": "54",
+        "4": "55",
+        "5": "56",
+        "6": "57",
+        "7": "58",
+        "8": "59",
+        "9": "60",
+        "!": "61",
+        "$": "62",
+        "%": "63",
+        "&": "64",
+        "(": "65",
+        ")": "66",
+        "*": "67",
+        "+": "68",
+        ",": "69",
+        ".": "70",
+        "/": "71",
+        ":": "72"
       };
       piotr_default = piotr;
     }
@@ -7905,6 +7927,7 @@
   }
   var init_throttle = __esm({
     "../lidraughts/ui/common/src/throttle.ts"() {
+      "use strict";
     }
   });
 
@@ -8532,6 +8555,7 @@
     });
     const start6 = (path, steps, threatMode, forceMaxDepth, deeper) => {
       if (!enabled() || !opts.possible) return;
+      if (opts.variant.board && opts.variant.board.key === "144") return;
       isDeeper(deeper);
       const maxDepth2 = effectiveMaxDepth(forceMaxDepth);
       const step2 = steps[steps.length - 1];
@@ -12062,7 +12086,7 @@
     function setAmbs(node2, parent) {
       var ambs = 1;
       do {
-        node2.id = node2.id.substr(0, 1) + String.fromCharCode(35 + 50 + ambs);
+        node2.id = node2.id.substr(0, 1) + String.fromCharCode(35 + 72 + ambs);
         ambs++;
       } while (parent.children.some((child) => child !== node2 && child.id === node2.id));
     }
@@ -21413,6 +21437,28 @@
     return this;
   };
   var lid = window.lidraughts = window.lidraughts || {};
+  var IS12 = /[?&]variant=12(&|#|$)/.test(location.search);
+  var sqList = (a, b) => {
+    const r = [];
+    for (let i = a; i <= b; i++) r.push(i);
+    return r.join(",");
+  };
+  var CFG = IS12 ? {
+    n: 72,
+    boardKey: "144",
+    size: [12, 12],
+    name: "Frisian 12x12",
+    worker: "engines/frisian12/worker.js",
+    startFen: "W:W" + sqList(43, 72) + ":B" + sqList(1, 30) + ":H0:F1"
+  } : {
+    n: 50,
+    boardKey: "100",
+    size: [10, 10],
+    name: "Frisian",
+    worker: "engines/frisian-fen/worker.js",
+    startFen: "W:W" + sqList(31, 50) + ":B" + sqList(1, 20) + ":H0:F1"
+  };
+  lid.cfg = CFG;
   var getCtrl = () => lid.analyseCtrl;
   function notationOfNode(n) {
     const parts = [];
@@ -21475,12 +21521,14 @@
       });
     }
     // fen: start position of the game (default: the page's current root; null: the standard start)
-    ask(moves, ms, fen) {
+    ask(moves, ms, fen, depth) {
       const f = fen === void 0 ? rootFenForEngine() : fen;
       return this.ready.then(() => new Promise((resolve) => {
         const id = ++this.nextId;
         this.waiting[id] = resolve;
-        this.worker.postMessage(f ? { id, moves, ms, book: false, fen: f } : { id, moves, ms, book: false });
+        const msg = f ? { id, moves, ms, book: false, fen: f } : { id, moves, ms, book: false };
+        if (depth) msg.depth = depth;
+        this.worker.postMessage(msg);
       }));
     }
   };
@@ -21497,7 +21545,7 @@
   }
   function fenOf(board, turn, plies) {
     const w = [], b = [];
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < board.length; i++) {
       const c = board.charAt(i), n = String(i + 1);
       if (c === "w") w.push(n);
       else if (c === "W") w.push("K" + n);
@@ -21517,7 +21565,7 @@
     const dests = (maxCaps > 0 ? "#" + maxCaps + (tokens.length ? " " : "") : "") + tokens.join(" ");
     return maxCaps > 0 ? { dests, destsUci: legal.map((m) => uciOf(m.n)) } : { dests };
   }
-  var rules = new FrisianWorker("engines/frisian-fen/worker.js");
+  var rules = new FrisianWorker(CFG.worker);
   var pathMoves = { "": [] };
   var receiver = null;
   var queued = [];
@@ -21590,12 +21638,12 @@
   };
   window.lidraughtsLocalServer = localServer;
   var FRISIAN_MS = 3e3;
-  var analysisWorker = new FrisianWorker("engines/frisian-fen/worker.js");
+  var analysisWorker = new FrisianWorker(CFG.worker);
   var panel = (() => {
     const el = document.createElement("div");
     el.id = "frisian-ceval";
     el.className = "ceval enabled";
-    el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">Frisian engine</span><span class="info" data-f="info">loading</span></div>';
+    el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">' + (IS12 ? "Scan 12x12 (72 squares)" : "Frisian engine") + '</span><span class="info" data-f="info">loading</span></div>';
     const pv = document.createElement("div");
     pv.id = "frisian-pv";
     pv.className = "pv_box";
@@ -21664,7 +21712,7 @@
     setInfo("ready");
     frisianRun();
   };
-  var START_FEN = "W:W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20:H0:F1";
+  var START_FEN = CFG.startFen;
   lid.makeData = (treeParts, turns) => ({
     game: {
       id: "synthetic",
@@ -21675,7 +21723,7 @@
       source: "import",
       speed: "correspondence",
       initialFen: treeParts[0].fen,
-      variant: { key: "frisian", name: "Frisian", short: "Frisian", gameType: "40", board: { key: "100", name: "10x10", size: [10, 10] } },
+      variant: { key: "frisian", name: CFG.name, short: "Frisian", gameType: "40", board: { key: CFG.boardKey, name: CFG.size[0] + "x" + CFG.size[1], size: CFG.size } },
       perf: "correspondence"
     },
     player: { color: "white", user: null },
@@ -21708,7 +21756,7 @@
         if (!m) throw new Error("Bad square in FEN: " + tok);
         const a = +m[1], b = m[2] ? +m[2] : a;
         for (let q = a; q <= b; q++) {
-          if (q < 1 || q > 50 || seen[q]) throw new Error("Bad or repeated square in FEN: " + q);
+          if (q < 1 || q > 72 || seen[q]) throw new Error("Bad or repeated square in FEN: " + q);
           seen[q] = true;
           (c === "W" ? out.white : out.black).push([q, king]);
         }
@@ -21735,6 +21783,7 @@
   async function setRoot(fenText) {
     const prev2 = { rootFen, plyBase };
     const parsed = fenText && fenText.trim() ? parseFen(fenText) : null;
+    if (parsed && parsed.white.concat(parsed.black).some((e) => e[0] > CFG.n)) throw new Error("This position uses squares above " + CFG.n + " (a " + (IS12 ? "10x10" : "12x12") + " position)");
     const canon = parsed ? buildFen(parsed) : START_FEN;
     rootFen = canon === START_FEN ? null : canon;
     plyBase = parsed && parsed.turn === "B" ? 1 : 0;
@@ -21751,6 +21800,10 @@
   lid.importFen = async (text) => {
     const c = getCtrl();
     if (!c) return;
+    if (!IS12 && fenMax(text) > 50) {
+      location.href = "?variant=12#fen=" + encodeURIComponent(text);
+      return;
+    }
     const prev2 = { rootFen, plyBase };
     try {
       const { canon, pos } = await setRoot(text);
@@ -21778,12 +21831,26 @@
     let text = pdn.replace(/\[[^\]]*\]/g, " ").replace(/\{[^}]*\}/g, " ").replace(/;[^\n]*/g, " ");
     for (let i = 0; i < 8; i++) text = text.replace(/\([^()]*\)/g, " ");
     text = text.replace(/\$\d+/g, " ").replace(/\d+\.(\.\.)?/g, " ");
-    const moves = text.split(/\s+/).filter((t) => /^\d+([-x]\d+)+$/.test(t) && !RESULTS.test(t)).filter((t) => t.split(/[-x]/).every((q) => +q >= 1 && +q <= 50));
+    const moves = text.split(/\s+/).filter((t) => /^\d+([-x]\d+)+$/.test(t) && !RESULTS.test(t)).filter((t) => t.split(/[-x]/).every((q) => +q >= 1 && +q <= 72));
     return { moves, fen: fenTag ? fenTag[1] : void 0 };
+  }
+  function fenMax(text) {
+    if (!text) return 0;
+    try {
+      const f = parseFen(text);
+      return Math.max(0, ...f.white.concat(f.black).map((e) => e[0]));
+    } catch (e) {
+      return 0;
+    }
   }
   async function pdnToData(pdn) {
     const { moves: toks, fen } = pdnMoves(pdn);
     if (!toks.length) throw new Error("No moves found in the PDN");
+    const high = toks.some((t) => t.split(/[-x]/).some((q) => +q > 50)) || fenMax(fen) > 50;
+    if (high && !IS12) {
+      location.href = "?variant=12#pdn=" + encodeURIComponent(pdn);
+      throw new Error("This is a 12x12 game, opening the 12x12 board\u2026");
+    }
     const moves = [];
     const prevRoot = { rootFen, plyBase };
     let canon = START_FEN, pos, path = "";
@@ -21877,6 +21944,11 @@
   };
   async function frisianToDepth(w, moves, depth) {
     let ms = 250, r = null;
+    if (IS12) {
+      r = await w.ask(moves, 12e4, void 0, depth);
+      if (!r || r.error) return null;
+      return { cp: clampMen((r.turn === "w" ? 1 : -1) * r.score / 100), depth: Number(r.depth), best: r.engine || "", fixed: true };
+    }
     for (; ; ) {
       r = await w.ask(moves, ms);
       if (!r || r.error) return null;
@@ -21893,7 +21965,7 @@
   function showStatus() {
     const el = statusEl();
     if (!el) return;
-    el.textContent = progress.running || progress.scan[1] ? "Depth " + progress.depth + " \xB7 Scan " + progress.scan[0] + "/" + progress.scan[1] + " \xB7 Frisian " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "";
+    el.textContent = IS12 ? progress.running || progress.frisian[1] ? "Depth " + progress.depth + " \xB7 Scan 12x12 " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "" : progress.running || progress.scan[1] ? "Depth " + progress.depth + " \xB7 Scan " + progress.scan[0] + "/" + progress.scan[1] + " \xB7 Frisian " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "";
   }
   lid.fixedDepth = async (path) => {
     const c = getCtrl();
@@ -21911,11 +21983,11 @@
     for (let i = first2; i < list.length; i++) jobs.push(list.slice(1, i + 1).map(notationOfNode));
     const token = ++fdToken;
     if (scanFixed) scanFixed.stop();
-    scanFixed = scanFixed || new ScanFixed("vendor/scan/scan_frisian.wasm.js");
-    fixedWorker = fixedWorker || new FrisianWorker("engines/frisian-fen/worker.js");
+    if (!IS12) scanFixed = scanFixed || new ScanFixed("vendor/scan/scan_frisian.wasm.js");
+    fixedWorker = fixedWorker || new FrisianWorker(CFG.worker);
     progress.depth = depth;
     progress.running = true;
-    progress.scan = [0, jobs.length];
+    progress.scan = [0, IS12 ? 0 : jobs.length];
     progress.frisian = [0, jobs.length];
     showStatus();
     const run = async (engine) => {
@@ -21933,7 +22005,7 @@
         renderGraphs(true);
       }
     };
-    await Promise.all([run("scan"), run("frisian")]);
+    await Promise.all([IS12 ? Promise.resolve() : run("scan"), run("frisian")]);
     if (token === fdToken) {
       progress.running = false;
       showStatus();
@@ -22032,7 +22104,7 @@
     under.appendChild(box);
     const v = document.createElement("div");
     v.id = "port-vgraphs";
-    v.innerHTML = '<div><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div><div><div class="pg-title">Frisian</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
+    v.innerHTML = "<div" + (IS12 ? ' style="display:none"' : "") + '><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div><div><div class="pg-title">' + (IS12 ? "Scan 12x12" : "Frisian") + '</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
     side3.appendChild(v);
     document.getElementById("pg-run").onclick = () => lid.fixedDepth("");
     document.getElementById("pg-stop").onclick = stopFixed;
@@ -22055,7 +22127,7 @@
     ensureGraphPanel();
     renderGraphs();
   }, 500);
-  var bookWorker = new FrisianWorker("engines/frisian-fen/worker.js");
+  var bookWorker = new FrisianWorker(CFG.worker);
   var book = {};
   var bookGames = {};
   var bookPromise = null;
@@ -22117,6 +22189,13 @@
   }
   lid.explorerAjax = (o) => {
     const dfd = import_jquery.default.Deferred();
+    if (IS12) {
+      bookInfo = "Explorer: no opening data for 12x12";
+      const el = document.getElementById("pg-explorer");
+      if (el) el.textContent = bookInfo;
+      dfd.resolve({ moves: [], topGames: [], recentGames: [] });
+      return dfd.promise();
+    }
     bookPromise = bookPromise || loadBook();
     bookPromise.then(() => {
       const fen = String(o.data && o.data.fen || "");
