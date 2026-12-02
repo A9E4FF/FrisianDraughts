@@ -1,7 +1,7 @@
 # Malay Draughts on the web pages (roadmap phases 2 and 3)
 
 The play and analysis pages live on the `gh-pages` branch (Lidraughts-derived UI, AGPL-3.0, see `NOTICE.md` there).
-Nothing here has been published. `gh-pages-malay.diff` is the change to the page sources; the engine files are built, not committed.
+Published to `gh-pages` on 2 Dec 2026 (commit edd931f). `gh-pages-malay.diff` is the change to the page sources; the engine files are built, not committed here.
 
 ## What the change does
 
