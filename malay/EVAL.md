@@ -33,7 +33,7 @@ What the table says (averages in men): being mobile while the opponent has few m
 | net only | 12 | 8 | 60.0% |
 | material only (100 games) | 7 | 6 | 69.5% |
 
-Earlier results for reference: the Frisian net alone against material only gave 57% to 70% under the old rules (65% and 59% at depth 6 under the club rule). So the blockade term adds about +50 to +100 Elo over the net alone, but the Malay engine is still far from the strength the Frisian net has on Frisian (99% over material). Matches are equal depth, not equal time. The block features cost about two extra move generations per evaluation.
+Earlier results for reference: the Frisian net alone against material only gave 57% to 70% before the club rule, and 59% at depth 6 once the club rule was on. So the blockade term adds about +50 to +100 Elo over the net alone, but the Malay engine is still far from the strength the Frisian net has on Frisian (99% over material). Matches are equal depth, not equal time. The block features cost about two extra move generations per evaluation.
 
 ## Open
 
