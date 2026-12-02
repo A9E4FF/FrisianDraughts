@@ -8555,6 +8555,7 @@
     const start6 = (path, steps, threatMode, forceMaxDepth, deeper) => {
       if (!enabled() || !opts.possible) return;
       if (opts.variant.board && (opts.variant.board.key === "144" || opts.variant.board.key === "64")) return;
+      if (window.lidraughts && window.lidraughts.cfg && window.lidraughts.cfg.key === "malay") return;
       isDeeper(deeper);
       const maxDepth2 = effectiveMaxDepth(forceMaxDepth);
       const step2 = steps[steps.length - 1];
@@ -21479,8 +21480,9 @@
   };
   var lid = window.lidraughts = window.lidraughts || {};
   var IS12 = /[?&]variant=12(&|#|$)/.test(location.search);
+  var IS_MALAY = /[?&]variant=malay(&|#|$)/.test(location.search);
   var IS8 = /[?&]variant=8(&|#|$)/.test(location.search);
-  var SINGLE = IS12 || IS8; // one engine for the whole game: no Lidraughts Scan
+  var SINGLE = IS12 || IS_MALAY || IS8; // one engine for the whole game: no Lidraughts Scan
   var sqList = (a, b) => {
     const r = [];
     for (let i = a; i <= b; i++) r.push(i);
@@ -21493,6 +21495,14 @@
     name: "Frisian 8x8",
     worker: "engines/frisian8/worker.js",
     startFen: "W:W" + sqList(21, 32) + ":B" + sqList(1, 12) + ":H0:F1"
+  } : IS_MALAY ? {
+    n: 50,
+    key: "malay",
+    boardKey: "100",
+    size: [10, 10],
+    name: "Malay",
+    worker: "engines/malay-v2/worker.js",
+    startFen: "W:W" + sqList(31, 50) + ":B" + sqList(1, 20) + ":H0:F1"
   } : IS12 ? {
     n: 72,
     boardKey: "144",
@@ -21693,7 +21703,7 @@
     const el = document.createElement("div");
     el.id = "frisian-ceval";
     el.className = "ceval enabled";
-    el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">' + (IS12 ? "Scan 12x12 (72 squares)" : IS8 ? "8x8 engine (material search)" : "Frisian engine") + '</span><span class="info" data-f="info">loading</span></div>';
+    el.innerHTML = '<pearl data-f="score">?</pearl><div class="engine"><span class="name">' + (IS12 ? "Scan 12x12 (72 squares)" : IS_MALAY ? "Malay engine" : IS8 ? "8x8 engine (material search)" : "Frisian engine") + '</span><span class="info" data-f="info">loading</span></div>';
     const pv = document.createElement("div");
     pv.id = "frisian-pv";
     pv.className = "pv_box";
@@ -21901,6 +21911,10 @@
       location.href = "?variant=8#pdn=" + encodeURIComponent(pdn);
       throw new Error("This is an 8x8 game, opening the 8x8 board\u2026");
     }
+    if (!SINGLE && /\[\s*Variant\s+"Malay"/i.test(pdn)) {
+      location.href = "?variant=malay#pdn=" + encodeURIComponent(pdn);
+      throw new Error("This is a Malay game, opening the Malay board\u2026");
+    }
     if (high && !SINGLE) {
       location.href = "?variant=12#pdn=" + encodeURIComponent(pdn);
       throw new Error("This is a 12x12 game, opening the 12x12 board\u2026");
@@ -22019,7 +22033,7 @@
   function showStatus() {
     const el = statusEl();
     if (!el) return;
-    el.textContent = SINGLE ? progress.running || progress.frisian[1] ? "Depth " + progress.depth + (IS8 ? " \xB7 8x8 " : " \xB7 Scan 12x12 ") + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "" : progress.running || progress.scan[1] ? "Depth " + progress.depth + " \xB7 Scan " + progress.scan[0] + "/" + progress.scan[1] + " \xB7 Frisian " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "";
+    el.textContent = SINGLE ? progress.running || progress.frisian[1] ? "Depth " + progress.depth + (IS8 ? " \xB7 8x8 " : IS12 ? " \xB7 Scan 12x12 " : " \xB7 Malay ") + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "" : progress.running || progress.scan[1] ? "Depth " + progress.depth + " \xB7 Scan " + progress.scan[0] + "/" + progress.scan[1] + " \xB7 Frisian " + progress.frisian[0] + "/" + progress.frisian[1] + (progress.running ? "" : " \xB7 finished") : "";
   }
   lid.fixedDepth = async (path) => {
     const c = getCtrl();
@@ -22158,7 +22172,7 @@
     under.appendChild(box);
     const v = document.createElement("div");
     v.id = "port-vgraphs";
-    v.innerHTML = "<div" + (SINGLE ? ' style="display:none"' : "") + '><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div><div><div class="pg-title">' + (IS8 ? "8x8" : IS12 ? "Scan 12x12" : "Frisian") + '</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
+    v.innerHTML = "<div" + (SINGLE ? ' style="display:none"' : "") + '><div class="pg-title">Scan</div><svg id="pg-scan" role="img" aria-label="Scan eval graph"></svg></div><div><div class="pg-title">' + (IS8 ? "8x8" : IS12 ? "Scan 12x12" : IS_MALAY ? "Malay" : "Frisian") + '</div><svg id="pg-frisian" role="img" aria-label="Frisian engine eval graph"></svg></div>';
     side3.appendChild(v);
     document.getElementById("pg-run").onclick = () => lid.fixedDepth("");
     document.getElementById("pg-stop").onclick = stopFixed;
@@ -22333,7 +22347,7 @@
   lid.explorerAjax = (o) => {
     const dfd = import_jquery.default.Deferred();
     if (SINGLE) {
-      bookInfo = IS8 ? "Explorer: no opening data for 8x8" : "Explorer: no opening data for 12x12";
+      bookInfo = IS8 ? "Explorer: no opening data for 8x8" : IS12 ? "Explorer: no opening data for 12x12" : "Explorer: no opening data for Malay draughts";
       const el = document.getElementById("pg-explorer");
       if (el) el.textContent = bookInfo;
       dfd.resolve({ moves: [], topGames: [], recentGames: [] });
