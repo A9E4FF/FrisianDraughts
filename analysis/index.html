@@ -18,7 +18,7 @@
 /* 12x12: Lidraughts' own Scan is 10x10 only; the page runs its own 72-square engine panel */
 body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__tools .ceval:not(#frisian-ceval) pearl, body.v12 .analyse__tools .pv_box:not(#frisian-pv) { display: none; }
 </style>
-<script src="analyse.js?v=1796197401"></script>
+<script src="analyse.js?v=1796300000"></script>
 </head>
 <body class="light brown coords-1" data-theme="light" style="--zoom:100">
 <header id="top">
@@ -65,7 +65,7 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
         <input type="checkbox" class="mselect__toggle fullscreen-toggle" id="mselect-analyse-variant" autocomplete="off">
         <label for="mselect-analyse-variant" class="mselect__label"><span class="text" data-icon="">Frisian</span></label>
         <label for="mselect-analyse-variant" class="fullscreen-mask"></label>
-        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a></nav>
+        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a><a id="v-malay" data-icon="" href="?variant=malay">Malay</a></nav>
       </div>
     </aside>
     <div class="analyse__board main-board"></div>
@@ -80,8 +80,9 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
     try {
     if (!window.lidraughtsAnalyse || !window.lidraughtsLocalServer) throw new Error('analyse.js did not load completely (cached copy?). Reload with Ctrl+F5.');
     var cfg = li.cfg, is12 = cfg.boardKey === '144';
-    if (is12) { document.body.classList.add('v12'); document.title = 'Analysis board • Frisian 12x12'; }
-    var cur = document.getElementById(is12 ? 'v-12' : 'v-10'); if (cur) cur.className = 'current';
+    var isMalay = cfg.key === 'malay';
+    if (is12 || isMalay) { document.body.classList.add('v12'); document.title = 'Analysis board • ' + (isMalay ? 'Malay draughts' : 'Frisian 12x12'); }
+    var cur = document.getElementById(isMalay ? 'v-malay' : is12 ? 'v-12' : 'v-10'); if (cur) cur.className = 'current';
     var lab = document.querySelector('.mselect__label .text'); if (lab) lab.textContent = cfg.name;
     var data = li.makeData([{ id: '', ply: 0, fen: cfg.startFen }], 0);
     var api = window.lidraughtsAnalyse.start({

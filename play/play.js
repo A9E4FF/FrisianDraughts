@@ -7791,7 +7791,8 @@
     userTxt: () => userTxt
   });
   function aiName(ctrl3, level) {
-    return "Frisian engine, depth " + level;
+    const vk = window.lidraughtsPlayVariant;
+    return (vk === "malay" ? "Malay engine" : "Frisian engine") + ", depth " + level;
   }
   function userHtml(ctrl3, player, position) {
     const d = ctrl3.data, user = player.user, perf = user ? user.perfs[d.game.perf] : null, rating = player.rating ? player.rating : perf && perf.rating, rd = player.ratingDiff, ratingDiff = rd === 0 ? (0, import_snabbdom6.h)("span", "\xB10") : rd && rd > 0 ? (0, import_snabbdom6.h)("good", "+" + rd) : rd && rd < 0 ? (0, import_snabbdom6.h)("bad", "\u2212" + -rd) : void 0;
@@ -13103,6 +13104,18 @@
       startFen: "W:W" + range(43, 72) + ":B" + range(1, 30) + ":H0:F1",
       book: false,
       analysis: true
+    },
+    "malay": {
+      id: "malay",
+      label: "Malay Draughts",
+      boardKey: "100",
+      size: [10, 10],
+      worker: "../analysis/engines/malay/worker.js",
+      startFen: START_FEN,
+      book: false,
+      analysis: true,
+      engineName: "Malay engine",
+      note: "Frisian draughts with the Malay rules: no piece captures an adjacent piece, and kings also move along rows and columns. The engine uses the Frisian evaluation net, not yet trained for Malay."
     }
   };
   var DEFAULTS = { variant: "10", depth: 10, seconds: 5, color: "white", clockMinutes: 0, clockInc: 0, book: true, randomBook: false };
@@ -13170,6 +13183,7 @@
         else if (t === "rematch-yes") this.onRematch();
       });
       this.v = VARIANTS[s.variant] || VARIANTS["10"];
+      window.lidraughtsPlayVariant = this.v.id;
       this.rules = new FrisianWorker(this.v.worker);
       this.engine = new FrisianWorker(this.v.worker);
       this.color = s.color === "random" ? Math.random() < 0.5 ? "white" : "black" : s.color;
@@ -13452,7 +13466,7 @@
     });
     g.api = api;
     window.lidraughtsRound = api;
-    el("#game-info").innerHTML = '<div class="header"><span class="setup">' + g.v.label + ' \xB7 casual</span></div><div class="infos">Opponent: Frisian engine, search depth ' + s.depth + " (up to " + s.seconds + " s per move)<br>" + (s.clockMinutes ? "Clock: " + s.clockMinutes + "+" + s.clockInc : "No clock") + (g.startFen ? "<br>Opening: random book position" : "") + "</div>";
+    el("#game-info").innerHTML = '<div class="header"><span class="setup">' + g.v.label + ' \xB7 casual</span></div><div class="infos">Opponent: ' + (g.v.engineName || "Frisian engine") + ', search depth ' + s.depth + " (up to " + s.seconds + " s per move)<br>" + (s.clockMinutes ? "Clock: " + s.clockMinutes + "+" + s.clockInc : "No clock") + (g.startFen ? "<br>Opening: random book position" : "") + "</div>";
     setTimeout(() => g.engineTurn(), 700);
   }
   function buildSetup(s) {
@@ -13514,13 +13528,13 @@
       const an = current && e.target.closest('a[href^="/' + current.id + '"]');
       if (an && current) {
         e.preventDefault();
-        let pdn = '[GameType "40"]\n';
+        let pdn = '[GameType "40"]\n' + (current.v.id === "malay" ? '[Variant "Malay"]\n' : "");
         if (current.startFen) pdn += '[FEN "' + current.startFen + '"]\n';
         pdn += "\n";
         current.moves.forEach((m, i) => {
           pdn += (i % 2 === (current.plyBase ? 1 : 0) ? ((i + current.plyBase) / 2 + 1 | 0) + ". " : "") + m + " ";
         });
-        const url = "../analysis/" + (current.v.id === "12" ? "?variant=12" : "") + "#pdn=" + encodeURIComponent(pdn);
+        const url = "../analysis/" + (current.v.id === "12" ? "?variant=12" : current.v.id === "malay" ? "?variant=malay" : "") + "#pdn=" + encodeURIComponent(pdn);
         let w = null;
         try {
           w = window.open(url, "_blank");
