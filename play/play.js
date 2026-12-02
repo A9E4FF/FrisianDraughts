@@ -7792,7 +7792,7 @@
   });
   function aiName(ctrl3, level) {
     const vk = window.lidraughtsPlayVariant;
-    return (vk === "malay" ? "Malay engine" : "Frisian engine") + ", depth " + level;
+    return (vk === "malay" ? "Malay engine" : vk === "8" ? "8x8 engine" : "Frisian engine") + ", depth " + level;
   }
   function userHtml(ctrl3, player, position) {
     const d = ctrl3.data, user = player.user, perf = user ? user.perfs[d.game.perf] : null, rating = player.rating ? player.rating : perf && perf.rating, rd = player.ratingDiff, ratingDiff = rd === 0 ? (0, import_snabbdom6.h)("span", "\xB10") : rd && rd > 0 ? (0, import_snabbdom6.h)("good", "+" + rd) : rd && rd < 0 ? (0, import_snabbdom6.h)("bad", "\u2212" + -rd) : void 0;
@@ -13105,6 +13105,18 @@
       book: false,
       analysis: true
     },
+    "8": {
+      id: "8",
+      label: "Frisian 8x8",
+      boardKey: "64",
+      size: [8, 8],
+      worker: "../analysis/engines/frisian8/worker.js",
+      startFen: "W:W" + range(21, 32) + ":B" + range(1, 12) + ":H0:F1",
+      book: false,
+      analysis: true,
+      engineName: "8x8 engine",
+      note: "Frisian rules on an 8x8 board: 12 men a side (3 rows), the same capture and king rules as the 10x10 game. The engine searches with a material and advancement evaluation only, no neural net, and has no opening book."
+    },
     "malay": {
       id: "malay",
       label: "Malay Draughts",
@@ -13528,13 +13540,13 @@
       const an = current && e.target.closest('a[href^="/' + current.id + '"]');
       if (an && current) {
         e.preventDefault();
-        let pdn = '[GameType "40"]\n' + (current.v.id === "malay" ? '[Variant "Malay"]\n' : "");
+        let pdn = '[GameType "40"]\n' + (current.v.id === "malay" ? '[Variant "Malay"]\n' : current.v.id === "8" ? '[Variant "8x8"]\n' : "");
         if (current.startFen) pdn += '[FEN "' + current.startFen + '"]\n';
         pdn += "\n";
         current.moves.forEach((m, i) => {
           pdn += (i % 2 === (current.plyBase ? 1 : 0) ? ((i + current.plyBase) / 2 + 1 | 0) + ". " : "") + m + " ";
         });
-        const url = "../analysis/" + (current.v.id === "12" ? "?variant=12" : current.v.id === "malay" ? "?variant=malay" : "") + "#pdn=" + encodeURIComponent(pdn);
+        const url = "../analysis/" + (current.v.id === "12" ? "?variant=12" : current.v.id === "malay" ? "?variant=malay" : current.v.id === "8" ? "?variant=8" : "") + "#pdn=" + encodeURIComponent(pdn);
         let w = null;
         try {
           w = window.open(url, "_blank");

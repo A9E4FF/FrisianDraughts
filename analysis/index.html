@@ -69,7 +69,7 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
         <input type="checkbox" class="mselect__toggle fullscreen-toggle" id="mselect-analyse-variant" autocomplete="off">
         <label for="mselect-analyse-variant" class="mselect__label"><span class="text" data-icon="">Frisian</span></label>
         <label for="mselect-analyse-variant" class="fullscreen-mask"></label>
-        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a></nav>
+        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a><a id="v-8" data-icon="" href="?variant=8">Frisian 8x8</a></nav>
       </div>
     </aside>
     <div class="analyse__board main-board"></div>
@@ -83,9 +83,10 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
     var li = window.lidraughts;
     try {
     if (!window.lidraughtsAnalyse || !window.lidraughtsLocalServer) throw new Error('analyse.js did not load completely (cached copy?). Reload with Ctrl+F5.');
-    var cfg = li.cfg, is12 = cfg.boardKey === '144';
+    var cfg = li.cfg, is12 = cfg.boardKey === '144', is8 = cfg.boardKey === '64';
     if (is12) { document.body.classList.add('v12'); document.title = 'Analysis board • Frisian 12x12'; }
-    var cur = document.getElementById(is12 ? 'v-12' : 'v-10'); if (cur) cur.className = 'current';
+    if (is8) { document.title = 'Analysis board • Frisian 8x8'; }
+    var cur = document.getElementById(is12 ? 'v-12' : is8 ? 'v-8' : 'v-10'); if (cur) cur.className = 'current';
     var lab = document.querySelector('.mselect__label .text'); if (lab) lab.textContent = cfg.name;
     var data = li.makeData([{ id: '', ply: 0, fen: cfg.startFen }], 0);
     var api = window.lidraughtsAnalyse.start({
