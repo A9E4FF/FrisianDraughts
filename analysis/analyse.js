@@ -21698,6 +21698,7 @@
   };
   window.lidraughtsLocalServer = localServer;
   var FRISIAN_MS = 3e3;
+  var QUICK_MS = 150; // first number on screen; the engine iterates deeper within the budget
   var analysisWorker = new FrisianWorker(CFG.worker);
   var panel = (() => {
     const el = document.createElement("div");
@@ -21741,22 +21742,35 @@
     frisianBusy = true;
     setInfo("analysing\u2026");
     const key = keyOf(moves);
-    analysisWorker.ask(moves, FRISIAN_MS).then((r) => {
-      frisianBusy = false;
-      if (r && !r.error) {
-        const men = (r.turn === "w" ? 1 : -1) * r.score / 100;
-        lastInfo = { depth: String(r.depth), nodes: Number(r.nodes).toLocaleString() };
-        setF("score", (men > 0 ? "+" : "") + Math.round(men * 10) / 10);
-        setF("best", r.engine ? "1. " + r.engine : "");
-        setInfo("done");
-        putEv("frisian", key, { cp: clampMen(men), depth: Number(r.depth), best: r.engine || "", fixed: false });
-        frisianCur = { key, path };
-        const c = getCtrl();
-        if (c && c.path === path) c.setAutoShapes();
-      } else {
-        setInfo("error: " + (r && r.error || "no answer"));
+    // Two passes: a short search gives a number at once (about 0.15 s, depth 14 to 17 on 10x10),
+    // then the full 3 s search refines it. The deep pass is skipped when another position is waiting.
+    const show = (r, final) => {
+      const men = (r.turn === "w" ? 1 : -1) * r.score / 100;
+      lastInfo = { depth: String(r.depth), nodes: Number(r.nodes).toLocaleString() };
+      putEv("frisian", key, { cp: clampMen(men), depth: Number(r.depth), best: r.engine || "", fixed: false });
+      frisianCur = { key, path };
+      const c = getCtrl();
+      if (c && c.path !== path) return; // the user has moved on: keep the cache, leave the board alone
+      setF("score", (men > 0 ? "+" : "") + Math.round(men * 10) / 10);
+      setF("best", r.engine ? "1. " + r.engine : "");
+      setInfo(Number(r.depth) === 0 ? "forced move" : final ? "done" : "refining…");
+      if (c) c.setAutoShapes();
+    };
+    const fail = (r) => setInfo("error: " + (r && r.error || "no answer"));
+    analysisWorker.ask(moves, QUICK_MS).then((q) => {
+      if (q && !q.error) show(q, false);
+      else fail(q);
+      if (frisianNext) { // a newer position is waiting: do not spend 3 s on this one
+        frisianBusy = false;
+        frisianRun();
+        return;
       }
-      frisianRun();
+      analysisWorker.ask(moves, FRISIAN_MS).then((r) => {
+        frisianBusy = false;
+        if (r && !r.error) show(r, true);
+        else fail(r);
+        frisianRun();
+      });
     });
   }
   lid.frisianAnalyse = (nodes) => {
