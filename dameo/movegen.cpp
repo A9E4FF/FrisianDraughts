@@ -174,7 +174,7 @@ static void legal(const Board& b, int side, std::vector<Move>& out) {
 
 // -------------------------------------------------------------------- apply
 
-static Board apply(const Board& b, const Move& m) {
+static Board make_move(const Board& b, const Move& m) {
     Board nb = b;
     if (!m.capture) {
         std::vector<int> pieces;
@@ -203,7 +203,7 @@ static long long perft(const Board& b, int side, int depth) {
     legal(b, side, ms);
     if (depth == 1) return (long long)ms.size();
     long long n = 0;
-    for (const Move& m : ms) n += perft(apply(b, m), 1 - side, depth - 1);
+    for (const Move& m : ms) n += perft(make_move(b, m), 1 - side, depth - 1);
     return n;
 }
 
@@ -278,6 +278,7 @@ static void run_checks() {
     std::printf("%d checks, %d failed\n", check_count, check_fail);
 }
 
+#ifndef DAMEO_NO_MAIN
 int main(int argc, char** argv) {
     if (argc >= 3 && std::strcmp(argv[1], "perft") == 0) {
         int depth = std::atoi(argv[2]);
@@ -353,3 +354,4 @@ int main(int argc, char** argv) {
     std::printf("usage: dameo_perft perft N | check | count | moves\n");
     return 2;
 }
+#endif  // DAMEO_NO_MAIN
