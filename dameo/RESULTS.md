@@ -18,3 +18,7 @@ Mutation check: the C++ generator with men capturing forward only gives 2,696 mi
 Hand-checked positions: 5 in `movegen.cpp check` (and 6 in `test_dameo.py`), all pass.
 
 Not done: a second implementation written from the spec by another author; the C++ and Python versions are both written here.
+
+## Independent position set (3 Dec 2026)
+
+`/mnt/project-files/dameo_independent/random_positions.jsonl`: 416 positions, sorted move lists from the independent JavaScript generator. The C++ generator (`movegen.cpp moves`) gives the same sorted move list on all 416 positions (5,397 moves in total), with 0 mismatches.

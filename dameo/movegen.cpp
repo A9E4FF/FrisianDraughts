@@ -8,6 +8,7 @@
 // Squares: index = r*8 + c, c = file 0..7 (a..h), r = rank 0..7 (1..8).
 // Piece codes: 0 empty, 1 white man, 2 white king, 3 black man, 4 black king.
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -27,6 +28,7 @@ struct Move {
 using Board = std::vector<int>;  // 64 entries
 
 static inline int sq(int c, int r) { return r * 8 + c; }
+static std::string sq_name(int s) { return std::string(1, (char)('a' + s % 8)) + std::to_string(s / 8 + 1); }
 static inline bool inside(int c, int r) { return c >= 0 && c < 8 && r >= 0 && r < 8; }
 static inline int owner(int p) { return p == EMPTY ? -1 : ((p == WM || p == WK) ? WHITE : BLACK); }
 static inline bool is_king(int p) { return p == WK || p == BK; }
@@ -296,6 +298,45 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    std::printf("usage: dameo_perft perft N | check | count\n");
+    if (argc >= 2 && std::strcmp(argv[1], "moves") == 0) {
+        // stdin lines: 64 chars (as in count), space, side. stdout: one line per position,
+        // the sorted legal moves in notation (linear moves front man first, captures
+        // as squares joined by x), joined by single spaces.
+        char line[256];
+        while (std::fgets(line, sizeof line, stdin)) {
+            Board b(64, EMPTY);
+            for (int i = 0; i < 64; i++) {
+                switch (line[i]) {
+                    case 'w': b[i] = WM; break;
+                    case 'W': b[i] = WK; break;
+                    case 'b': b[i] = BM; break;
+                    case 'B': b[i] = BK; break;
+                    default: b[i] = EMPTY;
+                }
+            }
+            int side = line[65] - '0';
+            std::vector<Move> ms;
+            legal(b, side, ms);
+            std::vector<std::string> names;
+            for (const Move& m : ms) {
+                std::string s;
+                if (m.capture) {
+                    s += sq_name(m.steps.front().first);
+                    for (auto& st : m.steps) s += "x" + sq_name(st.second);
+                } else {
+                    for (int i = (int)m.steps.size() - 1; i >= 0; i--) {
+                        if (i != (int)m.steps.size() - 1) s += " ";
+                        s += sq_name(m.steps[i].first) + "-" + sq_name(m.steps[i].second);
+                    }
+                }
+                names.push_back(s);
+            }
+            std::sort(names.begin(), names.end());
+            for (size_t i = 0; i < names.size(); i++) std::printf(i ? " | %s" : "%s", names[i].c_str());
+            std::printf("\n");
+        }
+        return 0;
+    }
+    std::printf("usage: dameo_perft perft N | check | count | moves\n");
     return 2;
 }
