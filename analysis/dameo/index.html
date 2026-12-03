@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Dameo 8x8: play and analysis</title>
+<style>
+  :root {
+    --light: #f1e7d0; --dark: #9c7a55; --ink: #1d1b19; --muted: #6b6560; --accent: #2f6f8f;
+    --sel: #ffd966; --dest: #8fd18f; --bg: #fbfaf7; --panel: #ffffff; --line: #e3ddd2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --light: #d9c9a8; --dark: #6f5336; --ink: #f2efe9; --muted: #b7b0a6; --accent: #7fb8d4;
+      --bg: #1b1a18; --panel: #242320; --line: #3a3733;
+    }
+  }
+  :root[data-theme="dark"] {
+    --light: #d9c9a8; --dark: #6f5336; --ink: #f2efe9; --muted: #b7b0a6; --accent: #7fb8d4;
+    --bg: #1b1a18; --panel: #242320; --line: #3a3733;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 820px) { main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+  h1 { font-size: 1.35rem; margin: 0.2rem 0 0.4rem; }
+  p.lead { margin: 0 0 0.6rem; color: var(--muted); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .board { display: grid; grid-template-columns: 1.4rem repeat(8, 1fr); grid-template-rows: repeat(8, 1fr) 1.4rem; width: 100%; aspect-ratio: 9 / 9; }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; cursor: pointer; }
+  .sq.light { background: var(--light); }
+  .sq.dark { background: var(--dark); }
+  .sq.sel { box-shadow: inset 0 0 0 4px var(--sel); }
+  .sq.dest::after { content: ""; width: 28%; height: 28%; border-radius: 50%; background: var(--dest); opacity: 0.9; }
+  .piece { width: 74%; height: 74%; border-radius: 50%; border: 3px solid rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+  .piece.w { background: #fffdf7; color: #222; }
+  .piece.b { background: #3b3430; color: #f3eee6; }
+  .piece.king::after { content: "K"; }
+  .lbl { display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  select, button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .status { font-weight: 600; margin: 6px 0; min-height: 1.5em; }
+  .moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .moves button { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; padding: 4px 8px; }
+  .moves button.hl { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  dl.info { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+  dl.info dt { color: var(--muted); }
+  dl.info dd { margin: 0; font-family: ui-monospace, Menlo, monospace; }
+  ol.history { margin: 6px 0 0; padding-left: 1.6em; font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; max-height: 14rem; overflow: auto; }
+  .small { font-size: 0.85rem; color: var(--muted); }
+  .rules li { margin-bottom: 3px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Dameo 8x8</h1>
+    <p class="small"><a href="../">Back to the analysis board</a> (Frisian, Frisian 12x12, Frisian 8x8, Malay)</p>
+    <p class="lead">You play against a material-search engine. Pick a move from the list or click a piece and then a highlighted square.</p>
+    <div class="panel">
+      <div class="board" id="board" role="grid" aria-label="Dameo board"></div>
+      <div class="controls">
+        <label>You play
+          <select id="side">
+            <option value="0">White</option>
+            <option value="1">Black</option>
+          </select>
+        </label>
+        <label>Engine time
+          <select id="ms">
+            <option value="300">0.3 s</option>
+            <option value="1000" selected>1 s</option>
+            <option value="3000">3 s</option>
+          </select>
+        </label>
+        <button class="primary" id="new">New game</button>
+      </div>
+      <div class="status" id="status" aria-live="polite">Loading engine&hellip;</div>
+      <div class="small" id="legalLabel">Your legal moves</div>
+      <div class="moves" id="moves"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2 style="font-size:1.05rem;margin:0 0 6px">Analysis</h2>
+      <dl class="info">
+        <dt>Side to move</dt><dd id="turn">&ndash;</dd>
+        <dt>Engine evaluation</dt><dd id="score">&ndash;</dd>
+        <dt>Best move found</dt><dd id="best">&ndash;</dd>
+        <dt>Search depth</dt><dd id="depth">&ndash;</dd>
+        <dt>Positions searched</dt><dd id="nodes">&ndash;</dd>
+      </dl>
+      <p class="small">Evaluation is in men, from White&rsquo;s point of view: +1.00 means White is a man ahead in material and position. This is a first version (material and advancement only, no net, no opening book).</p>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2 style="font-size:1.05rem;margin:0 0 6px">Moves</h2>
+      <ol class="history" id="history"></ol>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2 style="font-size:1.05rem;margin:0 0 6px">Rules used</h2>
+      <ul class="rules small" style="padding-left:1.1em;margin:0;">
+        <li>8x8, all 64 squares. 18 men each. White starts on ranks 1 to 3.</li>
+        <li>Men move one square forward, straight or diagonally. A straight or diagonal line of own men moves together.</li>
+        <li>Men capture forwards, backwards and sideways, one square at a time. Kings move like queens and capture along rows and columns from any distance.</li>
+        <li>Capture is compulsory and the largest capture must be taken. A man is crowned only if its move ends on the far rank.</li>
+        <li>A player with no legal move loses. Draws: threefold repetition, 50 plies of king-only moves, or one king against one king.</li>
+        <li>Rules and the open points are in the project&rsquo;s <code>SPEC.md</code>.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const START = 'wwwwwwww' + '.wwwwww.' + '..wwww..' + '.'.repeat(16) + '..bbbb..' + '.bbbbbb.' + 'bbbbbbbb';
+  const FILES = 'abcdefgh';
+  const $ = (id) => document.getElementById(id);
+
+  let worker = null, nextId = 1;
+  const pending = new Map();
+  function call(msg) {
+    return new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      worker.postMessage(Object.assign({ id }, msg));
+    });
+  }
+  function startWorker() {
+    worker = new Worker('worker.js');
+    worker.onmessage = (ev) => {
+      const p = pending.get(ev.data.id);
+      if (!p) return;
+      pending.delete(ev.data.id);
+      if (ev.data.error) p.reject(new Error(ev.data.error)); else p.resolve(ev.data.result);
+    };
+    worker.onerror = (e) => { $('status').textContent = 'Engine failed to load: ' + (e.message || 'unknown error'); };
+  }
+
+  // game state
+  let board = START, side = 0, kq = 0, history = [], moves = [], notations = [], busy = false;
+  let engineSide = 1, selected = -1, result = null, log = [];
+
+  const sqName = (i) => FILES[i % 8] + (Math.floor(i / 8) + 1);
+  const sqIndex = (name) => (FILES.indexOf(name[0])) + (parseInt(name.slice(1), 10) - 1) * 8;
+
+  function render() {
+    const el = $('board');
+    el.innerHTML = '';
+    const destSet = new Set();
+    if (selected >= 0) for (const m of moves) if (m.from === selected) destSet.add(m.to.at(-1)); // landing squares
+    for (let row = 7; row >= 0; row--) {
+      const lab = document.createElement('div'); lab.className = 'lbl'; lab.textContent = String(row + 1); el.appendChild(lab);
+      for (let col = 0; col < 8; col++) {
+        const i = row * 8 + col;
+        const btn = document.createElement('button');
+        btn.className = 'sq ' + (((row + col) % 2) ? 'dark' : 'light');
+        btn.setAttribute('aria-label', sqName(i));
+        if (i === selected) btn.classList.add('sel');
+        if (destSet.has(i)) btn.classList.add('dest');
+        const pc = board[i];
+        if (pc !== '.') {
+          const d = document.createElement('span');
+          const white = pc === 'w' || pc === 'W';
+          d.className = 'piece ' + (white ? 'w' : 'b') + ((pc === 'W' || pc === 'B') ? ' king' : '');
+          btn.appendChild(d);
+        }
+        btn.addEventListener('click', () => onSquare(i));
+        el.appendChild(btn);
+      }
+    }
+    const lab = document.createElement('div'); lab.className = 'lbl'; el.appendChild(lab);
+    for (let col = 0; col < 8; col++) { const f = document.createElement('div'); f.className = 'lbl'; f.textContent = FILES[col]; el.appendChild(f); }
+    renderMoves();
+  }
+
+  function renderMoves() {
+    const box = $('moves');
+    box.innerHTML = '';
+    const human = side !== engineSide && !result && !busy;
+    for (const m of moves) {
+      const b = document.createElement('button');
+      b.textContent = m.text;
+      b.disabled = !human;
+      if (selected >= 0 && m.from === selected) b.classList.add('hl');
+      b.addEventListener('click', () => playHuman(m.text));
+      box.appendChild(b);
+    }
+  }
+
+  function onSquare(i) {
+    if (side === engineSide || result || busy) return;
+    const from = moves.filter((m) => m.from === i);
+    if (from.length === 0) { selected = -1; render(); return; }
+    if (from.length === 1 && from[0].to.length === 1) { playHuman(from[0].text); return; }
+    selected = selected === i ? -1 : i;
+    render();
+  }
+
+  function statusText() {
+    if (result) return result;
+    if (busy) return 'Engine is thinking…';
+    return side === engineSide ? 'Engine to move' : 'Your move';
+  }
+
+  function sideName(s) { return s === 0 ? 'White' : 'Black'; }
+
+  // draw / end checks, run after each position
+  function checkEnd(ms) {
+    const counts = { w: 0, W: 0, b: 0, B: 0 };
+    for (const c of board) if (c !== '.') counts[c]++;
+    if (counts.w + counts.b === 0 && counts.W === 1 && counts.B === 1) return 'Draw: one king against one king.';
+    if (kq >= 50) return 'Draw: 50 plies of king-only moves without a capture.';
+    const key = board + side;
+    if (history.filter((h) => h === key).length >= 3) return 'Draw: threefold repetition.';
+    if (ms.length === 0) return sideName(1 - side) + ' wins: ' + sideName(side) + ' has no legal move.';
+    return null;
+  }
+
+  function applyKq(notation, prevBoard) {
+    if (notation.includes('x')) { kq = 0; return; }
+    const parts = notation.split(' ');
+    const allKings = parts.every((p) => {
+      const from = sqIndex(p.split('-')[0]);
+      return prevBoard[from] === 'W' || prevBoard[from] === 'B';
+    });
+    kq = allKings ? kq + 1 : 0;
+  }
+
+  async function refresh() {
+    // analysis for the side to move, with the legal list used by the buttons
+    const r = JSON.parse(await call({ type: 'analyze', board, side, ms: Number($('ms').value), depth: 64 }));
+    moves = r.legal.map((t) => {
+      const parts = t.includes('x') ? t.split('x') : t.split(' ')[0].split('-');
+      const from = sqIndex(parts[0]);
+      const to = t.includes('x') ? t.split('x').slice(1).map(sqIndex) : [sqIndex(parts[1])];
+      return { text: t, from, to };
+    });
+    const e = checkEnd(r.legal);
+    if (e) result = e;
+    const pawnScore = (r.score / 100);
+    $('turn').textContent = result ? '–' : sideName(side);
+    $('score').textContent = (pawnScore >= 0 ? '+' : '') + pawnScore.toFixed(2);
+    $('best').textContent = r.best || '–';
+    $('depth').textContent = String(r.depth);
+    $('nodes').textContent = String(r.nodes);
+    $('status').textContent = result ? result : statusText();
+    render();
+    return r;
+  }
+
+  async function commit(notation) {
+    const prev = board;
+    const next = await call({ type: 'apply', board, side, notation });
+    if (!next) throw new Error('Illegal move: ' + notation);
+    applyKq(notation, prev);
+    board = next;
+    side = 1 - side;
+    history.push(board + side);  // every position of the game, with side to move, for repetition
+    selected = -1;
+    log.push(notation);
+    notations.push(notation);
+    const li = document.createElement('li');
+    li.textContent = notation;
+    $('history').appendChild(li);
+    li.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function playHuman(text) {
+    if (busy || result || side === engineSide) return;
+    busy = true; $('status').textContent = 'Checking…';
+    try {
+      await commit(text);
+      busy = false;
+      await refresh();
+      if (!result && side === engineSide) await engineMove();
+    } catch (e) {
+      busy = false; $('status').textContent = String(e.message || e);
+    }
+  }
+
+  async function engineMove() {
+    busy = true;
+    $('status').textContent = 'Engine is thinking…';
+    try {
+      const r = JSON.parse(await call({ type: 'analyze', board, side, ms: Number($('ms').value), depth: 64 }));
+      if (!r.best) { busy = false; await refresh(); return; }
+      await commit(r.best);
+      busy = false;
+      await refresh();
+      if (!result && side === engineSide) await engineMove();
+    } catch (e) {
+      busy = false; $('status').textContent = String(e.message || e);
+    }
+  }
+
+  function newGame() {
+    board = START; side = 0; kq = 0; history = [START + '0']; result = null; notations = []; selected = -1;
+    engineSide = Number($('side').value) === 0 ? 1 : 0;
+    $('history').innerHTML = '';
+    busy = false;
+    refresh().then(async () => {
+      if (side === engineSide && !result) await engineMove();
+    }).catch((e) => { $('status').textContent = String(e.message || e); });
+  }
+
+  try {
+    startWorker();
+    $('new').addEventListener('click', newGame);
+    $('side').addEventListener('change', newGame);
+    newGame();
+  } catch (e) {
+    $('status').textContent = 'This browser cannot start the engine: ' + e.message;
+  }
+})();
+</script>
+</body>
+</html>

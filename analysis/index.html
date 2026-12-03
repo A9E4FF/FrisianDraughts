@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>if(/[?&]variant=dameo(&|#|$)/.test(location.search)){location.replace("dameo/"+location.hash);}</script>
 <title>Analysis board • Frisian draughts, two engines</title>
 <link rel="stylesheet" href="css/lidraughts.analyse.css?v=1796227131">
 <link id="piece-sprite" rel="stylesheet" href="piece-css/frisianovsky.css?v=1796227131">
@@ -69,7 +70,7 @@ body.v12 .analyse__tools .ceval:not(#frisian-ceval) .engine, body.v12 .analyse__
         <input type="checkbox" class="mselect__toggle fullscreen-toggle" id="mselect-analyse-variant" autocomplete="off">
         <label for="mselect-analyse-variant" class="mselect__label"><span class="text" data-icon="">Frisian</span></label>
         <label for="mselect-analyse-variant" class="fullscreen-mask"></label>
-        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a><a id="v-8" data-icon="" href="?variant=8">Frisian 8x8</a><a id="v-malay" data-icon="" href="?variant=malay">Malay</a></nav>
+        <nav class="mselect__list"><a id="v-10" data-icon="" href="?variant=10">Frisian</a><a id="v-12" data-icon="" href="?variant=12">Frisian 12x12</a><a id="v-8" data-icon="" href="?variant=8">Frisian 8x8</a><a id="v-malay" data-icon="" href="?variant=malay">Malay</a><a id="v-dameo" data-icon="" href="?variant=dameo">Dameo 8x8</a></nav>
       </div>
     </aside>
     <div class="analyse__board main-board"></div>
