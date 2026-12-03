@@ -14,7 +14,7 @@ The MindSports page gives the setup only as a diagram. The setup above matches t
 
 - Quiet moves: one square forward, straight or diagonally. Men never move sideways or backwards by a quiet move.
 - **Linear move (decided by B):** a maximal straight line of contiguous own men along one of the three forward axes (vertical, both diagonals) moves together one square along that axis, if the square in front of the front man is empty. Diagonal lines count. A man with no own-man neighbour on an axis is a line of one, so it may move alone on that axis.
-- A man in a longer vertical line moves only with its line, not alone (as the rule is written here). **Open:** confirm this reading.
+- A man that has another own man next to it on a line (in the same column, or on the same diagonal) cannot step forward alone along that line. It moves only as part of the whole line. Example: men on c2 and c3, with c4 empty. The line c2-c3 moves to c3-c4 together; c3 alone may not go to c4. A man with no neighbour on an axis may step alone along that axis. Its moves on the other axes are unaffected.
 - Promotion: a man that ends its move on the far rank becomes a king. For a linear move, only the head man (the front one) is promoted.
 
 ## 3. Men captures
@@ -43,7 +43,7 @@ The MindSports page gives the setup only as a diagram. The setup above matches t
 - A player with no legal move loses. This covers no pieces left and all pieces blocked.
 - **Draw, one king vs one king (B, 3 Dec 2026):** an immediate draw when each side has exactly one piece, and that piece is a king.
 - **Draw, 25 king moves (B, 3 Dec 2026, "25-move draw"):** the reference counts consecutive quiet king moves with no capture. It resets on any capture or man move. At 25 the game is a draw. **Open:** confirm whether this counts plies (one side's turn) or full moves, and whether a man move resets the count (the reference assumes it does, as playstrategy's wording suggests).
-- Threefold repetition: on Wikipedia and playstrategy, not on MindSports and not confirmed by B. **Open,** and off in the reference (`THREEFOLD_REPETITION = False`).
+- **Threefold repetition is a draw (B, 3 Dec 2026):** the same position with the same side to move occurs three times in the game, not necessarily in a row.
 
 ## 7. Notation
 
@@ -54,7 +54,5 @@ The MindSports page gives the setup only as a diagram. The setup above matches t
 
 ## 8. Open points summary
 
-1. Threefold repetition is a draw (B to decide).
-2. Linear moves: a man in a longer line cannot move alone on that axis (confirm).
-3. 25-move draw: ply or full-move count, and whether a man move resets it (confirm).
-4. The starting setup against the MindSports diagram (verify).
+2. 25-move draw: ply or full-move count, and whether a man move resets it (open for B).
+3. The starting setup against the MindSports diagram (verify).

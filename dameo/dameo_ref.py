@@ -22,7 +22,7 @@ ALL8 = ORTH + ((1, 1), (1, -1), (-1, 1), (-1, -1))
 
 # Draw parameters (spec section 5). Threefold repetition is open in the spec, so it is off.
 NO_CAPTURE_KING_MOVES_DRAW = 25
-THREEFOLD_REPETITION = False
+THREEFOLD_REPETITION = True  # same position, same side to move, three times (B, 3 Dec 2026)
 
 
 def inside(c, r):
@@ -248,6 +248,12 @@ class Game:
         self.side = side
         self.king_quiet = king_quiet  # consecutive king-only quiet moves, no capture
         self.result = None  # None while playing, else 'W', 'B' or 'draw'
+        self.history = {}  # (board, side) -> count, for threefold repetition
+        self._seen()
+
+    def _seen(self):
+        key = (tuple(self.board), self.side)
+        self.history[key] = self.history.get(key, 0) + 1
 
     def moves(self):
         return legal_moves(self.board, self.side)
@@ -261,6 +267,7 @@ class Game:
             self.king_quiet = self.king_quiet + 1 if moved_kings else 0
         self.board = apply_move(self.board, move)
         self.side = BLACK if self.side == WHITE else WHITE
+        self._seen()
         self._update_result()
 
     def _update_result(self):
@@ -268,6 +275,9 @@ class Game:
             self.result = "draw"
             return
         if self.king_quiet >= NO_CAPTURE_KING_MOVES_DRAW:
+            self.result = "draw"
+            return
+        if THREEFOLD_REPETITION and self.history[(tuple(self.board), self.side)] >= 3:
             self.result = "draw"
             return
         if not self.moves():
