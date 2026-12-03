@@ -41,8 +41,8 @@ The MindSports page gives the setup only as a diagram. The setup above matches t
 ## 6. End of game and draws
 
 - A player with no legal move loses. This covers no pieces left and all pieces blocked.
-- **Draw, one king vs one king (B, 3 Dec 2026):** an immediate draw when each side has exactly one piece, and that piece is a king.
-- **Draw, 25 king moves (B, 3 Dec 2026, "25-move draw"):** the reference counts consecutive quiet king moves with no capture. It resets on any capture or man move. At 25 the game is a draw. **Open:** confirm whether this counts plies (one side's turn) or full moves, and whether a man move resets the count (the reference assumes it does, as playstrategy's wording suggests).
+- **Draw, one king vs one king (B, 3 Dec 2026):** an immediate draw when each side has exactly one piece, and that piece is a king. Men may not remain on the board.
+- **Draw, 50 plies of king moves (B, 3 Dec 2026):** the reference counts plies (one side's turn each) in which only kings made a quiet move. Any man move or any capture by either side resets the count to zero. At 50 the game is a draw. Source: playstrategy ("25 consecutive king moves"), which the authoritative rules file reads as 50 plies.
 - **Threefold repetition is a draw (B, 3 Dec 2026):** the same position with the same side to move occurs three times in the game, not necessarily in a row.
 
 ## 7. Notation
@@ -54,5 +54,4 @@ The MindSports page gives the setup only as a diagram. The setup above matches t
 
 ## 8. Open points summary
 
-2. 25-move draw: ply or full-move count, and whether a man move resets it (open for B).
 3. The starting setup against the MindSports diagram (verify).

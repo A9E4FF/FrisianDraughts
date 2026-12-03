@@ -21,7 +21,7 @@ ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 ALL8 = ORTH + ((1, 1), (1, -1), (-1, 1), (-1, -1))
 
 # Draw parameters (spec section 5). Threefold repetition is open in the spec, so it is off.
-NO_CAPTURE_KING_MOVES_DRAW = 25
+NO_CAPTURE_KING_MOVES_DRAW = 50  # plies of king-only quiet moves (B, 3 Dec 2026); any man move or capture resets
 THREEFOLD_REPETITION = True  # same position, same side to move, three times (B, 3 Dec 2026)
 
 
@@ -274,7 +274,7 @@ class Game:
         if is_king_vs_king(self.board):
             self.result = "draw"
             return
-        if self.king_quiet >= NO_CAPTURE_KING_MOVES_DRAW:
+        if self.king_quiet >= NO_CAPTURE_KING_MOVES_DRAW:  # counted in plies
             self.result = "draw"
             return
         if THREEFOLD_REPETITION and self.history[(tuple(self.board), self.side)] >= 3:
