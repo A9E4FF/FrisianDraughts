@@ -262,6 +262,19 @@ static void run_checks() {
     for (auto& m : ms) if (m.capture && m.steps.back().second == sq(5, 5)) midok = !m.promote;
     expect(midok, "man passing the back row mid-capture is not crowned");
 
+    // man captures an enemy king: e4 over e5 to e6
+    ms.clear();
+    legal(from_pieces({{"e4", WM}, {"e5", BK}}), WHITE, ms);
+    bool kingcap = !ms.empty() && ms[0].capture && ms[0].captured[0] == sq(4, 4);
+    expect(kingcap, "man captures an enemy king");
+
+    // king d1, black men d4 and d6: only d1xd5xd7 and d1xd5xd8
+    ms.clear();
+    legal(from_pieces({{"d1", WK}, {"d4", BM}, {"d6", BM}}), WHITE, ms);
+    bool blocked = ms.size() == 2;
+    for (auto& m : ms) if (m.steps.back().second != sq(3, 6) && m.steps.back().second != sq(3, 7)) blocked = false;
+    expect(blocked, "king blocked by man on d6: only d1xd5xd7 and d1xd5xd8");
+
     std::printf("%d checks, %d failed\n", check_count, check_fail);
 }
 

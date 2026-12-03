@@ -21,13 +21,14 @@ The MindSports page gives the setup only as a diagram. The setup above matches t
 
 - A man captures by a short leap over an adjacent enemy man to the empty square beyond.
 - Captures go forwards, backwards and sideways, orthogonally only, never diagonally. (MindSports.)
+- A man may capture an enemy king exactly as it captures a man (B, 3 Dec 2026).
 - A man passing the far rank during a capture is not crowned; it is crowned only if its move ends there. (MindSports.)
 
 ## 4. Kings
 
 - Kings are men that have been crowned.
 - Quiet moves: queen-like, any number of empty squares in any of the 8 directions.
-- Captures: rookwise (orthogonal only). A king jumps an enemy piece from any distance along a line of empty squares, and may land on any empty square beyond the captured piece. (B, 3 Dec 2026.)
+- Captures: rookwise (orthogonal only). A king may be captured by a man or by a king. A king jumps an enemy piece from any distance along a line of empty squares, and may land on any empty square beyond the captured piece. (B, 3 Dec 2026.)
 - Kings may capture backwards and sideways.
 
 ## 5. Captures and maximum capture

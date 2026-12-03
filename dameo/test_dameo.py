@@ -72,6 +72,20 @@ def test_promotion_only_when_move_ends_on_back_row():
     check(mid and not mid[0][3], "man passing the back row mid-capture is not crowned")
 
 
+def test_man_captures_king():
+    # Black king on e5 is taken by the white man on e4 (short leap to e6).
+    b = board({"e4": (W, M), "e5": (B, K)})
+    caps = captures(b, W)
+    check(any(m[2] == (sq("e5"),) for m in caps), "man captures an enemy king")
+
+
+def test_king_blocked_by_man_on_d6():
+    # White king d1, black man d4, black man d6: only d1xd5xd7 and d1xd5xd8.
+    b = board({"d1": (W, K), "d4": (B, M), "d6": (B, M)})
+    seqs = sorted(D.move_text(m) for m in captures(b, W))
+    check(seqs == ["d1xd5xd7", "d1xd5xd8"], f"king blocked by d6 man ({seqs})")
+
+
 def test_playouts_no_crash():
     results = {}
     for s in range(300):
@@ -86,5 +100,7 @@ if __name__ == "__main__":
     test_king_flying_landing_any_square()
     test_maximum_capture_is_mandatory()
     test_promotion_only_when_move_ends_on_back_row()
+    test_man_captures_king()
+    test_king_blocked_by_man_on_d6()
     test_playouts_no_crash()
     print("all checks passed")
