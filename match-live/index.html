@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live match · rún vs Scan</title>
+<style>
+:root { --bg:#efefef; --panel:#fff; --ink:#2b2b2b; --muted:#7a7a7a; --line:#dcdcdc;
+        --light:#f0d9b5; --dark:#b58863; --from:#cdd26a; --to:#aaa23a; --win:#2e7d32; --loss:#c62828; }
+* { box-sizing:border-box; }
+body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+header { background:#2b2b2b; color:#f2f2f2; padding:14px 20px; }
+header h1 { margin:0; font-size:18px; font-weight:600; }
+header p { margin:4px 0 0; color:#bbb; font-size:13px; }
+main { max-width:1280px; margin:0 auto; padding:16px 20px 40px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-bottom:16px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; }
+.card h2 { margin:0 0 6px; font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+.big { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
+.sub { color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; }
+.bar { height:6px; background:#e4e4e4; border-radius:3px; overflow:hidden; margin:8px 0 4px; }
+.bar > div { height:100%; background:#555; }
+h3 { font-size:15px; margin:22px 0 10px; }
+.boards { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+.game { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px; }
+.game .who { display:flex; justify-content:space-between; font-size:12.5px; margin:2px 2px 6px; gap:6px; }
+.game .who span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; }
+.game .meta { font-size:12px; color:var(--muted); margin:6px 2px 0; font-variant-numeric:tabular-nums; }
+svg.board { width:100%; display:block; border-radius:3px; }
+table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); font-variant-numeric:tabular-nums; }
+th, td { text-align:left; padding:5px 10px; border-bottom:1px solid var(--line); font-size:13px; }
+th { color:var(--muted); font-weight:600; font-size:12px; }
+td.w { color:var(--win); font-weight:600; } td.l { color:var(--loss); font-weight:600; }
+.tabs { display:flex; gap:6px; margin:0 0 10px; flex-wrap:wrap; }
+.tabs button { border:1px solid var(--line); background:var(--panel); padding:5px 12px; border-radius:14px; cursor:pointer; font:inherit; font-size:13px; }
+.tabs button.on { background:#2b2b2b; color:#fff; border-color:#2b2b2b; }
+.empty { color:var(--muted); padding:10px 2px; }
+#status { font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">rún vs Scan · live</h1>
+  <p>Frisian draughts 10×10, fixed depth 24, openings from the hub_match book, each opening played with both colours. Run 1 uses Scan's 5-piece bitbases in both engines, run 2 the same openings without them. <span id="status"></span></p>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+  <div class="tabs" id="tabs"></div>
+  <h3>Games in progress</h3>
+  <div class="boards" id="boards"></div>
+  <h3>Finished games</h3>
+  <div id="finished"></div>
+</main>
+<script>
+const API = "https://api.github.com/repos/A9E4FF/FrisianDraughts/contents/live.json?ref=match-live";
+const RAW = "https://raw.githubusercontent.com/A9E4FF/FrisianDraughts/match-live/live.json";
+const POLL = 75000;              // unauthenticated GitHub API allows 60 requests an hour
+let data = null, shown = null;
+
+const elo = s => { s = Math.min(Math.max(s, 1e-4), 1 - 1e-4); return -400 * Math.log10(1 / s - 1); };
+const pts = g => g.result === "1/2-1/2" ? 0.5 : ((g.result === "1-0") === (g.white === "gen1") ? 1 : 0);
+const scored = r => r.games.filter(g => ["1-0", "0-1", "1/2-1/2"].includes(g.result));
+const fmtElo = e => (e >= 0 ? "+" : "−") + Math.abs(Math.round(e));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function stats(r) {
+  const per = {};
+  for (const g of scored(r)) (per[g.opening] ??= []).push(pts(g));
+  const v = Object.values(per).map(a => a.reduce((x, y) => x + y, 0) / a.length);
+  const n = v.length; if (!n) return null;
+  const m = v.reduce((x, y) => x + y, 0) / n;
+  const se = Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / n / n);
+  const g = scored(r), w = g.filter(x => pts(x) === 1).length, d = g.filter(x => pts(x) === .5).length;
+  return { m, se, n, games: g.length, w, d, l: g.length - w - d, per };
+}
+
+function board(hub, last) {
+  const s = 22, marks = (last || "").split(/[-x]/).filter(Boolean).map(Number);
+  const from = marks[0], to = marks[marks.length - 1];
+  let out = `<svg class="board" viewBox="0 0 ${10*s} ${10*s}">`;
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+    const dark = (r + c) % 2 === 1;
+    let fill = dark ? "var(--dark)" : "var(--light)";
+    if (dark) { const sq = r * 5 + Math.floor(c / 2) + 1; if (sq === from) fill = "var(--from)"; if (sq === to) fill = "var(--to)"; }
+    out += `<rect x="${c*s}" y="${r*s}" width="${s}" height="${s}" fill="${fill}"/>`;
+  }
+  if (hub && hub.length === 51) for (let sq = 1; sq <= 50; sq++) {
+    const p = hub[sq]; if (p === "e") continue;
+    const r = Math.floor((sq - 1) / 5), c = 2 * ((sq - 1) % 5) + (r % 2 === 0 ? 1 : 0);
+    const x = c * s + s / 2, y = r * s + s / 2, white = "wW".includes(p);
+    out += `<circle cx="${x}" cy="${y}" r="${s*0.4}" fill="${white ? "#fafafa" : "#262626"}" stroke="${white ? "#777" : "#000"}" stroke-width="1.2"/>`;
+    if ("WB".includes(p)) out += `<circle cx="${x}" cy="${y}" r="${s*0.17}" fill="${white ? "#464646" : "#d4a82a"}"/>`;
+  }
+  return out + "</svg>";
+}
+
+function scoreCard(label, r) {
+  const st = stats(r), done = r.games.length, total = r.total ?? "?";
+  if (!st) return `<div class="card"><h2>${esc(label)}</h2><div class="big">–</div><div class="sub">${done} of ${total} games played</div></div>`;
+  const lo = elo(st.m - 1.96 * st.se), hi = elo(st.m + 1.96 * st.se);
+  return `<div class="card"><h2>${esc(label)}</h2>
+    <div class="big">${(100*st.m).toFixed(1)}% <span style="font-size:17px">${fmtElo(elo(st.m))} Elo</span></div>
+    <div class="sub">95%: ${fmtElo(lo)} to ${fmtElo(hi)} · rún W/D/L ${st.w}/${st.d}/${st.l}</div>
+    <div class="bar"><div style="width:${total === "?" ? 0 : 100*done/total}%"></div></div>
+    <div class="sub">${done} of ${total} games${r.finished ? " · finished" : ""}</div></div>`;
+}
+
+function compareCard(runs) {
+  const a = runs["without bitbases"], b = runs["with bitbases"];
+  if (!a || !b) return "";
+  const sa = stats(a), sb = stats(b); if (!sa || !sb) return "";
+  const keys = Object.keys(sa.per).filter(k => k in sb.per && sa.per[k].length === 2 && sb.per[k].length === 2);
+  if (!keys.length) return "";
+  const mean = x => x.reduce((p, q) => p + q, 0) / x.length;
+  const d = keys.map(k => mean(sb.per[k]) - mean(sa.per[k])), m = mean(d);
+  const se = Math.sqrt(d.reduce((x, y) => x + (y - m) ** 2, 0) / d.length / d.length);
+  return `<div class="card"><h2>Effect of bitbases (paired)</h2>
+    <div class="big">${m >= 0 ? "+" : "−"}${Math.abs(100*m).toFixed(1)} pts</div>
+    <div class="sub">95%: ${(100*(m-1.96*se)).toFixed(1)} to ${(100*(m+1.96*se)).toFixed(1)} score points for rún, on ${keys.length} openings finished in both runs. At depths 6–14 the change was −5.4.</div></div>`;
+}
+
+function render() {
+  if (!data) return;
+  document.getElementById("title").textContent = (data.title || "rún vs Scan") + " · live";
+  const runs = data.runs || {}, labels = Object.keys(runs);
+  document.getElementById("cards").innerHTML = labels.map(l => scoreCard(l, runs[l])).join("") + compareCard(runs);
+  if (!shown || !runs[shown]) shown = data.current || labels[0];
+  document.getElementById("tabs").innerHTML = labels.map(l => `<button class="${l === shown ? "on" : ""}" data-l="${esc(l)}">${esc(l)}</button>`).join("");
+  const r = runs[shown] || { running: {}, games: [] };
+  const live = Object.values(r.running || {}).sort((x, y) => x.game - y.game);
+  document.getElementById("boards").innerHTML = live.length ? live.map(g => {
+    const info = g.info || {}, ev = n => info[n] ? `${n === "gen1" ? "rún" : n} d${info[n].depth ?? "?"} ${info[n].score ?? ""}` : "";
+    const name = n => n === "gen1" ? "rún" : n;
+    return `<div class="game"><div class="who"><span>○ ${esc(name(g.white))} – ● ${esc(name(g.black))}</span><span>#${g.game}</span></div>
+      ${board(g.hub, g.moves[g.moves.length - 1])}
+      <div class="meta">${esc(g.opening.replace("frisian_book_6-14_60 ", "book "))} · ply ${g.moves.length} · last ${esc(g.moves[g.moves.length - 1] || "–")}</div>
+      <div class="meta">${esc([ev("gen1"), ev("Scan")].filter(Boolean).join(" · "))}</div></div>`;
+  }).join("") : `<div class="empty">${r.finished ? "This run is finished." : "Waiting for games to start."}</div>`;
+  const fin = [...(r.games || [])].sort((x, y) => y.game - x.game);
+  document.getElementById("finished").innerHTML = fin.length ? `<table><tr><th>#</th><th>White</th><th>Black</th><th>Opening</th><th>Result</th><th>For rún</th><th>Plies</th><th>Ending</th></tr>` +
+    fin.map(g => { const p = pts(g), name = n => n === "gen1" ? "rún" : n;
+      return `<tr><td>${g.game}</td><td>${esc(name(g.white))}</td><td>${esc(name(g.black))}</td><td>${esc(g.opening.replace("frisian_book_6-14_60 ", "book "))}</td>
+        <td>${esc(g.result.replace("1/2-1/2", "½-½"))}</td><td class="${p === 1 ? "w" : p === 0 ? "l" : ""}">${p === 1 ? "win" : p === 0 ? "loss" : "draw"}</td><td>${g.plies}</td><td>${esc(g.termination)}</td></tr>`; }).join("") + "</table>"
+    : `<div class="empty">No finished games yet.</div>`;
+}
+
+document.getElementById("tabs").addEventListener("click", e => { const l = e.target.dataset?.l; if (l) { shown = l; render(); } });
+
+async function poll() {
+  let text = null;
+  try {
+    const r = await fetch(API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+    if (r.ok) text = await r.text();
+  } catch (e) {}
+  if (text === null) { try { const r = await fetch(RAW + "?t=" + Date.now()); if (r.ok) text = await r.text(); } catch (e) {} }
+  if (text !== null) {
+    try { data = JSON.parse(text); render(); } catch (e) {}
+  }
+  const age = data?.updated ? Math.round((Date.now() / 1000 - data.updated) / 60) : null;
+  document.getElementById("status").textContent = text === null ? " Could not load the latest data; retrying." :
+    ` Data from ${age < 1 ? "under a minute" : age + " min"} ago; refreshes every ${POLL/1000} s.`;
+}
+poll(); setInterval(poll, POLL);
+</script>
+</body>
+</html>
