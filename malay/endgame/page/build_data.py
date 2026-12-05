@@ -110,7 +110,9 @@ presets = [
     dict(title="A short win (5 plies)", **pick2(5, 5, 0, centre)),
     dict(title="Lone king to move, lost in 18 plies", **pick2(18, 20, 1, centre)),
 ]
-data = {"t3": t3, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
+d51 = os.path.join(EG, "draws51.json")
+draws51 = json.load(open(d51)) if os.path.exists(d51) else []
+data = {"t3": t3, "draws51": draws51, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
         "draws": draws, "lines34": lines34, "lines45": lines45, "presets": presets,
         "counts": {"draw3": len(draws), "draw4": len(per)}}
 json.dump(data, open("data.json", "w"))

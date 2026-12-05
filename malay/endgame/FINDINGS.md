@@ -2,7 +2,7 @@
 
 Question (B, 2 Dec 2026): how many kings are needed to capture a lone king under the Malay rules (gap capture, kings also move along rows and columns, club rule, 50-move rule)? Unknown so far.
 
-**Answer: three kings win, two kings do not.** Three kings force a win from 99.7% of all positions with the attackers to move, in at most 19 plies (10 attacker moves). Two kings win only when the lone king is already in a tactic of at most 3 plies, so 2 kings against 1 is a draw (and ends by the 50-move rule). A fourth king adds little: 99.995% of positions with the attackers to move are won, again in at most 19 plies.
+**Answer: three kings win, two kings do not.** Three kings force a win from 99.7% of all positions with the attackers to move, in at most 19 plies (10 attacker moves). Two kings win only when the lone king is already in a tactic of at most 3 plies, so 2 kings against 1 is a draw (and ends by the 50-move rule). A fourth king adds little: 99.995% of positions with the attackers to move are won, again in at most 19 plies. **Even five kings do not always win:** 108 positions (27 up to symmetry) are drawn, because every attacker move allows a compulsory multi-capture of 3 to 5 kings. **Three kings against two is mostly a draw** (see the 3v2 section).
 
 ## Method
 
@@ -26,21 +26,48 @@ Checks:
 | 3 kings | lone king | 921,200 | 569,370 (61.8%) | 326,602 | 20 plies |
 | 4 kings | attacker | 10,593,800 | 10,593,266 (99.995%) | 534 | 19 plies |
 | 4 kings | lone king | 10,593,800 | 8,561,452 (80.8%) | 1,865,774 | 20 plies |
+| 5 kings | attacker | 95,344,200 | 95,344,092 (99.9999%) | 108 | 19 plies |
+| 5 kings | lone king | 95,344,200 | 83,592,808 (87.7%) | 10,882,628 | 20 plies |
 
-"Lone king to move" rows count wins of the attackers. The lone king wins only by capturing (all attackers at once in 25,226 of the 3v1 positions) or, in 2 positions with 3 kings (96 with 4), by being stuck, which the club rule rewards.
+"Lone king to move" rows count wins of the attackers. The lone king wins only by capturing (all attackers at once in 25,226 of the 3v1 positions) or, in 2 positions with 3 kings (96 with 4, 2,262 with 5), by being stuck, which the club rule rewards.
 
 What decides the result:
 - With 3 kings the lone king is lost in 97.1% of positions where it has no capture (550,324 of 566,822) and only draws in 2.9%. The draws in the lone king's favour come almost entirely from positions where it has a capture: it must capture, takes one king, and the game is 2 kings against 1, which is a draw (310,106 of the 354,378 such positions). So the attackers must never leave a king where it can be taken, even as a "trade".
 - The 3,054 drawn 3v1 positions with the attackers to move are almost all lone kings on the edge (2,894, mostly on 5, 46, 1, 6, 45, 50, 2, 16, 49 and 35) where every attacker move walks into a capture, so they are tempo problems, not a missing mating pattern.
 - Typical wins are short: 3v1 wins with the attackers to move are 1 ply (327,508), 3 (129,478), 5 to 15 (about 460,000) and only 4,044 take 17 or 19 plies. Distances are odd for the attackers to move and even for the lone king to move.
 
+## Five kings against one: 108 draws
+
+`kings_ab.cpp` (below) solves 5v1 completely (211.9 million index slots, about 4 minutes on 4 cores). 108 positions with the attackers to move are drawn, 27 up to the four board symmetries, all with the lone king on the edge or one square in (1, 2, 3, 5, 6, 10, 16, 25, 26, 35, 41, 45, 46, 48, 49, 50). Example: kings on 3, 21, 22, 24, 33, lone king on 1, White to move. In every one, each attacker move (41 to 85 per position) lets the lone king capture 3, 4 or all 5 kings in one compulsory maximum capture; the best the attackers can get is a drawn 2v1 or 1v1. Independent check (`page/gen_draws51.py`): for every attacker move in all 108 positions, `malay_ref.py` generates the lone king's replies, and the separate `kings_retro` 4v1 table confirms one of them reaches a position the attackers do not win. Earlier work had only shown that a fifth king added to the 534 drawn 4v1 positions wins; that remains true.
+
+## Three kings against two
+
+`kings_ab.cpp` solves 3v2 with every smaller ending (3v1, 2v2, 1v2, ...) in about 15 seconds on 4 cores (48.0 million index slots).
+
+| position set | side to move | positions | White wins | draw | Black wins | longest |
+|---|---|---|---|---|---|---|
+| all | White | 21,187,600 | 11,514,672 (54.3%) | 9,636,934 (45.5%) | 35,994 (0.2%) | 27 plies |
+| all | Black | 21,187,600 | 314,306 (1.5%) | 19,756,682 (93.2%) | 1,116,612 (5.3%) | 28 plies |
+| quiet (no capture for either side) | White | 5,335,618 | 666,722 (12.5%) | 4,668,896 (87.5%) | 0 | 27 plies |
+| quiet | Black | 5,335,618 | 4,346 (0.1%) | 5,262,452 (98.6%) | 68,820 (1.3%) | 24 plies |
+
+- **3 kings do not beat 2.** With Black to move in a quiet position Black holds 99.9%. White's 54% with White to move comes from black kings already en prise; in quiet positions White wins 12.5%, mostly 3 or 5 ply tactics, and about 172,000 real manoeuvring wins (11 to 27 plies).
+- Black pairs in the corners or on the edge (46+50, 45+50, 5+50, 1+45, ...) hold in 100% (rounded) of quiet positions with White to move; adjacent centre pairs (12+18, 17+22, 29+34, 33+39) hold only 41%.
+- Black wins 5.3% with Black to move, 894,756 of them at once by capturing all three white kings. In 52 positions White loses by the club rule: every White move leaves Black stuck.
+- 2v2 (part of the same run): 11.3% won for the side to move (1 or 3 plies, tactics), 0.2% lost, 88.5% drawn, identical for both colours as it must be.
+- The 50-move rule never matters (longest win 28 plies).
+
+Checks (`verify_ab.py`, `kings_ab_stats.cpp`): `kings_ab` reproduces the `kings_retro` 3v1 and 4v1 numbers exactly (all distances); 400 optimal 3v2 lines replayed in `malay_ref.py` with 0 bad; the move generator matches `malay_ref.py` on 30,000 random positions (3v2, 2v2, 2v3, 3v1, 4v1, 5v1; 14,520 with captures), 0 mismatches; the 3v2 table is identical under all four board symmetries (127 million comparisons, 0 differences).
+
+Solver: `g++ -O2 -fopenmp -std=c++17 -o kings_ab kings_ab.cpp`, `./kings_ab AMAX BMAX [dumpdir]`. It stores no move graph: each material class is solved after the smaller ones, positions with a capture are resolved from the smaller classes in a forward pass, and the rest by unmoving kings backwards level by level (quiet king moves are reversible). Memory is about 4 bytes per index slot, so 4v2 (C(50,4)·C(50,2)·2 = 564 million slots) needs about 3 GB with this layout.
+
 ## What it means for the rules and the engine
 
 - The 50-move rule (100 plies) never matters for 3 or more kings against 1: the longest forced win is 20 plies. It only decides the drawn 2v1 and 1v1 endings. 
 - Engine search: a search depth of about 20 plies finds every 3v1 win. Below that the engine needs an evaluation that scores "3 or more kings, no men, against a lone king" as a win and "2 against 1" as a draw. A kings-only endgame table is cheap if wanted: 3v1 has 2.0 million states (the solver builds it in 2 seconds), 4v1 23.7 million (40 seconds, 25.6 million index slots); the file format would be the same win/draw/loss plus distance as in `kings_retro.cpp`. No table is needed for correctness.
 - Keep the capture check in the search: a lone king with a capture is the only way for it to draw 3v1, so the engine, when ahead 3 to 1, should prefer moves that leave the lone king no capture (the table shows this is exactly the winning plan).
-- Limits of this study: only kings against one king, no men on the board, 10x10 board. Positions with men (three-quiet-move limit applies) and 3v2, 4v2 and similar endings are not covered. Win distances are game-theoretic plies, not engine search depth.
+- Limits of this study: only kings against one king, no men on the board, 10x10 board. Positions with men (three-quiet-move limit applies) and 4v2 and larger endings are not covered. Win distances are game-theoretic plies, not engine search depth.
 
 ## Local explorer page
 
-`page/` builds `malay_kings_endgames.html`, a single local file (not published): a Lidraughts-styled board with an exact 3v1 trainer (every move with its exact result), a "how to win" guide, and an edge-case browser (all 3,054 drawn 3v1 positions, the 4th king that fixes each, worked lines for 4 and 5 kings). Build: dump the tables (`./kings_retro 3 /tmp/k3.bin`, `./kings_retro 4 /tmp/k4.bin`), build `kings_dfs`, run `python3 -I page/build_data.py` then `python3 -I page/build_page.py`. Finding from the model lines: in 400 sampled optimal 3v1 wins of 3 plies or more, White always gives up one or two kings in the last 2 to 6 plies (a forced-capture combination).
+`page/` builds `malay_kings_endgames.html`, a single local file (not published): a Lidraughts-styled board with an exact 3v1 trainer (every move with its exact result), a "how to win" guide, and an edge-case browser (all 3,054 drawn 3v1 positions, the 4th king that fixes each, worked lines for 4 and 5 kings). It also lists the 108 drawn 5v1 positions (the trainer shows the result of every attacker move) and has a 3 vs 2 tab with the results above. Build everything with `sh page/make_page.sh [workdir]` (about 10 minutes on 4 cores: the tables, `gen_draws51.py`, `gen_edge4.py`, then `build_data.py` and `build_page.py`). Finding from the model lines: in 400 sampled optimal 3v1 wins of 3 plies or more, White always gives up one or two kings in the last 2 to 6 plies (a forced-capture combination).
