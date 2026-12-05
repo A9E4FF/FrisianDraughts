@@ -78,6 +78,23 @@ Solver: `g++ -O2 -fopenmp -std=c++17 -o kings_ab kings_ab.cpp`, `./kings_ab AMAX
 - Checks: 400 optimal lines replayed in `malay_ref.py` (0 bad); move generator vs reference on 30,000 positions (0 mismatches); table identical under the four board symmetries (1.43 billion comparisons, 0 differences); the smaller classes computed in the same run equal the earlier runs (3v2, 4v1).
 - The explorer's trainer holds the 4v2 table (with 0v2 to 3v2): `kings_ab_pack.cpp` keeps one position per symmetry class (130.5 million) and zeroes the rest, 55 MB compressed; the page is about 85 MB and needs about 600 MB of browser memory (loads in about 6 s in desktop Chrome). Checked in the browser against the dumps: 3,000 random 2v2/3v2/4v2 positions and all positions of the five stored lines, 0 differences.
 
+## Five kings against two: an even clearer win
+
+`kings_ab_big.cpp` solves one large class with one byte per position (code: 0 draw, 1 + d win, 128 + d loss, 255 invalid) plus one candidate bit, reading all smaller classes from `kings_ab` dumps. Instead of move counters it marks the predecessors of positions won by the opponent as candidates and checks them forward, level by level, so distances stay exact. On 4v2 it reproduces the `kings_ab` table in every one of the 564 million slots (194 s instead of 470 s). 5v2 (5.19 billion slots, about 7 GB of memory) takes 28 minutes on 4 cores: `./kings_ab_big 5 2 big52.code ab42 ab`.
+
+| position set | side to move | positions | White wins | draw | Black wins | longest |
+|---|---|---|---|---|---|---|
+| all | White | 2,097,572,400 | 2,050,025,280 (97.73%) | 46,144,302 (2.20%) | 1,402,818 (0.07%) | 59 plies |
+| all | Black | 2,097,572,400 | 1,322,857,490 (63.07%) | 743,526,792 (35.45%) | 31,188,118 (1.49%) | 62 plies |
+| quiet | White | 274,609,800 | 274,609,448 (99.9999%) | 352 | 0 | 39 plies |
+| quiet | Black | 274,609,800 | 255,601,998 (93.08%) | 17,924,960 (6.53%) | 1,082,842 (0.39%) | 58 plies |
+
+- With White to move a quiet 5v2 position is drawn in only 352 cases out of 274.6 million.
+- With Black to move Black still draws 6.5% of quiet positions (4v2: 18.8%); the best pairs are again on the edge near a corner (32+46, 5+19, 41+46, 5+10: about a third), centre pairs about 0.4%.
+- Wins are a little shorter than in 4v2 (longest 59 and 62 plies against 63 and 64); the 50-move rule never decides 5v2 either.
+- Checks (`kings_ab_bigstats.cpp`, `verify_ab.py`): table identical under the four board symmetries (12.6 billion comparisons, 0 differences); 400 optimal lines replayed in `malay_ref.py`, 0 bad.
+- The 5v2 table is not in the explorer page (even folded by symmetry it would add several hundred MB).
+
 ## What it means for the rules and the engine
 
 - The 50-move rule (100 plies) never matters for 3 or more kings against 1: the longest forced win is 20 plies. It only decides the drawn 2v1 and 1v1 endings. 

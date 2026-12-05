@@ -61,7 +61,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
 </style>
 </head>
 <body>
-<header><h1>Malay kings endgames</h1><span>how three kings beat one, where a fourth or fifth king is needed, the positions where even five to eight kings only draw, and three or four kings against two. Exact solver tables, local page.</span></header>
+<header><h1>Malay kings endgames</h1><span>how three kings beat one, where a fourth or fifth king is needed, the positions where even five to eight kings only draw, and three, four or five kings against two. Exact solver tables, local page.</span></header>
 <main>
 <div id="boardwrap" class="card">
  <svg id="board" viewBox="0 0 100 100"></svg>
@@ -72,7 +72,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  </div>
 </div>
 <div class="card">
- <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3 and 4 vs 2</button></div>
+ <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3, 4, 5 vs 2</button></div>
 
  <section class="pane on" id="p-train">
   <div id="loading">Loading the solver tables (about 90 MB, up to half a minute)…</div>
@@ -178,6 +178,17 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <p><b>3. The wins are long.</b> The longest forced win is <b>63 plies</b> with White to move and <b>64</b> with Black to move, three times as long as in 3 vs 1. Most quiet wins take 13 to 31 plies. This is still well below the 100 plies of the 50-move rule, so the rule never decides a 4 vs 2 ending with best play.</p>
   <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (0 bad), the move generator matches the reference on 30,000 random positions, and the table is identical under all four board symmetries (1.43 billion comparisons, 0 differences). The 4 vs 2 table is in the trainer (folded by the board symmetries, it is still the bulk of this file and needs about 600 MB of memory). The lines below load into the trainer; step through them or play on from any position.</p>
   <div id="lines42" class="pre" style="flex-direction:column;align-items:stretch"></div>
+  <h2>Five kings against two</h2>
+  <p>The table of five white kings against two black kings (2,097,572,400 positions for each side to move, solved by <code>kings_ab_big.cpp</code> in 28 minutes) is not in the trainer, but here are its results.</p>
+  <table>
+   <tr><th></th><th>White wins</th><th>Draw</th><th>Black wins</th></tr>
+   <tr><td>White to move, all positions</td><td>97.73%</td><td>2.20%</td><td>0.07%</td></tr>
+   <tr><td>Black to move, all positions</td><td>63.07%</td><td>35.45%</td><td>1.49%</td></tr>
+   <tr><td>White to move, quiet</td><td>274,609,448 (99.9999%)</td><td>352</td><td>0</td></tr>
+   <tr><td>Black to move, quiet</td><td>93.08%</td><td>6.53%</td><td>0.39%</td></tr>
+  </table>
+  <p>The fifth king makes the win almost certain with White to move: only 352 of 274.6 million quiet positions are drawn. With Black to move Black still draws 6.5% of quiet positions, best with the kings on the edge near a corner (32 + 46, 5 + 19, 41 + 46, 5 + 10 hold about a third of the time). The longest win is 59 plies with White to move and 62 with Black to move, slightly shorter than with four kings; the 50-move rule never decides it.</p>
+  <p class="small">Checked: identical under the four board symmetries (12.6 billion comparisons), 400 optimal lines replayed in the Python reference rules (0 bad). The solver was validated by reproducing the 4 vs 2 table slot for slot.</p>
   <p class="small"></p>
  </section>
 </div>
