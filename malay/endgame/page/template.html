@@ -61,7 +61,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
 </style>
 </head>
 <body>
-<header><h1>Malay kings endgames</h1><span>how three kings beat one, where a fourth or fifth king is needed, the 108 positions where even five kings only draw, and three kings against two. Exact solver tables, local page.</span></header>
+<header><h1>Malay kings endgames</h1><span>how three kings beat one, where a fourth or fifth king is needed, the positions where even five to eight kings only draw, and three or four kings against two. Exact solver tables, local page.</span></header>
 <main>
 <div id="boardwrap" class="card">
  <svg id="board" viewBox="0 0 100 100"></svg>
@@ -72,7 +72,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  </div>
 </div>
 <div class="card">
- <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3 vs 2</button></div>
+ <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3 and 4 vs 2</button></div>
 
  <section class="pane on" id="p-train">
   <div id="loading">Loading the solver tables (about 20 MB, a few seconds)…</div>
@@ -101,7 +101,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
 
  <section class="pane" id="p-how">
   <h2>The result in one line</h2>
-  <p>Three kings beat a lone king from <b>99.67%</b> of all positions with White to move, always within <b>19 plies</b> (10 White moves). Two kings never force a win. Four kings leave 534 draws, and even <b>five kings leave 108 draws</b> (see Edge cases). Every position was solved exactly, so each statement below is a fact about the rules, not a rule of thumb.</p>
+  <p>Three kings beat a lone king from <b>99.67%</b> of all positions with White to move, always within <b>19 plies</b> (10 White moves). Two kings never force a win. Four kings leave 534 draws, and even <b>five kings leave 108 draws</b>, and proven draws exist with six, seven and eight kings (see Edge cases). Every position was solved exactly, so each statement below is a fact about the rules, not a rule of thumb.</p>
   <h2>How the win works</h2>
   <p><b>1. The win is a combination, not a squeeze.</b> In 400 randomly sampled optimal lines of 3 plies or more, White gives up one or two kings in every single one, in the last 2 to 6 plies. Captures are compulsory and the maximum capture must be played, so White can force the lone king to take a king and land on a square where a remaining king captures it. The quiet moves before it only build that pattern. Open the model lines below and watch the last moves: a move like <code>1-31</code> hangs kings on purpose.</p>
   <p><b>2. A king left en prise by accident almost always throws the win away.</b> If the lone king has a capture it is forced to take it, and the resulting 2 against 1 is a draw. Of the positions where the lone king has a capture, it loses in only 5.4% and draws in 87.5%. With no capture available it loses in 97.1% of positions. So give a king away only when the move list shows <span class="tag win">wins in N</span>; the trainer marks every move with its exact result.</p>
@@ -126,6 +126,11 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <h2>Where five kings are not enough</h2>
   <p>The full table of five kings against one (95,344,200 positions with White to move, all solved) has <b>108 drawn positions</b>, 27 up to the four symmetries of the board. Everything else is won, in at most 19 plies. In every one of the 108, <b>each White move lets the lone king make a compulsory multi-capture of 3, 4 or all 5 kings</b>. The best White can do is give up 3 or 4 kings and reach a drawn 2 against 1 or 1 against 1; the other moves lose outright. The lone king stands on the edge or one square in (1, 2, 3, 5, 6, 10, 16, 25, 26, 35, 41, 45, 46, 48, 49, 50).</p>
   <p class="small">These positions were found by the table of <code>kings_ab.cpp</code> and checked again with the Python reference rules and the separate 4 vs 1 table of <code>kings_retro.cpp</code>: for every White move the lone king has a capture into a position that White does not win. Click a position to load it; the trainer shows the result of every White move.</p>
+  <h2>Six, seven and eight kings: still not always a win</h2>
+  <p>A certificate search (<code>kings_lonedraw.cpp</code>) found drawn positions with even more kings: <b>136 with six kings</b> (34 up to symmetry), <b>122 with seven</b> (31) and <b>76 with eight</b> (19), all with White to move. Each one is a complete proof: White has no capture, and after every White move the lone king has a compulsory maximum capture of 4 to 8 kings that leaves at most two white kings, a draw (or a loss for White). The search finds all 534 draws of the exact 4 vs 1 table and exactly the 108 of the full 5 vs 1 table, and every certificate was replayed in the Python reference rules.</p>
+  <p>Here the white kings stand with one-square gaps along a route the flying lone king can follow, and the lone king (almost always on square 1 or 5, or their mirror images 46 and 50) already threatens to take them all. Moving a king off the route leaves enough on it; moving one into a gap opens another route.</p>
+  <p class="small"><b>Proven versus open:</b> every listed position is a proven draw. The lists for 6, 7 and 8 kings are <b>lower bounds</b>: a draw in which some White move leaves the lone king without a capture would not be found (no full 6 vs 1 table exists). Nine or more kings were not checked. In play these are composed traps; the side with many kings simply avoids such set-ups.</p>
+  <div class="pre">Show drawn positions with <select id="drawsK"><option value="5">5 kings (complete)</option><option value="6">6 kings (proven, may be incomplete)</option><option value="7">7 kings (proven, may be incomplete)</option><option value="8">8 kings (proven, may be incomplete)</option></select></div>
   <div id="draws51" class="list" style="margin-top:6px;max-height:320px"></div>
   <p class="small">Another curiosity of the club rule: in 2,262 positions with five kings and the lone king to move, the lone king is stuck and therefore wins.</p>
   <h2>Drawn positions with three kings: lone king on…</h2>
@@ -158,6 +163,21 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <p><b>4. Black sometimes wins.</b> 2 vs 2 with Black to move is already won for Black in 11% of positions (tactics), and in 3 vs 2 Black wins 5.3% with Black to move, 895,000 of them at once by capturing all three white kings in one move. In 52 positions with White to move White loses by the club rule: every White move leaves Black stuck, and a stuck side wins.</p>
   <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (all legal, right winner, right length), the move generator matches the reference on 30,000 random positions (half of them with captures), and the table is identical under all four board symmetries. Solver: <code>kings_ab.cpp</code> (about 15 seconds on 4 cores). The whole 3 vs 2 table is in the trainer: set up any position with up to three white and two black kings, or load one of the model positions below.</p>
   <div id="models32" class="pre" style="flex-direction:column;align-items:stretch"></div>
+  <h2>Four kings against two: a win</h2>
+  <p>The full table of four white kings against two black kings has 238,360,500 positions for each side to move (solved with every smaller ending in 8 minutes on 4 cores).</p>
+  <table>
+   <tr><th></th><th>White wins</th><th>Draw</th><th>Black wins</th></tr>
+   <tr><td>White to move, all positions</td><td>225,850,232 (94.8%)</td><td>12,256,646 (5.1%)</td><td>253,622 (0.1%)</td></tr>
+   <tr><td>Black to move, all positions</td><td>84,902,387 (35.6%)</td><td>146,858,427 (61.6%)</td><td>6,599,686 (2.8%)</td></tr>
+   <tr><td>White to move, quiet<sup>*</sup></td><td>42,164,813 (99.93%)</td><td>30,991 (0.07%)</td><td>0</td></tr>
+   <tr><td>Black to move, quiet<sup>*</sup></td><td>33,997,272 (80.6%)</td><td>7,925,882 (18.8%)</td><td>272,650 (0.6%)</td></tr>
+  </table>
+  <p class="small"><sup>*</sup> Quiet: neither side has a capture in the position (42,195,804 positions per side to move).</p>
+  <p><b>1. Four kings beat two.</b> In quiet positions with White to move, White wins 99.93%. The fourth king is what three kings were missing against two, just as the third king was against one.</p>
+  <p><b>2. Black's chances come from tempo.</b> With Black to move in a quiet position Black still draws 18.8%: Black uses the move to set up a capture or an exchange that White cannot avoid. The black pairs that hold most often with Black to move are on the edge near a corner (41 + 46, 5 + 10, 45 + 50, 1 + 6: about half the time); centre pairs hold only about 2%.</p>
+  <p><b>3. The wins are long.</b> The longest forced win is <b>63 plies</b> with White to move and <b>64</b> with Black to move, three times as long as in 3 vs 1. Most quiet wins take 13 to 31 plies. This is still well below the 100 plies of the 50-move rule, so the rule never decides a 4 vs 2 ending with best play.</p>
+  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (0 bad), the move generator matches the reference on 30,000 random positions, and the table is identical under all four board symmetries (1.43 billion comparisons, 0 differences). The 4 vs 2 table (about 560 million positions) is not in the trainer; the lines below are stored as finished games, with the exact result at each step.</p>
+  <div id="lines42" class="pre" style="flex-direction:column;align-items:stretch"></div>
   <p class="small"></p>
  </section>
 </div>
@@ -364,8 +384,9 @@ function render(){
     txt=`<b>${who} wins</b> in ${ev.n} ${ev.n===1?'ply':'plies'} with best play`+(ev.n>0?` <span class="small">(${Math.ceil(ev.n/2)} ${who} move${Math.ceil(ev.n/2)===1?'':'s'})</span>`:'');
     box.classList.add(ev.r==='w'?'win':'loss');
   } else if(ev.r==='d'){txt="<b>Draw</b>: neither side can force a win."+(w<=2&&k===1?" Two kings against one cannot win.":"");box.classList.add('draw')}
+  else if(w===4&&k===2&&S.mode==="line"){txt="";box.classList.add('draw')}
   else{txt=`<b>${w} white and ${k} black king${k===1?'':'s'}</b>: no table for this material.`+((w>=5&&k===1&&!e.note)?" Use the search button to look for a short win.":"");box.classList.add('draw')}
-  if(e.note)txt+=`<div class="small" style="margin-top:4px">${e.note}</div>`;
+  if(e.note)txt+=txt?`<div class="small" style="margin-top:4px">${e.note}</div>`:e.note;
   box.innerHTML=txt;
   $("bSearch").style.display=(w>=5&&k===1)?"":"none";
   // outcomes of each move
@@ -502,6 +523,13 @@ function buildHow(){
     b.onclick=()=>{$("mySide").value="2";load(p.A,p.d,p.side,p.note||"");if(p.play)$("bAuto").click();showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
     b32.appendChild(b);
   });
+  const b42=$("lines42");b42.innerHTML="";
+  (DATA.lines42||[]).forEach(l=>{
+    const p=l.pos[0],b=document.createElement("button");b.style.textAlign="left";
+    b.innerHTML=`<b>${l.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · white kings on ${p.A.join(", ")}, black kings on ${p.d.join(", ")} · ${l.pos.length-1} plies shown</span>`;
+    b.onclick=()=>{loadLine42(l);window.scrollTo({top:0,behavior:"smooth"})};
+    b42.appendChild(b);
+  });
   DATA.presets.forEach((p,i)=>{
     const b=document.createElement("button");
     b.innerHTML=`<b>${p.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · kings on ${p.A.join(", ")}, ${[].concat(p.d).length>1?'black kings on '+p.d.join(", "):'lone king on '+p.d} · ${p.dist} plies</span>`;
@@ -530,11 +558,13 @@ function buildEdge(){
   };
   DATA.lines34.forEach(l=>mkBtn($("lines34"),l,34));
   DATA.lines45.forEach(l=>mkBtn($("lines45"),l,45));
-  const d5=DATA.draws51||[],el=$("draws51");
+  const el=$("draws51");let d5=[];
+  const fill=()=>{const K=+$("drawsK").value;d5=(DATA.draws51||[]).filter(x=>(x.k||5)===K);
   const seen=new Set();
-  el.innerHTML=d5.map((x,i)=>{const first=!seen.has(x.cls);seen.add(x.cls);return `<div data-i="${i}" ${first?'':'style="opacity:.75"'}>${first?'<b>Class '+(x.cls+1)+'</b>':'&nbsp;&nbsp;symmetric'} · kings on ${x.A.join(", ")}, lone king on ${x.d} · ${x.moves} White moves: ${x.drawMoves} draw, ${x.lossMoves} lose · lone king takes ${x.taken[0]}–${x.taken[1]}</div>`}).join("");
+  el.innerHTML=d5.map((x,i)=>{const first=!seen.has(x.cls);seen.add(x.cls);return `<div data-i="${i}" ${first?'':'style="opacity:.75"'}>${first?'<b>Class '+(x.cls+1)+'</b>':'&nbsp;&nbsp;symmetric'} · kings on ${x.A.join(", ")}, lone king on ${x.d} · ${x.moves} White moves: ${x.drawMoves} draw, ${x.lossMoves} lose · lone king takes ${x.taken[0]}–${x.taken[1]}</div>`}).join("")};
+  $("drawsK").onchange=fill;fill();
   el.onclick=ev=>{const t=ev.target.closest("div[data-i]");if(!t)return;el.querySelectorAll(".on").forEach(n=>n.classList.remove("on"));t.classList.add("on");const x=d5[+t.dataset.i];
-    $("mySide").value="2";load(x.A,x.d,0,`<b>Five kings, and still a draw.</b> Every White move lets the lone king capture 3 to 5 kings at once (compulsory maximum capture). The best White can do is reach a drawn 2 against 1 or 1 against 1. Try the moves below.`);showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
+    $("mySide").value="2";load(x.A,x.d,0,`<b>${["","","","","","Five","Six","Seven","Eight"][x.k||5]} kings, and still a draw.</b> Every White move lets the lone king capture ${x.taken[0]} to ${x.taken[1]} kings at once (compulsory maximum capture). The best White can do is reach a drawn 2 against 1 or 1 against 1. Try the moves below.`);showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
 }
 function loadLine(l,nk){
   S.hist=[];S.cur=0;S.sel=null;S.marks=null;S.mode="line";
@@ -545,6 +575,12 @@ function loadLine(l,nk){
     if(i===0){S.hist.push({p,m:null,label:"+K"+l.add,note:`<b>With a ${nk}th king on ${l.add}, White wins in ${l.win} plies.</b>`})}
     else{const m=diffMove(S.hist[S.hist.length-1].p,p);S.hist.push({p,m,label:m?moveStr(m):"",note:i===l.pos.length-1?"Game over.":""})}
   });
+  S.cur=0;showTab("train");render();
+}
+function loadLine42(l){
+  S.hist=[];S.cur=0;S.sel=null;S.marks=null;S.mode="line";
+  const txt=q=>{const [w,k]=[q.A.length,q.d.length];if(!w||!k)return"Game over.";if(q.v===0)return`<b>Table: draw</b> (${w} vs ${k}).`;const mover=q.side===0?'White':'Black',other=q.side===0?'Black':'White';const who=q.v===1?mover:other;return`<b>Table: ${who} wins in ${q.n} ${q.n===1?'ply':'plies'}</b> (${w} vs ${k}).`};
+  l.pos.forEach((q,i)=>{const p=mk(q.A,q.d,q.side);const m=i?diffMove(S.hist[S.hist.length-1].p,p):null;S.hist.push({p,m,label:m?moveStr(m):"",note:(i?"":l.title+". ")+txt(q)+(i===0&&l.pos.length>1?" Step through the best line with ▶.":"")})});
   S.cur=0;showTab("train");render();
 }
 function pickDrawSq(sq){

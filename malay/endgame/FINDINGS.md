@@ -61,6 +61,23 @@ Checks (`verify_ab.py`, `kings_ab_stats.cpp`): `kings_ab` reproduces the `kings_
 
 Solver: `g++ -O2 -fopenmp -std=c++17 -o kings_ab kings_ab.cpp`, `./kings_ab AMAX BMAX [dumpdir]`. It stores no move graph: each material class is solved after the smaller ones, positions with a capture are resolved from the smaller classes in a forward pass, and the rest by unmoving kings backwards level by level (quiet king moves are reversible). Memory is about 4 bytes per index slot, so 4v2 (C(50,4)·C(50,2)·2 = 564 million slots) needs about 3 GB with this layout.
 
+## Four kings against two: a win
+
+`./kings_ab 4 2` solves 4v2 with every smaller ending in 8 minutes on 4 cores (564 million index slots, about 4 GB of memory; dump 1.7 GB).
+
+| position set | side to move | positions | White wins | draw | Black wins | longest |
+|---|---|---|---|---|---|---|
+| all | White | 238,360,500 | 225,850,232 (94.8%) | 12,256,646 (5.1%) | 253,622 (0.1%) | 63 plies |
+| all | Black | 238,360,500 | 84,902,387 (35.6%) | 146,858,427 (61.6%) | 6,599,686 (2.8%) | 64 plies |
+| quiet (no capture for either side) | White | 42,195,804 | 42,164,813 (99.93%) | 30,991 (0.07%) | 0 | 59 plies |
+| quiet | Black | 42,195,804 | 33,997,272 (80.6%) | 7,925,882 (18.8%) | 272,650 (0.6%) | 64 plies |
+
+- **4 kings beat 2**: with White to move a quiet position is won 99.93% of the time. The extra king does against two what the third king does against one.
+- With Black to move in a quiet position Black still draws 18.8%, using the tempo to force a capture or exchange. Best black pairs with Black to move: on the edge next to a corner (41+46, 5+10, 45+50, 1+6), about 50 to 57%; centre pairs about 2%.
+- Wins are long: up to 63 plies (White to move) and 64 (Black to move), most quiet wins 13 to 31 plies. Still below 100 plies, so the 50-move rule never decides 4v2 with best play.
+- Checks: 400 optimal lines replayed in `malay_ref.py` (0 bad); move generator vs reference on 30,000 positions (0 mismatches); table identical under the four board symmetries (1.43 billion comparisons, 0 differences); the smaller classes computed in the same run equal the earlier runs (3v2, 4v1).
+- The 4v2 table is not in the explorer's trainer (it would add 50+ MB); the page shows its statistics and five optimal lines stored as finished games.
+
 ## What it means for the rules and the engine
 
 - The 50-move rule (100 plies) never matters for 3 or more kings against 1: the longest forced win is 20 plies. It only decides the drawn 2v1 and 1v1 endings. 

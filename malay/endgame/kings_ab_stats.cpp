@@ -1,6 +1,6 @@
-// Statistics on the 3 kings vs 2 table written by `./kings_ab 3 2 DIR`.
+// Statistics on the A kings vs 2 table (A = 3 or 4) written by `./kings_ab A 2 DIR`.
 // Build: g++ -O2 -fopenmp -std=c++17 -o kings_ab_stats kings_ab_stats.cpp
-// Run:   ./kings_ab_stats DIR    (reads DIR/kAvB.bin for all classes up to 3v2)
+// Run:   ./kings_ab_stats DIR [A]   (reads DIR/kavb.bin for all classes up to Av2; A defaults to 3)
 // Prints: a symmetry check of the table, results for "quiet" positions (nobody can capture),
 // the black king pairs that hold best, and example drawn quiet positions.
 #define main ab_main
@@ -15,18 +15,19 @@ static bool hasCapture(u64 own, u64 opp) {
 }
 int main(int argc, char** argv) {
     initBoard();
-    for (int k = 0; k <= 3; k++) { u64 total = binom[NS][k]; sets[k].resize(total);
+    int AM = argc > 2 ? atoi(argv[2]) : 3;
+    for (int k = 0; k <= AM; k++) { u64 total = binom[NS][k]; sets[k].resize(total);
         for (u64 r = 0; r < total; r++) { u64 rk = r, m = 0; for (int t = k; t > 0; t--) { int s = t - 1; while (binom[s + 1][t] <= rk) s++; m |= 1ULL << s; rk -= binom[s][t]; } sets[k][r] = m; } }
     for (int s = 0; s < NS; s++) { int r = sqr[s], c = sqc[s]; symSq[0][s] = s; symSq[1][s] = idxOf[9 - r][9 - c]; symSq[2][s] = idxOf[c][r]; symSq[3][s] = idxOf[9 - c][9 - r]; }
     string dir = argv[1];
-    for (int a = 0; a <= 3; a++) for (int b = 0; b <= 2; b++) {
+    for (int a = 0; a <= AM; a++) for (int b = 0; b <= 2; b++) {
         Cls& c = cls[a][b]; c.a = a; c.b = b; c.nb = sets[b].size(); c.n = sets[a].size() * c.nb * 2;
         c.val.resize(c.n); c.dist.resize(c.n);
         FILE* f = fopen((dir + "/k" + to_string(a) + "v" + to_string(b) + ".bin").c_str(), "rb");
         if (!f || fread(c.val.data(), 1, c.n, f) != c.n || fread(c.dist.data(), 2, c.n, f) != c.n) { fprintf(stderr, "cannot read class %dv%d\n", a, b); return 1; }
         fclose(f);
     }
-    const Cls& c = cls[3][2];
+    const Cls& c = cls[AM][2];
     // 1. symmetry check
     u64 bad = 0, checked = 0;
     #pragma omp parallel for reduction(+:bad,checked)
@@ -56,7 +57,7 @@ int main(int argc, char** argv) {
             #pragma omp critical
             { n += ln; w += lw; l += ll; dr += ld; maxw = max(maxw, lmax); for (auto& kv : lwd) wd[kv.first] += kv.second; for (u64 i = 0; i < c.nb; i++) { pairHold[i] += ph[i]; pairTot[i] += pt[i]; } }
         }
-        printf("quiet 3v2, %s to move: %llu positions, mover wins %llu, mover loses %llu, draw %llu; white wins by plies:", side ? "black" : "white", n, w, l, dr);
+        printf("quiet %dv2, %s to move: %llu positions, mover wins %llu, mover loses %llu, draw %llu; white wins by plies:", AM, side ? "black" : "white", n, w, l, dr);
         for (auto& kv : wd) printf(" %d:%llu", kv.first, kv.second); printf("\n");
         vector<pair<double,u64>> pr; for (u64 i = 0; i < c.nb; i++) if (pairTot[i]) pr.push_back({(double)pairHold[i] / pairTot[i], i});
         sort(pr.rbegin(), pr.rend());

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild the local explorer page malay_kings_endgames.html from scratch (about 4 minutes on 4 cores).
+# Rebuild the local explorer page malay_kings_endgames.html from scratch (about 20 minutes on 4 cores, 4 GB of memory).
 # Usage: sh make_page.sh [EGDIR]   (work folder for binaries and dumps, default /tmp/eg)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -12,6 +12,8 @@ g++ -O2 -fopenmp -std=c++17 -o "$EG/kings_ab" "$HERE/../kings_ab.cpp"
 mkdir -p "$EG/ab"
 [ -f "$EG/ab/k5v1.bin" ] || (cd "$EG" && ./kings_ab 5 1 ab > ab51.out)
 [ -f "$EG/ab/k3v2.bin" ] || (cd "$EG" && ./kings_ab 3 2 ab > ab32.out)
+mkdir -p "$EG/ab42"
+[ -f "$EG/ab42/k4v2.bin" ] || (cd "$EG" && ./kings_ab 4 2 ab42 > ab42.out)   # 8 minutes, about 4 GB of memory
 [ -f "$EG/draws51.json" ] || python3 -I "$HERE/gen_draws51.py" "$EG"
 [ -f "$EG/edge4.pkl" ] || python3 -I "$HERE/gen_edge4.py" "$EG" 9
 cd "$HERE"

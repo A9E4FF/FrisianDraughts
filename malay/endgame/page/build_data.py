@@ -161,9 +161,61 @@ addp("Centre pair 17 + 22 is lost", "", True, (V32 == 1) & (D32 >= 11), 0, black
 addp("Black to move wins with two kings", "", True, (V32 == 1) & (D32 >= 3), 1)
 addp("Club rule: every White move leaves Black stuck", "<b>White loses.</b> Every White move leaves Black without a move, and a stuck side wins (club rule).", False, (V32 == 2) & (D32 == 1), 0, need_quiet=False)
 print("presets32:", [(p["title"], p["A"], p["d"], p["side"], p["dist"]) for p in presets32])
+# 4 kings vs 2: example lines from the tables of `./kings_ab 4 2 EGDIR/ab42` (not embedded: too big)
+lines42 = []
+AB42 = os.path.join(EG, "ab42")
+if os.path.exists(os.path.join(AB42, "k4v2.bin")):
+    mm = {}
+    def tab(a, b):
+        if (a, b) not in mm:
+            n = math.comb(50, a) * math.comb(50, b) * 2
+            mm[(a, b)] = (np.memmap(os.path.join(AB42, f"k{a}v{b}.bin"), dtype=np.uint8, mode="r", shape=(n,)),
+                          np.memmap(os.path.join(AB42, f"k{a}v{b}.bin"), dtype=np.uint16, mode="r", offset=n, shape=(n,)), math.comb(50, b))
+        return mm[(a, b)]
+    def rk(S): return sum(math.comb(x, i + 1) for i, x in enumerate(sorted(S)))
+    def look(W, B, side):
+        v, dd, nb = tab(len(W), len(B)); k = (rk(W) * nb + rk(B)) * 2 + side
+        return int(v[k]), int(dd[k])
+    def mkpos(W, B, side): return R.Position(10, {**{SQ[x]: "wk" for x in W}, **{SQ[x]: "bk" for x in B}}, "w" if side == 0 else "b")
+    def wb(p): return (sorted(SQ.index(q) for q, x in p.board.items() if x == "wk"), sorted(SQ.index(q) for q, x in p.board.items() if x == "bk"), 0 if p.side == "w" else 1)
+    def pvline(W, B, side):
+        line = [(W, B, side)]
+        while W and B:
+            v, d = look(W, B, side)
+            p = mkpos(W, B, side); kids = [wb(R.apply_move(p, m)) for m in R.legal_moves(p)]
+            if not kids or v == 0: break
+            best = None
+            for c in kids:
+                cv, cd = look(*c)
+                if v == 1 and cv == 2 and (best is None or cd < best[0]): best = (cd, c)
+                if v == 2 and cv == 1 and (best is None or cd > best[0]): best = (cd, c)
+            W, B, side = best[1]; line.append(best[1])
+        return line
+    v42, d42, _ = tab(4, 2)
+    rng42 = random.Random(3)
+    def pick42(cond, side, need_quiet=True, tries=4000):
+        ids = np.nonzero(cond)[0]; ids = ids[(ids & 1) == side]
+        for _ in range(tries):
+            k = int(rng42.choice(ids)); ia, ib = divmod(k >> 1, 1225); W, B = unr(ia, 4), unr(ib, 2)
+            if set(W) & set(B): continue
+            if need_quiet and not quiet(W, B): continue
+            return W, B
+        return None
+    specs = [("Longest win: White to move wins in 63 plies", lambda: (v42 == 1) & (d42 == 63), 0, False),
+             ("Longest defence: Black to move, lost in 64 plies", lambda: (v42 == 2) & (d42 == 64), 1, False),
+             ("A typical quiet win (25 plies)", lambda: (v42 == 1) & (d42 == 25), 0, True),
+             ("Black to move holds the draw", lambda: (v42 == 0), 1, True),
+             ("A rare quiet draw with White to move", lambda: (v42 == 0), 0, True)]
+    for title, cond, side, q in specs:
+        r = pick42(cond(), side, q, tries=20000 if "rare" in title else 4000)
+        if not r: print("no pick for", title); continue
+        W, B = r; L = pvline(W, B, side)
+        vals = [look(*x) for x in L]
+        lines42.append({"title": title, "pos": [{"A": [x + 1 for x in w], "d": [x + 1 for x in b], "side": s, "v": v, "n": n} for (w, b, s), (v, n) in zip(L, vals)]})
+        print("4v2 line:", title, len(L) - 1, "plies")
 d51 = os.path.join(EG, "draws51.json")
 draws51 = json.load(open(d51)) if os.path.exists(d51) else []
-data = {"t3": t3, "t32": t32, "presets32": presets32, "draws51": draws51, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
+data = {"t3": t3, "t32": t32, "presets32": presets32, "lines42": lines42, "draws51": draws51, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
         "draws": draws, "lines34": lines34, "lines45": lines45, "presets": presets,
         "counts": {"draw3": len(draws), "draw4": len(per)}}
 json.dump(data, open("data.json", "w"))
