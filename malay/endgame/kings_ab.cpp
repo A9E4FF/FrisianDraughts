@@ -151,7 +151,7 @@ static void solveClass(Cls& c) {
             }
     }
     vector<vector<u32>> bucket;
-    for (auto& B : tb) { if (bucket.size() < B.size()) bucket.resize(B.size()); for (size_t d = 0; d < B.size(); d++) bucket[d].insert(bucket[d].end(), B[d].begin(), B[d].end()); }
+    for (auto& B : tb) { if (bucket.size() < B.size()) bucket.resize(B.size()); for (size_t d = 0; d < B.size(); d++) { bucket[d].insert(bucket[d].end(), B[d].begin(), B[d].end()); vector<u32>().swap(B[d]); } }
     tb.clear();
     // backward pass, level by level
     for (size_t d = 0; d < bucket.size(); d++) {
@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
         vector<int> comb(k); for (int i = 0; i < k; i++) comb[i] = i;
         // enumerate k-subsets of 0..49 in colex order (= rank order of rankSet)
         u64 total = binom[NS][k]; sets[k].resize(total);
-        if (k > 5) continue;
+        if (k > 6) continue;
         for (u64 r = 0; r < total; r++) {
             // unrank colex
             u64 rk = r, m = 0;
@@ -236,6 +236,32 @@ int main(int argc, char** argv) {
             string fn = dump + "/k" + to_string(a) + "v" + to_string(b) + ".bin";
             FILE* f = fopen(fn.c_str(), "wb"); fwrite(c.val.data(), 1, c.n, f); fwrite(c.dist.data(), 2, c.n, f); fclose(f);
         }
+    }
+    if (getenv("DRAWS")) {      // all drawn positions of the largest class with white to move
+        const Cls& c = cls[AM][BM]; FILE* f = fopen(getenv("DRAWS"), "w");
+        for (u64 id = 0; id < c.n; id += 2) if (c.val[id] == DRAWN) fprintf(f, "%s\n", show(unindex(c, id)).c_str());
+        fclose(f);
+    }
+    if (getenv("LONGEST")) {    // optimal lines from the white-to-move positions with the longest win
+        const Cls& c = cls[AM][BM]; FILE* f = fopen(getenv("LONGEST"), "w"); vector<Pos> mv;
+        int md = 0; for (u64 id = 0; id < c.n; id += 2) if (c.val[id] == WIN) md = max(md, (int)c.dist[id]);
+        int shown = 0;
+        for (u64 id = 0; id < c.n && shown < 200; id += 2) if (c.val[id] == WIN && c.dist[id] >= md - 2) {
+            shown++; Pos p = unindex(c, id); fprintf(f, "%d %s", c.dist[id], show(p).c_str());
+            while (true) {
+                const Cls& pc = clsOf(p); u64 pid = indexIn(pc, p);
+                genMoves(p, mv); if (mv.empty() || !(p.W && p.B)) break;
+                bool mw = pc.val[pid] == WIN; Pos best = mv[0]; int bd = mw ? INT_MAX : -1;
+                for (auto& q : mv) {
+                    const Cls& qc = clsOf(q); u64 qi = indexIn(qc, q);
+                    if (mw ? qc.val[qi] != LOSS : qc.val[qi] != WIN) continue;
+                    int dq = qc.dist[qi]; if (mw ? dq < bd : dq > bd) { bd = dq; best = q; }
+                }
+                p = best; fprintf(f, " %s", show(p).c_str());
+            }
+            fprintf(f, "\n");
+        }
+        fclose(f);
     }
     if (getenv("PVSAMPLES")) {   // optimal lines from random decided positions of the largest class
         const Cls& c = cls[AM][BM]; FILE* f = fopen(getenv("PVSAMPLES"), "w"); mt19937_64 rng(7); vector<Pos> mv;
