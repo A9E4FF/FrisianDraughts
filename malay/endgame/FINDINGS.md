@@ -71,3 +71,29 @@ Solver: `g++ -O2 -fopenmp -std=c++17 -o kings_ab kings_ab.cpp`, `./kings_ab AMAX
 ## Local explorer page
 
 `page/` builds `malay_kings_endgames.html`, a single local file (not published): a Lidraughts-styled board with an exact 3v1 trainer (every move with its exact result), a "how to win" guide, and an edge-case browser (all 3,054 drawn 3v1 positions, the 4th king that fixes each, worked lines for 4 and 5 kings). It also lists the 108 drawn 5v1 positions (the trainer shows the result of every attacker move) and has a 3 vs 2 tab with the results above. Build everything with `sh page/make_page.sh [workdir]` (about 10 minutes on 4 cores: the tables, `gen_draws51.py`, `gen_edge4.py`, then `build_data.py` and `build_page.py`). Finding from the model lines: in 400 sampled optimal 3v1 wins of 3 plies or more, White always gives up one or two kings in the last 2 to 6 plies (a forced-capture combination).
+
+## Drawn positions with 5 to 8 kings against 1 (attackers to move)
+
+Question (B, 5 Dec 2026): are there drawn positions with 6 kings against 1 with the 6 kings to move, and can this be shown without a full 6v1 table?
+
+**Answer: yes, and also with 7 and 8 kings.** Proven draws with the attackers to move:
+
+| attackers | proven draws | up to symmetry | kings the lone king takes after each attacker move |
+|---|---|---|---|
+| 5 | 108 | 27 | 3 to 5 (equals the full 5v1 table of `kings_ab`) |
+| 6 | 136 | 34 | 4 to 6 |
+| 7 | 122 | 31 | 5 to 7 |
+| 8 | 76 | 19 | 6 to 8 |
+
+Example (6v1): White kings 3, 7, 21, 23, 24, 43, Black king 1, White to move. White has 86 legal moves; after each, the compulsory maximal capture of the Black king takes 4, 5 or all 6 kings, leaving a drawn 2v1, 1v1 or no White king at all. 8v1 example: White 3, 12, 24, 25, 28, 31, 40, 43, Black 1.
+
+Proof method (`kings_lonedraw.cpp`): a certificate search over every placement (symmetry: the 4 maps of the dark-square board that keep the move rules). A position is accepted when the attackers have no capture, have a move, and after every attacker move the lone king has a maximal capture into a position with the attackers to move that is not an attacker win, by the exact table (up to 4 attackers) or by an earlier certificate (5 or more). Each accepted position therefore is a complete, finite proof of a draw. For 6 to 8 attackers the captures always leave 2 kings or fewer, so the proofs only need the 2v1 table.
+
+Checks: on 4v1 the search finds all 534 draws of the exact table, on 5v1 exactly the 108 of the full table; all 442 certificates (44,516 attacker moves) replayed in `malay_ref.py` with `verify_lonedraw.py`, 0 mismatches. Positions: `lonedraw_positions.txt` ("D a1 a2 ...", squares 1 to 50). Runtime with 4 threads: 6v1 30 s, 7v1 3 min, 8v1 15 min.
+
+What these positions are: not zugzwangs in the usual sense. In 132 of the 136 6v1 draws, and in all 7v1 and 8v1 draws, the lone king already threatens to take every attacker (if it were its move). The attackers sit with one-square gaps along a route the flying king can follow; moving a king off the route leaves enough on it, moving one into a gap opens another route, and the lone king itself cannot be taken because no attacker has an empty square in front of it. Almost all have the lone king on square 1 or 5 (by symmetry also 46 and 50), a few on 2, 3 or 10.
+
+Proven versus open:
+- Proven: every listed position is a draw.
+- Not proven: that the lists are complete for 6, 7 and 8 kings. A draw where some attacker move leaves the lone king no capture would not be found (3v1 has 104 such draws among its 3,054; 4v1 and 5v1 have none). Not checked: 9 or more kings (9v1 would take about 75 minutes with this tool).
+- Practical meaning: these are composed traps. In play, the side with many kings simply avoids such set-ups; 3 or more kings still win almost every position.
