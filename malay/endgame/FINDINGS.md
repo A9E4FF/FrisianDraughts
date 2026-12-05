@@ -76,7 +76,7 @@ Solver: `g++ -O2 -fopenmp -std=c++17 -o kings_ab kings_ab.cpp`, `./kings_ab AMAX
 - With Black to move in a quiet position Black still draws 18.8%, using the tempo to force a capture or exchange. Best black pairs with Black to move: on the edge next to a corner (41+46, 5+10, 45+50, 1+6), about 50 to 57%; centre pairs about 2%.
 - Wins are long: up to 63 plies (White to move) and 64 (Black to move), most quiet wins 13 to 31 plies. Still below 100 plies, so the 50-move rule never decides 4v2 with best play.
 - Checks: 400 optimal lines replayed in `malay_ref.py` (0 bad); move generator vs reference on 30,000 positions (0 mismatches); table identical under the four board symmetries (1.43 billion comparisons, 0 differences); the smaller classes computed in the same run equal the earlier runs (3v2, 4v1).
-- The 4v2 table is not in the explorer's trainer (it would add 50+ MB); the page shows its statistics and five optimal lines stored as finished games.
+- The explorer's trainer holds the 4v2 table (with 0v2 to 3v2): `kings_ab_pack.cpp` keeps one position per symmetry class (130.5 million) and zeroes the rest, 55 MB compressed; the page is about 85 MB and needs about 600 MB of browser memory (loads in about 6 s in desktop Chrome). Checked in the browser against the dumps: 3,000 random 2v2/3v2/4v2 positions and all positions of the five stored lines, 0 differences.
 
 ## What it means for the rules and the engine
 

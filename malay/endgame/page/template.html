@@ -75,7 +75,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3 and 4 vs 2</button></div>
 
  <section class="pane on" id="p-train">
-  <div id="loading">Loading the solver tables (about 20 MB, a few seconds)…</div>
+  <div id="loading">Loading the solver tables (about 90 MB, up to half a minute)…</div>
   <div id="trainUI" style="display:none">
    <div class="pre">
      <select id="presetSel"></select>
@@ -95,7 +95,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
    <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button><button id="bSearch" style="display:none">Search for a win (up to 5 plies, 5+ kings)</button></div>
    <div id="moves"></div>
    <div id="outcomes"></div>
-   <p class="note">Positions with up to 4 white kings against 1 black king, and up to 3 white kings against 2 black kings, come from the exact tables. With 5 or more kings the page resolves a position exactly only when every line reaches the table within a move and a forced capture (this covers all drawn 5 vs 1 positions); otherwise it can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
+   <p class="note">Positions with up to 4 white kings against 1 black king, and up to 4 white kings against 2 black kings, come from the exact tables. With 5 or more kings the page resolves a position exactly only when every line reaches the table within a move and a forced capture (this covers all drawn 5 vs 1 positions); otherwise it can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
   </div>
  </section>
 
@@ -161,7 +161,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <p><b>2. Real wins exist but are rare and long.</b> In quiet positions with White to move there are about 172,000 wins of 11 plies or more, up to <b>27 plies</b>. The longest win in the whole table is 27 plies with White to move (28 with Black to move and losing), so the 50-move rule never matters.</p>
   <p><b>3. Black's kings are safest in the corners and on the edge.</b> Black king pairs such as 46 + 50, 45 + 50, 5 + 50 and 1 + 45 hold in 100% (rounded to 0.1%) of quiet positions with White to move, whatever the placement of the white kings. Adjacent pairs in the centre (12 + 18, 17 + 22, 29 + 34, 33 + 39) are the weakest: with White to move they hold in only 41% of quiet positions.</p>
   <p><b>4. Black sometimes wins.</b> 2 vs 2 with Black to move is already won for Black in 11% of positions (tactics), and in 3 vs 2 Black wins 5.3% with Black to move, 895,000 of them at once by capturing all three white kings in one move. In 52 positions with White to move White loses by the club rule: every White move leaves Black stuck, and a stuck side wins.</p>
-  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (all legal, right winner, right length), the move generator matches the reference on 30,000 random positions (half of them with captures), and the table is identical under all four board symmetries. Solver: <code>kings_ab.cpp</code> (about 15 seconds on 4 cores). The whole 3 vs 2 table is in the trainer: set up any position with up to three white and two black kings, or load one of the model positions below.</p>
+  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (all legal, right winner, right length), the move generator matches the reference on 30,000 random positions (half of them with captures), and the table is identical under all four board symmetries. Solver: <code>kings_ab.cpp</code> (about 15 seconds on 4 cores). The whole 3 vs 2 and 4 vs 2 tables are in the trainer: set up any position with up to four white and two black kings, or load one of the model positions below.</p>
   <div id="models32" class="pre" style="flex-direction:column;align-items:stretch"></div>
   <h2>Four kings against two: a win</h2>
   <p>The full table of four white kings against two black kings has 238,360,500 positions for each side to move (solved with every smaller ending in 8 minutes on 4 cores).</p>
@@ -176,7 +176,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <p><b>1. Four kings beat two.</b> In quiet positions with White to move, White wins 99.93%. The fourth king is what three kings were missing against two, just as the third king was against one.</p>
   <p><b>2. Black's chances come from tempo.</b> With Black to move in a quiet position Black still draws 18.8%: Black uses the move to set up a capture or an exchange that White cannot avoid. The black pairs that hold most often with Black to move are on the edge near a corner (41 + 46, 5 + 10, 45 + 50, 1 + 6: about half the time); centre pairs hold only about 2%.</p>
   <p><b>3. The wins are long.</b> The longest forced win is <b>63 plies</b> with White to move and <b>64</b> with Black to move, three times as long as in 3 vs 1. Most quiet wins take 13 to 31 plies. This is still well below the 100 plies of the 50-move rule, so the rule never decides a 4 vs 2 ending with best play.</p>
-  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (0 bad), the move generator matches the reference on 30,000 random positions, and the table is identical under all four board symmetries (1.43 billion comparisons, 0 differences). The 4 vs 2 table (about 560 million positions) is not in the trainer; the lines below are stored as finished games, with the exact result at each step.</p>
+  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (0 bad), the move generator matches the reference on 30,000 random positions, and the table is identical under all four board symmetries (1.43 billion comparisons, 0 differences). The 4 vs 2 table is in the trainer (folded by the board symmetries, it is still the bulk of this file and needs about 600 MB of memory). The lines below load into the trainer; step through them or play on from any position.</p>
   <div id="lines42" class="pre" style="flex-direction:column;align-items:stretch"></div>
   <p class="small"></p>
  </section>
@@ -230,7 +230,11 @@ const C=Array.from({length:51},()=>[1,0,0,0,0]);
 for(let n=1;n<=50;n++)for(let k=1;k<=4;k++)C[n][k]=C[n-1][k-1]+C[n-1][k];
 const BASE=[0];for(let a=0;a<=4;a++)BASE.push(BASE[a]+C[50][a]*102);
 let TAB=null,TAB2=null;
-const BASE2=[0];for(let a=0;a<=3;a++)BASE2.push(BASE2[a]+C[50][a]*1225*2);
+const BASE2=[0];for(let a=0;a<=4;a++)BASE2.push(BASE2[a]+C[50][a]*1225*2);
+const HALF2=BASE2[5]/2;
+/* the 4 maps of the dark squares that keep the move rules: identity, 180° turn, and the two diagonal reflections */
+const SYM=[[],[],[],[]];
+for(let s=0;s<50;s++){const r=SQR[s],c=SQC[s];SYM[0][s]=s;SYM[1][s]=IDX[9-r][9-c];SYM[2][s]=IDX[c][r];SYM[3][s]=IDX[9-c][9-r]}
 function slot(p){
   const A=[];let D=50;
   for(let i=0;i<50;i++){if(p.b[i]===1)A.push(i);else if(p.b[i]===2)D=i}
@@ -243,14 +247,18 @@ function evalTab(p){
   if(w===0&&k===0)return{r:'d',n:0,t:'no pieces'};
   if(k===0)return{r:'w',n:0,over:true};
   if(w===0)return{r:'b',n:0,over:true};
-  if(k===2&&w<=3&&TAB2){
-    const A=[],B=[];for(let i=0;i<50;i++){if(p.b[i]===1)A.push(i);else if(p.b[i]===2)B.push(i)}
-    let ra=0;for(let i=0;i<A.length;i++)ra+=C[A[i]][i+1];
-    const rb=C[B[0]][1]+C[B[1]][2];
-    const c=TAB2[BASE2[A.length]+(ra*1225+rb)*2+p.side];
+  if(k===2&&w<=4&&TAB2){
+    let best=Infinity;
+    for(const Sm of SYM){
+      const A=[],B=[];for(let i=0;i<50;i++){if(p.b[i]===1)A.push(Sm[i]);else if(p.b[i]===2)B.push(Sm[i])}
+      A.sort((x,y)=>x-y);B.sort((x,y)=>x-y);
+      let ra=0;for(let i=0;i<A.length;i++)ra+=C[A[i]][i+1];
+      const id=BASE2[A.length]+(ra*1225+C[B[0]][1]+C[B[1]][2])*2+p.side;if(id<best)best=id;
+    }
+    const c=TAB2[(best&1)*HALF2+Math.floor(best/2)];/* 0 draw, 1+n mover wins, 128+n mover loses */
     if(c===0)return{r:'d',n:0};
     const mover=p.side===0?'w':'b',other=p.side===0?'b':'w';
-    return c<40?{r:mover,n:c-1}:{r:other,n:c-40};
+    return c<128?{r:mover,n:c-1}:{r:other,n:c-128};
   }
   if(k===1&&w<=4&&TAB){
     const c=TAB[slot(p)];
@@ -391,7 +399,7 @@ function render(){
   $("bSearch").style.display=(w>=5&&k===1)?"":"none";
   // outcomes of each move
   const out=$("outcomes");
-  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(((w<=4&&k===1)||(w<=3&&k===2))&&mv.length&&$("optOutcomes").checked)){
+  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(((w<=4&&k===1)||(w<=4&&k===2))&&mv.length&&$("optOutcomes").checked)){
     const rows=mv.map(m=>{const c=apply(p,m),ce=evalPos(c);return{m,ce}});
     const score=(r)=>{const mine=p.side===0?'w':'b';const ce=r.ce;if(ce.over||ce.r===mine&&ce.n===0)return[0,0];if(ce.r===mine)return[0,ce.n];if(ce.r==='d')return[1,0];return[2,-ce.n]};
     rows.sort((a,b)=>{const x=score(a),y=score(b);return x[0]-y[0]||x[1]-y[1]||a.m.from-b.m.from});
@@ -438,7 +446,7 @@ function autoReply(){
   const p=curPos(),ms=mySide();
   if(ms===2||ms===p.side)return;
   if(evalPos(p).over)return;
-  const [w,k]=count(p);if(!((k===1&&w<=4)||(k===2&&w<=3)))return;
+  const [w,k]=count(p);if(!((k===1&&w<=4)||(k===2&&w<=4)))return;
   const m=bestMove(p);if(m)play(m);
 }
 function load(A,D,side,note){
@@ -602,8 +610,9 @@ async function boot(){
     const bin=Uint8Array.from(atob(DATA.t3),c=>c.charCodeAt(0));
     const ds=new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate")));
     TAB=new Uint8Array(await ds.arrayBuffer());
-    if(DATA.t32){const bin2=Uint8Array.from(atob(DATA.t32),c=>c.charCodeAt(0));
-      TAB2=new Uint8Array(await new Response(new Blob([bin2]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());}
+    if(DATA.t42){$("loading").textContent="Loading the 4 kings vs 2 table (about 600 MB in memory, 10 to 30 seconds)…";
+      const blob=await (await fetch("data:application/octet-stream;base64,"+DATA.t42)).blob();
+      TAB2=new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());}
   }catch(e){$("loading").textContent="Could not decompress the table in this browser ("+e+"). Use a current Chrome, Edge or Firefox.";return}
   $("loading").style.display="none";$("trainUI").style.display="";
   buildHow();buildEdge();

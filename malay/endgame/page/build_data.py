@@ -121,7 +121,11 @@ for a in range(4):
     vv = raw[:n]; dd = np.frombuffer(raw[n:3 * n].tobytes(), dtype=np.uint16)
     codes32.append(np.where(vv == 1, 1 + dd, np.where(vv == 2, 40 + dd, 0)).astype(np.uint8))
     if a == 3: V32, D32 = vv, dd
-t32 = base64.b64encode(zlib.compress(np.concatenate(codes32).tobytes(), 9)).decode()
+# the page's table for 2 black kings: classes 0v2 .. 4v2 from `kings_ab_pack ab42 4 pack42.bin`
+# (symmetry-folded code bytes), stored as two planes (White to move, then Black to move)
+pk = np.fromfile(os.path.join(EG, "pack42.bin"), dtype=np.uint8)
+t42 = base64.b64encode(zlib.compress(np.concatenate([pk[0::2], pk[1::2]]).tobytes(), 9)).decode()
+del pk, codes32
 def un32(k):
     side = k & 1; ia, ib = divmod(k >> 1, 1225)
     return unr(ia, 3), unr(ib, 2), side
@@ -215,7 +219,7 @@ if os.path.exists(os.path.join(AB42, "k4v2.bin")):
         print("4v2 line:", title, len(L) - 1, "plies")
 d51 = os.path.join(EG, "draws51.json")
 draws51 = json.load(open(d51)) if os.path.exists(d51) else []
-data = {"t3": t3, "t32": t32, "presets32": presets32, "lines42": lines42, "draws51": draws51, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
+data = {"t3": t3, "t42": t42, "presets32": presets32, "lines42": lines42, "draws51": draws51, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
         "draws": draws, "lines34": lines34, "lines45": lines45, "presets": presets,
         "counts": {"draw3": len(draws), "draw4": len(per)}}
 json.dump(data, open("data.json", "w"))
