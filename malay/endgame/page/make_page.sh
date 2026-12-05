@@ -11,6 +11,7 @@ g++ -O2 -std=c++17 -o "$EG/kings_dfs" "$HERE/../kings_dfs.cpp"
 g++ -O2 -fopenmp -std=c++17 -o "$EG/kings_ab" "$HERE/../kings_ab.cpp"
 mkdir -p "$EG/ab"
 [ -f "$EG/ab/k5v1.bin" ] || (cd "$EG" && ./kings_ab 5 1 ab > ab51.out)
+[ -f "$EG/ab/k3v2.bin" ] || (cd "$EG" && ./kings_ab 3 2 ab > ab32.out)
 [ -f "$EG/draws51.json" ] || python3 -I "$HERE/gen_draws51.py" "$EG"
 [ -f "$EG/edge4.pkl" ] || python3 -I "$HERE/gen_edge4.py" "$EG" 9
 cd "$HERE"

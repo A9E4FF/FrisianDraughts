@@ -2,7 +2,7 @@
 """Export the solver tables as JSON for the local HTML page.
 Needs, in the folder EGDIR (environment variable, default /tmp): the dumps k3.bin and k4.bin
 (`./kings_retro 3 k3.bin`, `./kings_retro 4 k4.bin`), the kings_dfs binary and edge4.pkl
-(`gen_edge4.py EGDIR`).  make_page.sh does all of it.  Run with python3 -I."""
+(`gen_edge4.py EGDIR`), and ab/k0v2.bin .. ab/k3v2.bin (`./kings_ab 3 2 EGDIR/ab`).  make_page.sh does all of it.  Run with python3 -I."""
 import sys, os, zlib, base64, json, random, subprocess, collections, pickle
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 EG = os.environ.get("EGDIR", "/tmp")
@@ -110,9 +110,60 @@ presets = [
     dict(title="A short win (5 plies)", **pick2(5, 5, 0, centre)),
     dict(title="Lone king to move, lost in 18 plies", **pick2(18, 20, 1, centre)),
 ]
+# 3 kings vs 2: classes 0v2 .. 3v2 from `./kings_ab 3 2 EGDIR/ab`, one code byte per slot as for t3
+import math
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import malay_ref as R
+codes32 = []; V32 = D32 = None
+for a in range(4):
+    n = math.comb(50, a) * 1225 * 2
+    raw = np.fromfile(os.path.join(EG, "ab", f"k{a}v2.bin"), dtype=np.uint8)
+    vv = raw[:n]; dd = np.frombuffer(raw[n:3 * n].tobytes(), dtype=np.uint16)
+    codes32.append(np.where(vv == 1, 1 + dd, np.where(vv == 2, 40 + dd, 0)).astype(np.uint8))
+    if a == 3: V32, D32 = vv, dd
+t32 = base64.b64encode(zlib.compress(np.concatenate(codes32).tobytes(), 9)).decode()
+def un32(k):
+    side = k & 1; ia, ib = divmod(k >> 1, 1225)
+    return unr(ia, 3), unr(ib, 2), side
+def unr(r, k):
+    A = []
+    for t in range(k, 0, -1):
+        s = t - 1
+        while math.comb(s + 1, t) <= r: s += 1
+        A.append(s); r -= math.comb(s, t)
+    return sorted(A)
+def quiet(W, B):
+    for side in "wb":
+        pos = R.Position(10, {**{SQ[x]: "wk" for x in W}, **{SQ[x]: "bk" for x in B}}, side)
+        if R.legal_captures(pos): return False
+    return True
+rng32 = random.Random(5)
+def pick32(cond, side, need_quiet=True, black=None):
+    ids = np.nonzero(cond & ((np.arange(len(V32)) & 1) == side))[0]
+    if black is not None:
+        rb = math.comb(black[0], 1) + math.comb(black[1], 2)
+        ids = ids[((ids >> 1) % 1225) == rb]
+    for _ in range(3000):
+        k = int(rng32.choice(ids)); W, B, s = un32(k)
+        if set(W) & set(B): continue
+        if need_quiet and not quiet(W, B): continue
+        return {"A": [x + 1 for x in W], "d": [x + 1 for x in B], "side": s, "dist": int(D32[k])}
+    return None
+presets32 = []
+def addp(title, note, play, *args, **kw):
+    p = pick32(*args, **kw)
+    if p: presets32.append(dict(title=title, note=note, play=play, **p))
+addp("Longest win: White wins in 27 plies", "", True, (V32 == 1) & (D32 == 27), 0)
+addp("Longest defence: Black to move, lost in 28 plies", "", True, (V32 == 2) & (D32 == 28), 1, need_quiet=False)
+addp("A typical quiet win (17 plies)", "", True, (V32 == 1) & (D32 == 17), 0)
+addp("Corner pair 46 + 50 holds", "<b>Drawn.</b> The black kings on 46 and 50 hold in practically every quiet position. Try to win as White.", False, V32 == 0, 0, black=(45, 49))
+addp("Centre pair 17 + 22 is lost", "", True, (V32 == 1) & (D32 >= 11), 0, black=(16, 21))
+addp("Black to move wins with two kings", "", True, (V32 == 1) & (D32 >= 3), 1)
+addp("Club rule: every White move leaves Black stuck", "<b>White loses.</b> Every White move leaves Black without a move, and a stuck side wins (club rule).", False, (V32 == 2) & (D32 == 1), 0, need_quiet=False)
+print("presets32:", [(p["title"], p["A"], p["d"], p["side"], p["dist"]) for p in presets32])
 d51 = os.path.join(EG, "draws51.json")
 draws51 = json.load(open(d51)) if os.path.exists(d51) else []
-data = {"t3": t3, "draws51": draws51, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
+data = {"t3": t3, "t32": t32, "presets32": presets32, "draws51": draws51, "heat": heat, "hist": sorted(hist.items()), "histDef": sorted(hist_def.items()),
         "draws": draws, "lines34": lines34, "lines45": lines45, "presets": presets,
         "counts": {"draw3": len(draws), "draw4": len(per)}}
 json.dump(data, open("data.json", "w"))

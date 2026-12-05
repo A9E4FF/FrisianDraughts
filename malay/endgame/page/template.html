@@ -75,7 +75,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3 vs 2</button></div>
 
  <section class="pane on" id="p-train">
-  <div id="loading">Loading the solver table (about 8 MB, a few seconds)…</div>
+  <div id="loading">Loading the solver tables (about 20 MB, a few seconds)…</div>
   <div id="trainUI" style="display:none">
    <div class="pre">
      <select id="presetSel"></select>
@@ -83,7 +83,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
      <button id="bUndo">Take back</button>
    </div>
    <div class="pre" id="sideRow">
-     I play: <select id="mySide"><option value="0">White (the kings)</option><option value="1">Black (the lone king)</option><option value="2">Both sides</option></select>
+     I play: <select id="mySide"><option value="0">White (the kings)</option><option value="1">Black</option><option value="2">Both sides</option></select>
      <label><input type="checkbox" id="optOutcomes" checked> show move outcomes</label>
    </div>
    <div id="editRow" class="pre" style="display:none">
@@ -95,7 +95,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
    <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button><button id="bSearch" style="display:none">Search for a win (up to 5 plies, 5+ kings)</button></div>
    <div id="moves"></div>
    <div id="outcomes"></div>
-   <p class="note">Positions with up to 4 white kings and 1 black king come from the exact table. With 5 or more kings the page resolves a position exactly only when every line reaches the table within a move and a forced capture (this covers all drawn 5 vs 1 positions); otherwise it can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
+   <p class="note">Positions with up to 4 white kings against 1 black king, and up to 3 white kings against 2 black kings, come from the exact tables. With 5 or more kings the page resolves a position exactly only when every line reaches the table within a move and a forced capture (this covers all drawn 5 vs 1 positions); otherwise it can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
   </div>
  </section>
 
@@ -156,7 +156,9 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <p><b>2. Real wins exist but are rare and long.</b> In quiet positions with White to move there are about 172,000 wins of 11 plies or more, up to <b>27 plies</b>. The longest win in the whole table is 27 plies with White to move (28 with Black to move and losing), so the 50-move rule never matters.</p>
   <p><b>3. Black's kings are safest in the corners and on the edge.</b> Black king pairs such as 46 + 50, 45 + 50, 5 + 50 and 1 + 45 hold in 100% (rounded to 0.1%) of quiet positions with White to move, whatever the placement of the white kings. Adjacent pairs in the centre (12 + 18, 17 + 22, 29 + 34, 33 + 39) are the weakest: with White to move they hold in only 41% of quiet positions.</p>
   <p><b>4. Black sometimes wins.</b> 2 vs 2 with Black to move is already won for Black in 11% of positions (tactics), and in 3 vs 2 Black wins 5.3% with Black to move, 895,000 of them at once by capturing all three white kings in one move. In 52 positions with White to move White loses by the club rule: every White move leaves Black stuck, and a stuck side wins.</p>
-  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (all legal, right winner, right length), the move generator matches the reference on 30,000 random positions (half of them with captures), and the table is identical under all four board symmetries. Solver: <code>kings_ab.cpp</code> (about 15 seconds on 4 cores). The 3 vs 2 table is not yet in the trainer.</p>
+  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (all legal, right winner, right length), the move generator matches the reference on 30,000 random positions (half of them with captures), and the table is identical under all four board symmetries. Solver: <code>kings_ab.cpp</code> (about 15 seconds on 4 cores). The whole 3 vs 2 table is in the trainer: set up any position with up to three white and two black kings, or load one of the model positions below.</p>
+  <div id="models32" class="pre" style="flex-direction:column;align-items:stretch"></div>
+  <p class="small"></p>
  </section>
 </div>
 </main>
@@ -173,7 +175,7 @@ const DIRS=[[-1,-1],[-1,1],[1,-1],[1,1],[-2,0],[2,0],[0,-2],[0,2]];
 const RAY=[];
 for(let s=0;s<50;s++){RAY[s]=DIRS.map(([dr,dc])=>{const a=[];let r=SQR[s]+dr,c=SQC[s]+dc;while(r>=0&&r<10&&c>=0&&c<10&&((r+c)&1)){a.push(IDX[r][c]);r+=dr;c+=dc}return a})}
 
-function mk(A,D,side){const b=new Uint8Array(50);for(const a of A)b[a-1]=1;if(D>0)b[D-1]=2;return{b,side}}
+function mk(A,D,side){const b=new Uint8Array(50);for(const a of A)b[a-1]=1;for(const d of [].concat(D))if(d>0)b[d-1]=2;return{b,side}}
 function copy(p){return{b:p.b.slice(),side:p.side}}
 function count(p){let w=0,k=0;for(let i=0;i<50;i++){if(p.b[i]===1)w++;else if(p.b[i]===2)k++}return[w,k]}
 
@@ -207,7 +209,8 @@ function moveStr(m){return (m.from+1)+(m.taken.length?"x":"-")+(m.to+1)}
 const C=Array.from({length:51},()=>[1,0,0,0,0]);
 for(let n=1;n<=50;n++)for(let k=1;k<=4;k++)C[n][k]=C[n-1][k-1]+C[n-1][k];
 const BASE=[0];for(let a=0;a<=4;a++)BASE.push(BASE[a]+C[50][a]*102);
-let TAB=null;
+let TAB=null,TAB2=null;
+const BASE2=[0];for(let a=0;a<=3;a++)BASE2.push(BASE2[a]+C[50][a]*1225*2);
 function slot(p){
   const A=[];let D=50;
   for(let i=0;i<50;i++){if(p.b[i]===1)A.push(i);else if(p.b[i]===2)D=i}
@@ -220,6 +223,15 @@ function evalTab(p){
   if(w===0&&k===0)return{r:'d',n:0,t:'no pieces'};
   if(k===0)return{r:'w',n:0,over:true};
   if(w===0)return{r:'b',n:0,over:true};
+  if(k===2&&w<=3&&TAB2){
+    const A=[],B=[];for(let i=0;i<50;i++){if(p.b[i]===1)A.push(i);else if(p.b[i]===2)B.push(i)}
+    let ra=0;for(let i=0;i<A.length;i++)ra+=C[A[i]][i+1];
+    const rb=C[B[0]][1]+C[B[1]][2];
+    const c=TAB2[BASE2[A.length]+(ra*1225+rb)*2+p.side];
+    if(c===0)return{r:'d',n:0};
+    const mover=p.side===0?'w':'b',other=p.side===0?'b':'w';
+    return c<40?{r:mover,n:c-1}:{r:other,n:c-40};
+  }
   if(k===1&&w<=4&&TAB){
     const c=TAB[slot(p)];
     if(c===0)return{r:'d',n:0};
@@ -351,14 +363,14 @@ function render(){
     const mover=p.side===0?'White':'Black',who=ev.r==='w'?'White':'Black';
     txt=`<b>${who} wins</b> in ${ev.n} ${ev.n===1?'ply':'plies'} with best play`+(ev.n>0?` <span class="small">(${Math.ceil(ev.n/2)} ${who} move${Math.ceil(ev.n/2)===1?'':'s'})</span>`:'');
     box.classList.add(ev.r==='w'?'win':'loss');
-  } else if(ev.r==='d'){txt="<b>Draw</b>: neither side can force a win."+(w<=2?" Two kings against one cannot win.":"");box.classList.add('draw')}
+  } else if(ev.r==='d'){txt="<b>Draw</b>: neither side can force a win."+(w<=2&&k===1?" Two kings against one cannot win.":"");box.classList.add('draw')}
   else{txt=`<b>${w} white and ${k} black king${k===1?'':'s'}</b>: no table for this material.`+((w>=5&&k===1&&!e.note)?" Use the search button to look for a short win.":"");box.classList.add('draw')}
   if(e.note)txt+=`<div class="small" style="margin-top:4px">${e.note}</div>`;
   box.innerHTML=txt;
   $("bSearch").style.display=(w>=5&&k===1)?"":"none";
   // outcomes of each move
   const out=$("outcomes");
-  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(w<=4&&k===1&&mv.length&&$("optOutcomes").checked)){
+  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(((w<=4&&k===1)||(w<=3&&k===2))&&mv.length&&$("optOutcomes").checked)){
     const rows=mv.map(m=>{const c=apply(p,m),ce=evalPos(c);return{m,ce}});
     const score=(r)=>{const mine=p.side===0?'w':'b';const ce=r.ce;if(ce.over||ce.r===mine&&ce.n===0)return[0,0];if(ce.r===mine)return[0,ce.n];if(ce.r==='d')return[1,0];return[2,-ce.n]};
     rows.sort((a,b)=>{const x=score(a),y=score(b);return x[0]-y[0]||x[1]-y[1]||a.m.from-b.m.from});
@@ -405,7 +417,7 @@ function autoReply(){
   const p=curPos(),ms=mySide();
   if(ms===2||ms===p.side)return;
   if(evalPos(p).over)return;
-  const [w,k]=count(p);if(!(k===1&&w<=4))return;
+  const [w,k]=count(p);if(!((k===1&&w<=4)||(k===2&&w<=3)))return;
   const m=bestMove(p);if(m)play(m);
 }
 function load(A,D,side,note){
@@ -483,16 +495,24 @@ function buildHow(){
   heatSVG($("heatLong"),heat,(i,v)=>v.win<v.total?"#8c2b2b":("hsl(100,"+(25+v.max*2)+"%,"+(46-v.max*1.1)+"%)"),(i,v)=>v.max);
   // model buttons
   const box=$("modelBtns");box.innerHTML="";
+  const b32=$("models32");b32.innerHTML="";
+  (DATA.presets32||[]).forEach(p=>{
+    const b=document.createElement("button");b.style.textAlign="left";
+    b.innerHTML=`<b>${p.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · white kings on ${p.A.join(", ")}, black kings on ${p.d.join(", ")}</span>`;
+    b.onclick=()=>{$("mySide").value="2";load(p.A,p.d,p.side,p.note||"");if(p.play)$("bAuto").click();showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
+    b32.appendChild(b);
+  });
   DATA.presets.forEach((p,i)=>{
     const b=document.createElement("button");
-    b.innerHTML=`<b>${p.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · kings on ${p.A.join(", ")}, lone king on ${p.d} · ${p.dist} plies</span>`;
+    b.innerHTML=`<b>${p.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · kings on ${p.A.join(", ")}, ${[].concat(p.d).length>1?'black kings on '+p.d.join(", "):'lone king on '+p.d} · ${p.dist} plies</span>`;
     b.style.textAlign="left";
     b.onclick=()=>{$("mySide").value="2";load(p.A,p.d,p.side,"");$("bAuto").click();showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
     box.appendChild(b);
   });
   const sel=$("presetSel");
-  sel.innerHTML='<option value="">Load a model position…</option>'+DATA.presets.map((p,i)=>`<option value="${i}">${p.title}</option>`).join("");
-  sel.onchange=()=>{if(sel.value==="")return;const p=DATA.presets[+sel.value];load(p.A,p.d,p.side,"");sel.value=""};
+  const allP=DATA.presets.concat((DATA.presets32||[]).map(p=>Object.assign({},p,{title:"3 vs 2: "+p.title})));
+  sel.innerHTML='<option value="">Load a model position…</option>'+allP.map((p,i)=>`<option value="${i}">${p.title}</option>`).join("");
+  sel.onchange=()=>{if(sel.value==="")return;const p=allP[+sel.value];load(p.A,p.d,p.side,p.note||"");sel.value=""};
 }
 let drawSel=null;
 function buildEdge(){
@@ -546,6 +566,8 @@ async function boot(){
     const bin=Uint8Array.from(atob(DATA.t3),c=>c.charCodeAt(0));
     const ds=new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate")));
     TAB=new Uint8Array(await ds.arrayBuffer());
+    if(DATA.t32){const bin2=Uint8Array.from(atob(DATA.t32),c=>c.charCodeAt(0));
+      TAB2=new Uint8Array(await new Response(new Blob([bin2]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());}
   }catch(e){$("loading").textContent="Could not decompress the table in this browser ("+e+"). Use a current Chrome, Edge or Firefox.";return}
   $("loading").style.display="none";$("trainUI").style.display="";
   buildHow();buildEdge();
