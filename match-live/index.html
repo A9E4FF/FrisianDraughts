@@ -41,7 +41,7 @@ td.w { color:var(--win); font-weight:600; } td.l { color:var(--loss); font-weigh
 <body>
 <header>
   <h1 id="title">rún vs Scan · live</h1>
-  <p>Frisian draughts 10×10, fixed depth 24, openings from the hub_match book, each opening played with both colours. Run 1 uses Scan's 5-piece bitbases in both engines, run 2 the same openings without them. <span id="status"></span></p>
+  <p>Frisian draughts 10×10, fixed depth, 48 openings from the hub_match book, each played with both colours. Depth 24 is played with Scan's 5-piece bitbases in both engines and again without them; depth 28 with bitbases only. <span id="status"></span></p>
 </header>
 <main>
   <div class="cards" id="cards"></div>
@@ -106,7 +106,7 @@ function scoreCard(label, r) {
 }
 
 function compareCard(runs) {
-  const a = runs["without bitbases"], b = runs["with bitbases"];
+  const a = runs["without bitbases"], b = runs["with bitbases"]; // the depth-24 pair
   if (!a || !b) return "";
   const sa = stats(a), sb = stats(b); if (!sa || !sb) return "";
   const keys = Object.keys(sa.per).filter(k => k in sb.per && sa.per[k].length === 2 && sb.per[k].length === 2);
@@ -114,14 +114,14 @@ function compareCard(runs) {
   const mean = x => x.reduce((p, q) => p + q, 0) / x.length;
   const d = keys.map(k => mean(sb.per[k]) - mean(sa.per[k])), m = mean(d);
   const se = Math.sqrt(d.reduce((x, y) => x + (y - m) ** 2, 0) / d.length / d.length);
-  return `<div class="card"><h2>Effect of bitbases (paired)</h2>
+  return `<div class="card"><h2>Effect of bitbases at depth 24 (paired)</h2>
     <div class="big">${m >= 0 ? "+" : "−"}${Math.abs(100*m).toFixed(1)} pts</div>
     <div class="sub">95%: ${(100*(m-1.96*se)).toFixed(1)} to ${(100*(m+1.96*se)).toFixed(1)} score points for rún, on ${keys.length} openings finished in both runs. At depths 6–14 the change was −5.4.</div></div>`;
 }
 
 function render() {
   if (!data) return;
-  document.getElementById("title").textContent = (data.title || "rún vs Scan") + " · live";
+  document.getElementById("title").textContent = "rún vs Scan · live";
   const runs = data.runs || {}, labels = Object.keys(runs);
   document.getElementById("cards").innerHTML = labels.map(l => scoreCard(l, runs[l])).join("") + compareCard(runs);
   if (!shown || !runs[shown]) shown = data.current || labels[0];
