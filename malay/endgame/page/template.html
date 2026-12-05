@@ -72,7 +72,7 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  </div>
 </div>
 <div class="card">
- <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3, 4, 5 vs 2</button></div>
+ <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3, 4, 5 vs 2</button><button data-tab="app" id="appTab" style="display:none">Tables</button></div>
 
  <section class="pane on" id="p-train">
   <div id="loading">Loading the solver tables (about 90 MB, up to half a minute)…</div>
@@ -144,6 +144,19 @@ footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <div id="lines34" class="pre" style="flex-direction:column;align-items:stretch"></div>
   <h2>Four kings drawn, a fifth king wins</h2>
   <div id="lines45" class="pre" style="flex-direction:column;align-items:stretch"></div>
+ </section>
+
+ <section class="pane" id="p-app">
+  <h2>Endgame tables on this computer</h2>
+  <p>This program keeps its tables in the <code>tables</code> folder next to it and builds them on this computer. The trainer evaluates every position whose table is present; with 5 vs 2 and 6 vs 1 built, any position with up to five white kings against two, or six against one, is exact.</p>
+  <div id="appTables" class="kv" style="margin:8px 0"></div>
+  <div class="eval" id="appMsg">…</div>
+  <div class="pre">
+   <button id="bBuild52" class="primary">Build 5 vs 2</button>
+   <button id="bBuild61">Build 6 vs 1</button>
+  </div>
+  <p class="small">5 vs 2: about 7 GB of memory, 5.2 GB of disk, 30 to 90 minutes depending on the processor. 6 vs 1: about 2 GB of memory, 1.6 GB of disk, 20 to 60 minutes. Keep the program window open while a table is built; the page keeps working with the tables that are already there.</p>
+  <pre id="appLog" class="small" style="white-space:pre-wrap"></pre>
  </section>
 
  <section class="pane" id="p-k32">
@@ -253,11 +266,24 @@ function slot(p){
   return BASE[A.length]+(r*51+D)*2+p.side;
 }
 /* evaluation of a position: {r:'w'|'b'|'d'|'?', n:plies} */
+/* ---------- desktop app: tables live in the local program, asked over http ---------- */
+const SCACHE=new Map();
+function posKey(p){const A=[],B=[];for(let i=0;i<50;i++){if(p.b[i]===1)A.push(i+1);else if(p.b[i]===2)B.push(i+1)}return A.join(".")+"_"+B.join(".")+"_"+p.side}
+function fetchCodes(keys){
+  keys=[...new Set(keys)].filter(k=>!SCACHE.has(k));
+  for(let i=0;i<keys.length;i+=3000){const part=keys.slice(i,i+3000);
+    const x=new XMLHttpRequest();x.open("POST","/api/eval",false);
+    try{x.send(part.join("|"));const r=JSON.parse(x.responseText);part.forEach((k,j)=>SCACHE.set(k,r[j]))}catch(e){part.forEach(k=>SCACHE.set(k,-1))}}
+}
+function srvCode(p){const k=posKey(p);if(!SCACHE.has(k))fetchCodes([k]);return SCACHE.get(k)}
+function prefetch(p){if(!DATA.server)return;const keys=[posKey(p)];for(const m of genMoves(p))keys.push(posKey(apply(p,m)));fetchCodes(keys)}
 function evalTab(p){
   const [w,k]=count(p);
   if(w===0&&k===0)return{r:'d',n:0,t:'no pieces'};
   if(k===0)return{r:'w',n:0,over:true};
   if(w===0)return{r:'b',n:0,over:true};
+  if(DATA.server){const c=srvCode(p);if(c<0||c===255)return{r:'?',n:0};if(c===0)return{r:'d',n:0};
+    const mover=p.side===0?'w':'b',other=p.side===0?'b':'w';return c<128?{r:mover,n:c-1}:{r:other,n:c-128}}
   if(k===2&&w<=4&&TAB2){
     let best=Infinity;
     for(const Sm of SYM){
@@ -376,7 +402,7 @@ const $=id=>document.getElementById(id);
 function legalFrom(p,sq){return genMoves(p).filter(m=>m.from===sq)}
 
 function render(){
-  const e=S.hist[S.cur],p=e.p,mv=genMoves(p);
+  const e=S.hist[S.cur],p=e.p,mv=genMoves(p);prefetch(p);
   const board=$("board");
   const myTurn=!S.edit&&S.hist.length&&S.cur===S.hist.length-1&&S.mode==="play"&&(mySide()===2||mySide()===p.side)&&evalPos(p).over!==true&&mv.length>0;
   const marks=[];
@@ -437,7 +463,7 @@ function mySide(){return +$("mySide").value}
 
 /* ---------- playing ---------- */
 function bestMove(p){
-  const mv=genMoves(p);if(!mv.length)return null;
+  const mv=genMoves(p);if(!mv.length)return null;prefetch(p);
   const mine=p.side===0?'w':'b';let best=null,bs=null;
   for(const m of mv){
     const ce=evalPos(apply(p,m));let sc;
@@ -616,7 +642,31 @@ function loadDraw(x){
 }
 
 /* ---------- start ---------- */
+async function bootApp(){
+  $("appTab").style.display="";
+  const names={"3v1":"3 vs 1","4v1":"4 vs 1","5v1":"5 vs 1","6v1":"6 vs 1","1v2":"1 vs 2","2v2":"2 vs 2","3v2":"3 vs 2","4v2":"4 vs 2","5v2":"5 vs 2"};
+  let last="";
+  const poll=async()=>{
+    try{const st=await (await fetch("/api/status",{cache:"no-store"})).json();
+      const sig=JSON.stringify(st.tables);if(sig!==last){last=sig;SCACHE.clear();if(S.hist&&S.hist.length)render()}
+      $("appTables").innerHTML=Object.keys(names).filter(k=>k in st.tables).map(k=>`<span>${names[k]}</span><span>${st.tables[k]?'<span class="tag win">ready</span>':'<span class="tag unk">not built</span>'}</span>`).join("");
+      $("appMsg").innerHTML=(st.building!=="idle"?"<b>Building:</b> ":"")+st.msg+` <span class="small">(${st.ramGB} GB memory, ${st.threads} threads)</span>`;
+      $("appLog").textContent=st.log;
+      const busy=st.building!=="idle";$("bBuild52").disabled=busy||st.tables["5v2"];$("bBuild61").disabled=busy||st.tables["6v1"];
+      if(st.ramGB&&st.ramGB<9&&!st.tables["5v2"])$("bBuild52").title="This computer has "+st.ramGB+" GB of memory; 5 vs 2 needs about 7 GB free.";
+    }catch(e){$("appMsg").textContent="The program is not running (close this page and start it again)."}
+  };
+  $("bBuild52").onclick=async()=>{await fetch("/api/build?what=5v2",{method:"POST"});poll()};
+  $("bBuild61").onclick=async()=>{await fetch("/api/build?what=6v1",{method:"POST"});poll()};
+  await poll();setInterval(poll,3000);
+}
 async function boot(){
+  if(DATA.server){
+    $("loading").style.display="none";$("trainUI").style.display="";
+    await bootApp();buildHow();buildEdge();
+    const p=DATA.presets[0];$("mySide").value="0";load(p.A,p.d,p.side,"Play the White kings. Black replies with the best defence.");
+    return;
+  }
   try{
     const bin=Uint8Array.from(atob(DATA.t3),c=>c.charCodeAt(0));
     const ds=new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate")));
