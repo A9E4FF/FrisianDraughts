@@ -55,7 +55,7 @@ td.w { color:var(--win); font-weight:600; } td.l { color:var(--loss); font-weigh
 const API = "https://api.github.com/repos/A9E4FF/FrisianDraughts/contents/live.json?ref=match-live";
 const RAW = "https://raw.githubusercontent.com/A9E4FF/FrisianDraughts/match-live/live.json";
 const POLL = 75000;              // unauthenticated GitHub API allows 60 requests an hour
-let data = null, shown = null;
+let data = null, shown = null, picked = false;   // picked: a finished run chosen by hand
 
 const elo = s => { s = Math.min(Math.max(s, 1e-4), 1 - 1e-4); return -400 * Math.log10(1 / s - 1); };
 const pts = g => g.result === "1/2-1/2" ? 0.5 : ((g.result === "1-0") === (g.white === "gen1") ? 1 : 0);
@@ -124,7 +124,7 @@ function render() {
   document.getElementById("title").textContent = "rún vs Scan · live";
   const runs = data.runs || {}, labels = Object.keys(runs);
   document.getElementById("cards").innerHTML = labels.map(l => scoreCard(l, runs[l])).join("") + compareCard(runs);
-  if (!shown || !runs[shown]) shown = data.current || labels[0];
+  if (!picked || !runs[shown]) shown = data.current || labels[labels.length - 1];
   document.getElementById("tabs").innerHTML = labels.map(l => `<button class="${l === shown ? "on" : ""}" data-l="${esc(l)}">${esc(l)}</button>`).join("");
   const r = runs[shown] || { running: {}, games: [] };
   const live = Object.values(r.running || {}).sort((x, y) => x.game - y.game);
@@ -144,7 +144,7 @@ function render() {
     : `<div class="empty">No finished games yet.</div>`;
 }
 
-document.getElementById("tabs").addEventListener("click", e => { const l = e.target.dataset?.l; if (l) { shown = l; render(); } });
+document.getElementById("tabs").addEventListener("click", e => { const l = e.target.dataset?.l; if (l) { shown = l; picked = l !== data.current; render(); } });
 
 async function poll() {
   let text = null;
@@ -161,6 +161,7 @@ async function poll() {
     ` Data from ${age < 1 ? "under a minute" : age + " min"} ago; refreshes every ${POLL/1000} s.`;
 }
 poll(); setInterval(poll, POLL);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 </script>
 </body>
 </html>
