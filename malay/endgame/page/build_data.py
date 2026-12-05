@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Export the solver tables as JSON for the local HTML page.
-Needs the dumps from `./kings_retro 3 /tmp/k3.bin` and `./kings_retro 4 /tmp/k4.bin` and the
-`kings_dfs` binary (`g++ -O2 -std=c++17 -o /tmp/kings_dfs ../kings_dfs.cpp`).  Run with python3 -I."""
-import sys, zlib, base64, json, random, subprocess, collections, pickle
-sys.path.insert(0, "..")
+Needs, in the folder EGDIR (environment variable, default /tmp): the dumps k3.bin and k4.bin
+(`./kings_retro 3 k3.bin`, `./kings_retro 4 k4.bin`), the kings_dfs binary and edge4.pkl
+(`gen_edge4.py EGDIR`).  make_page.sh does all of it.  Run with python3 -I."""
+import sys, os, zlib, base64, json, random, subprocess, collections, pickle
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+EG = os.environ.get("EGDIR", "/tmp")
 import numpy as np
 from tables import *
 
-T3 = Table(3, "/tmp/k3.bin"); T4 = Table(4, "/tmp/k4.bin")
+T3 = Table(3, os.path.join(EG, "k3.bin")); T4 = Table(4, os.path.join(EG, "k4.bin"))
 b3 = T3.base[3]
 v = T3.val[b3:]; d = T3.dist[b3:]
 code = np.where(T4.val == 0, 0, np.where(T4.val == 1, 1 + T4.dist, 40 + T4.dist)).astype(np.uint8)   # whole 4-king table: blocks of 0..4 attackers
@@ -46,7 +48,7 @@ def tr(sq):
 def orbit(sq): return min(tr(sq))
 
 def dfs(lines, maxd=9, pv=True):
-    out = subprocess.run(["/tmp/kings_dfs", "/tmp/k4.bin", str(maxd), "pv"], input="\n".join(lines) + "\n", capture_output=True, text=True).stdout.strip().split("\n")
+    out = subprocess.run([os.path.join(EG, "kings_dfs"), os.path.join(EG, "k4.bin"), str(maxd), "pv"], input="\n".join(lines) + "\n", capture_output=True, text=True).stdout.strip().split("\n")
     return out
 def parse(tok):
     side_, rest = tok.split(":"); parts = rest.split(",")
@@ -66,7 +68,7 @@ for (o, e, kind), out in zip(picks, dfs(starts, 21)):
     lines34.append({"orbit": o + 1, "kind": kind, "count": len(byorb[o]), "base": {"A": e["A"], "d": e["d"], "side": 0}, "add": e["bestSq"], "win": int(t[0]), "pos": [parse(x) for x in t[1:]]})
 
 # 4 kings drawn -> 5th king
-per = pickle.load(open("/tmp/edge4.pkl", "rb"))
+per = pickle.load(open(os.path.join(EG, "edge4.pkl"), "rb"))
 by4 = collections.defaultdict(list)
 for (A, dd), res in per.items():
     ws = sorted((w, e) for e, w in zip([x for x in range(50) if x not in A and x != dd], res) if w > 0)
