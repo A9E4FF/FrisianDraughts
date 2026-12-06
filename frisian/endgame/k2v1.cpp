@@ -191,6 +191,9 @@ static void solve() {
    }
 }
 
+// quiet = neither side has a capture (B's definition)
+static bool strict_quiet(int a, int b, int k) { return !G[id21(a, b, k, 0)].capture && !G[id21(a, b, k, 1)].capture; }
+
 static int sqnum(int s) { return s + 1; }
 
 // the 4 symmetries of the board that keep dark squares dark: identity, 180 rotation,
@@ -310,7 +313,7 @@ int main(int argc, char **argv) {
          for (int a = 0; a < S; a++) for (int b = a + 1; b < S; b++) for (int k = 0; k < S; k++) {
             int64_t s = id21(a, b, k, stm);
             if (!G[s].valid) continue;
-            if (quiet && G[s].capture) continue;
+            if (quiet && !strict_quiet(a, b, k)) continue;
             tot++;
             int16_t v = V[s];
             int whitev = stm == 0 ? v : (v == LOSS0 ? 1 : -v); // >0 white wins
@@ -320,7 +323,7 @@ int main(int argc, char **argv) {
             (void)whitev;
          }
          printf("\nN=%d 2v1 %s to move, %s: %lld positions: white wins %lld, draws %lld, black wins %lld\n", N,
-                stm == 0 ? "white(2 kings)" : "black(1 king)", quiet ? "quiet" : "all", (long long)tot, (long long)ww, (long long)dr, (long long)bw);
+                stm == 0 ? "white(2 kings)" : "black(1 king)", quiet ? "quiet (no capture for either side)" : "all", (long long)tot, (long long)ww, (long long)dr, (long long)bw);
          int64_t cum = 0;
          int lim = stm == 0 ? 13 : 14; // 7 moves of the two-king side
          int64_t within = 0;
@@ -339,14 +342,14 @@ int main(int argc, char **argv) {
          int maxd = 0;
          for (int a = 0; a < S; a++) for (int b = a + 1; b < S; b++) for (int k = 0; k < S; k++) {
             int64_t s = id21(a, b, k, stm);
-            if (!G[s].valid || G[s].capture) continue;
+            if (!G[s].valid || !strict_quiet(a, b, k)) continue;
             if (V[s] != 0) maxd = std::max(maxd, dist(V[s]));
          }
          fprintf(f, "# %s to move: quiet drawn positions (one per symmetry class), then longest wins (%d plies)\n", stm == 0 ? "White(2 kings)" : "Black(1 king)", maxd);
          for (int pass = 0; pass < 2; pass++) {
             for (int a = 0; a < S; a++) for (int b = a + 1; b < S; b++) for (int k = 0; k < S; k++) {
                int64_t s = id21(a, b, k, stm);
-               if (!G[s].valid || G[s].capture) continue;
+               if (!G[s].valid || !strict_quiet(a, b, k)) continue;
                bool want = pass == 0 ? V[s] == 0 : (V[s] != 0 && dist(V[s]) == maxd);
                if (!want) continue;
                std::vector<int> key;

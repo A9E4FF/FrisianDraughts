@@ -30,42 +30,44 @@ From the Official Rules for Frisian Draughts (2011) and `frisian12/frisian_ref.p
   (`check_k2v1.py`): 0 mismatches.
 * Values: every state satisfies the minimax equations (built-in check, 0 bad states).
 
-## Results, quiet positions (side to move has no capture)
+## Results, quiet positions (neither side has a capture)
+
+A quiet position here is one where **neither side** has a capture available (B's definition),
+so the same 82,864 positions (12x12) / 23,954 (10x10) are counted once with each side to move.
 
 | | 12x12, 2 kings to move | 12x12, lone king to move | 10x10, 2 kings to move | 10x10, lone king to move |
 |---|---|---|---|---|
-| quiet positions | 105,456 | 103,012 | 33,480 | 32,260 |
-| won for the 2 kings (no move limit) | 104,276 (98.88%) | 99,296 (96.39%) | 32,966 (98.46%) | 31,022 (96.16%) |
-| draw | 1,180 (301 symmetry classes) | 3,716 (985 classes) | 514 (133 classes) | 1,238 (342 classes) |
+| quiet positions | 82,864 | 82,864 | 23,954 | 23,954 |
+| won for the 2 kings (no move limit) | 82,756 (99.87%) | 79,606 (96.07%) | 23,902 (99.78%) | 22,912 (95.65%) |
+| draw | 108 (27 symmetry classes) | 3,258 (865 classes) | 52 (13 classes) | 1,042 (289 classes) |
 | lone king wins | 0 | 0 | 0 | 0 |
-| longest win | 37 plies (19 moves) | 38 plies | 19 plies (10 moves) | 18 plies |
-| **won within 7 moves (Art. 18)** | **28,036 (26.6%)** | **3,058 (3.0%)** | 31,858 (95.2%) | 27,254 (84.5%) |
+| longest win | 35 plies (18 moves) | 38 plies | 17 plies (9 moves) | 18 plies |
+| **won within 7 moves (Art. 18)** | **19,996 (24.1%)** | **1,604 (1.9%)** | 23,202 (96.9%) | 20,168 (84.2%) |
 
 (Positions count the two white kings as an unordered pair; "symmetry classes" use the four
 board symmetries that keep dark squares dark.)
 
 **Answer.** Without a move limit, 2 kings still beat 1 king on 12x12 almost always, just as on
-10x10. But the wins are about twice as long: the longest takes 19 moves of the 2-king side
-(10 on 10x10), and most take 11 to 16. Under the Frisian 7-move rule only 26.6% of quiet
-positions with the kings to move (3.0% with the lone king to move) are won in time, against
-95.2% / 84.5% on 10x10. So on 12x12 with the current rules, 2 kings vs 1 is in practice a draw
+10x10. But the wins are about twice as long: the longest takes 18 moves of the 2-king side
+(9 on 10x10), and most take 11 to 16. Under the Frisian 7-move rule only 24.1% of quiet
+positions with the kings to move (1.9% with the lone king to move) are won in time, against
+96.9% / 84.2% on 10x10. So on 12x12 with the current rules, 2 kings vs 1 is in practice a draw
 unless the lone king is already badly placed.
 
 Win lengths, quiet positions, 12x12, 2 kings to move (plies: count):
-1:30 3:16916 5:1792 7:1480 9:1574 11:3076 13:3168 | 15:2724 17:3504 19:8020 21:20852
-23:22128 25:6072 27:1344 29:4102 31:5880 33:1576 35:26 37:12
+3:10714 5:1352 7:1292 9:1422 11:2624 13:2592 | 15:2332 17:2900 19:7040 21:17992 23:17788
+25:3656 27:1144 29:3662 31:5152 33:1084 35:10
 
 ### The drawn positions (no move limit)
 
 Every drawn quiet position with the 2 kings to move is a zugzwang: every move of either
 white king lets the lone king capture one of them, after which 1 vs 1 is a draw
-(checked for all 301 classes). Example 12x12, white to move: W K10, K44; B K43.
-The black king on 43 attacks K44 orthogonally and lies on K10's diagonal, so any move
-leaves one of them en prise. The drawn positions with the lone king to move are those
-where it can step into such a fork. Full lists: `draws_and_longest_12x12.txt`
-(and `_10x10`).
+(checked for all 27 classes). Example 12x12, white to move: W K16, K28; B K4, all three on
+one column. Neither side can capture now, but any white move unblocks a capture for the
+lone king. The drawn positions with the lone king to move are those where it can step into
+such a fork. Full lists: `draws_and_longest_12x12.txt` (and `_10x10`).
 
 ### Longest win, 12x12
 
-W K5, K16; B K6, white to move: won in 37 plies (`K2V1_PV=5,16,6,w ./k2v1 12` prints the
+W K5, K11; B K39, white to move: won in 35 plies (`K2V1_PV=5,11,39,w ./k2v1 12` prints the
 line); the black king is finally forced to take a king and the other king takes it back.

@@ -107,7 +107,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  <section class="pane" id="p-over">
   <div id="overText"></div>
   <h2>How long do the wins take?</h2>
-  <div class="pre"><button id="hW" class="on">White to move</button><button id="hB">Black to move</button><span class="small">quiet positions (no capture for the side to move), number of White moves to the capture</span></div>
+  <div class="pre"><button id="hW" class="on">White to move</button><button id="hB">Black to move</button><span class="small">quiet positions (no capture for either side), number of White moves to the capture</span></div>
   <div id="hist"></div>
   <h2>Where the lone king stands</h2>
   <div class="pre"><button id="mW" class="on">White to move</button><button id="mB">Black to move</button>
@@ -120,7 +120,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  </section>
 
  <section class="pane" id="p-draws">
-  <h2>Drawn quiet positions (no move limit)</h2>
+  <h2>Drawn quiet positions (no capture for either side; no move limit)</h2>
   <p>Every drawn quiet position with White to move is a fork: whatever White plays, the lone king can take a king, and 1 against 1 is a draw. With Black to move, the drawn positions are those where the lone king can step into such a fork. One position per symmetry class (the four board symmetries that keep dark squares dark); click to load it.</p>
   <div class="pre"><button id="dW" class="on">White to move</button><button id="dB">Black to move</button><span id="dCount" class="small"></span></div>
   <div class="pre">Lone king on: <select id="dSq"><option value="-1">any square</option></select></div>
@@ -205,7 +205,8 @@ function genMoves(p){
   for(const from of mine)for(let d=0;d<4;d++){let s=step(from,d);while(s>=0&&!occAt(p,s)){out.push({from,to:s,taken:[]});s=step(s,d)}}
   return out;
 }
-function isQuiet(p){return genMoves(p).every(m=>m.taken.length===0)}
+// quiet = neither side has a capture
+function isQuiet(p){const q={w:p.w,k:p.k,side:1-p.side};return genMoves(p).every(m=>m.taken.length===0)&&genMoves(q).every(m=>m.taken.length===0)}
 function apply(p,m){
   const q=copy(p);
   if(p.side===0){q.w=q.w.map(x=>x===m.from?m.to:x);if(m.taken.length)q.k=-1}
@@ -389,7 +390,7 @@ function buildOverview(){
   $("overText").innerHTML=`
   <h2>The answer on ${N}x${N}</h2>
   <p>Without a move limit, two kings beat one from <b>${pct(a.won,a.ids)}</b> of the quiet positions with White to move and <b>${pct(b.won,b.ids)}</b> with Black to move. The lone king never wins a quiet position; the rest are draws. The longest win takes <b>${a.mx} plies</b> (${Math.ceil(a.mx/2)} White moves).</p>
-  <p>Under the <b>7-move rule</b> (Art. 18: with 2 kings against 1, White must win within seven moves) only <b>${pct(a.in7,a.ids)}</b> of the quiet positions with White to move are won in time, and <b>${pct(b.in7,b.ids)}</b> with Black to move.${N===12?' On 10x10 these are 95.2% and 84.5% (switch the board at the top).':' On 12x12 these drop to 26.6% and 3.0% (switch the board at the top).'}</p>
+  <p>Under the <b>7-move rule</b> (Art. 18: with 2 kings against 1, White must win within seven moves) only <b>${pct(a.in7,a.ids)}</b> of the quiet positions with White to move are won in time, and <b>${pct(b.in7,b.ids)}</b> with Black to move.${N===12?' On 10x10 these are 96.9% and 84.2% (switch the board at the top).':' On 12x12 these drop to 24.1% and 1.9% (switch the board at the top).'}</p>
   <table><tr><th>quiet positions, ${N}x${N}</th><th class="n">White to move</th><th class="n">Black to move</th></tr>
   <tr><td>positions</td><td class="n">${fmt(a.ids)}</td><td class="n">${fmt(b.ids)}</td></tr>
   <tr><td>White wins (no move limit)</td><td class="n">${fmt(a.won)}</td><td class="n">${fmt(b.won)}</td></tr>
@@ -397,7 +398,7 @@ function buildOverview(){
   <tr><td>Black wins</td><td class="n">${fmt(a.lost)}</td><td class="n">${fmt(b.lost)}</td></tr>
   <tr><td>longest win (plies)</td><td class="n">${a.mx}</td><td class="n">${b.mx}</td></tr>
   <tr><td><b>won within 7 White moves</b></td><td class="n"><b>${fmt(a.in7)} (${pct(a.in7,a.ids)})</b></td><td class="n"><b>${fmt(b.in7)} (${pct(b.in7,b.ids)})</b></td></tr></table>
-  <p class="small">Quiet: the side to move has no capture. The two white kings count as one unordered pair. The 7 moves are counted from the position shown.</p>`;
+  <p class="small">Quiet: neither side has a capture. The two white kings count as one unordered pair. The 7 moves are counted from the position shown.</p>`;
   drawHist();drawHeat();
 }
 function drawHist(){
