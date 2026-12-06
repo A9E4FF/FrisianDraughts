@@ -14,11 +14,14 @@ for line in open(ex):
         draws[side].append(nums[:5])
     elif line.startswith("long"):
         long_[side].append(nums[:4])
-hist = []
+hist, summ = [], []
 lines = open(res).read().splitlines()
 for i, l in enumerate(lines):
     if "quiet" in l and "3v1" in l:
         h = [[int(a), int(b)] for a, b in re.findall(r"(\d+):(\d+)", lines[i + 1])]
         hist.append(h)
-json.dump({"draws": draws, "long": long_, "hist": hist}, open(out, "w"), separators=(",", ":"))
+        m = re.search(r"(\d+) positions: white wins (\d+), draws (\d+), black wins (\d+)", l)
+        lg = re.search(r"longest win (\d+) plies; drawn symmetry classes (\d+)", lines[i + 2])
+        summ.append([int(x) for x in m.groups()] + [int(lg.group(1)), int(lg.group(2))])
+json.dump({"draws": draws, "long": long_, "hist": hist, "sum": summ}, open(out, "w"), separators=(",", ":"))
 print("wrote", out, [len(d) for d in draws], [len(h) for h in hist])

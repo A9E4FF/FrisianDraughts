@@ -128,3 +128,24 @@ third takes the lone king.
 For comparison (quiet, 3 kings to move / lone king to move): 10x10 no draws / 772 draws, longest
 13 / 16 plies; 12x12 no draws / 5,656 draws, longest 31 / 38 plies (the long ones go through a slow
 2 vs 1 win, which the 7-move rule would make a draw). Full output in `results_3v1_*.txt`.
+
+## 3 kings vs 1 king on 16x16
+
+Same solver and rules (`k3v1 16 v16.bin`, 85 million states, about 4 minutes on 4 cores, 1.2 GB).
+40,000 random states checked against `frisian_ref.py` (0 mismatches); minimax check 0 bad states.
+
+| quiet positions (no capture for either side), 16x16 | 3 kings to move | lone king to move |
+|---|---|---|
+| positions | 17,698,508 | 17,698,508 |
+| won for the 3 kings | 17,698,464 (99.9998%) | 17,093,124 (96.58%) |
+| draw | 44 (11 symmetry classes) | 605,384 (3.42%, 151,346 classes) |
+| lone king wins | 0 | 0 |
+| longest win | 17 plies (9 moves) | 20 plies (10 moves) |
+
+Win lengths, 3 kings to move (plies: count): 1:278 3:2773234 5:2029508 7:4075328 9:6013016
+11:2556424 13:249216 15:1452 17:8.
+
+**Answer.** 3 kings beat 1 king on 16x16 too, almost exactly as on 14x14: 44 drawn quiet positions
+with the kings to move (all forks, checked for the 11 classes, e.g. W K2, K10, K11; B K9), and the
+longest win grows by one move per board size (15 plies on 14x14, 17 on 16x16). Longest line:
+W K6, K21, K22; B K24, white to move (`K3V1_PV=6,21,22,24,w`).
