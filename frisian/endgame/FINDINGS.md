@@ -149,3 +149,23 @@ Win lengths, 3 kings to move (plies: count): 1:278 3:2773234 5:2029508 7:4075328
 with the kings to move (all forks, checked for the 11 classes, e.g. W K2, K10, K11; B K9), and the
 longest win grows by one move per board size (15 plies on 14x14, 17 on 16x16). Longest line:
 W K6, K21, K22; B K24, white to move (`K3V1_PV=6,21,22,24,w`).
+
+## 3 kings vs 1 king on 18x18 to 26x26
+
+Solver `kvs1.cpp` (1 byte per position, white kings stored as a combination, moves generated on the
+fly, 1v1 then 2v1 then 3v1, checkpoint every 10 minutes; `kvs1_run_big.sh`). It reproduces the
+14x14 2v1 and 3v1 results exactly. Every board: minimax consistency check 0 bad states, 20,000 random
+states compared with `frisian_ref.py`, 0 mismatches.
+
+| quiet positions | 14x14 | 16x16 | 18x18 | 20x20 | 22x22 | 24x24 |
+|---|---|---|---|---|---|---|
+| positions (each side to move) | 5,327,328 | 17,698,508 | 50,419,620 | 127,421,520 | 292,660,024 | 621,778,596 |
+| draws, 3 kings to move (classes) | 32 (8) | 44 (11) | 56 (14) | 68 (17) | 80 (20) | 92 (23) |
+| longest win, kings / lone king to move (plies) | 15 / 18 | 17 / 20 | 17 / 20 | 17 / 20 | 17 / 22 | 17 / 22 |
+| won, lone king to move | 96.59% | 96.58% | 96.68% | 96.85% | 97.03% | 97.25% |
+| solve time (4 cores) | 1 min | 4 min | 10 min | 26 min | 68 min | 2.5 h |
+
+The drawn positions with the kings to move grow by exactly 12 per board size (3 symmetry classes),
+all forks along the edge (e.g. 18x18: W K2, K11, K12; B K10). 2 vs 1 stays a general draw on all
+these boards (under 5% of quiet positions won). Statistics and lists of all drawn positions with the
+3 kings to move: project files `frisian_endgames/3v1_big/`.
