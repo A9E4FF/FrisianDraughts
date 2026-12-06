@@ -247,6 +247,23 @@ int main(int argc, char **argv) {
       printf("consistency check: %lld bad states\n", (long long)bad);
    }
 
+   // value export for the HTML page: int8, white-king triples in colex order
+   // (rank = C(c,3) + C(b,2) + a for a < b < c), then k, then side to move;
+   // 0 draw or invalid, +d win in d plies, -d loss, -127 no moves
+   if (getenv("K3V1_EXPORT")) {
+      FILE *e = fopen(getenv("K3V1_EXPORT"), "wb");
+      std::vector<int8_t> buf(size_t(S) * 2);
+      for (int c = 0; c < S; c++) for (int b = 0; b < c; b++) for (int a = 0; a < b; a++) {
+         std::fill(buf.begin(), buf.end(), 0);
+         for (int k = 0; k < S; k++) {
+            if (k == a || k == b || k == c) continue;
+            for (int stm = 0; stm < 2; stm++) { int16_t v = V[id31(a, b, c, k, stm)]; buf[k * 2 + stm] = v == LOSS0 ? -127 : (int8_t)v; }
+         }
+         fwrite(buf.data(), 1, buf.size(), e);
+      }
+      fclose(e);
+   }
+
    // statistics: all positions and strictly quiet positions (no capture for either side)
    FILE *ex = argc > 3 ? fopen(argv[3], "w") : nullptr;
    for (int stm = 0; stm < 2; stm++) for (int quiet = 0; quiet < 2; quiet++) {

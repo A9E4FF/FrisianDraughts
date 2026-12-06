@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Frisian 2 kings vs 1 king</title>
+<title>Frisian kings endgames</title>
 <style>
 /* colours and board follow the Lidraughts dark theme, as on the Malay endgames page */
 :root{--bg:#161512;--panel:#262421;--panel2:#302e2c;--line:#3c3a37;--text:#bababa;--strong:#e8e8e8;--green:#629924;--blue:#3692e7;--red:#c33;--gold:#d59020;--dark:#b58863;--light:#f0d9b5}
@@ -66,7 +66,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
 </style>
 </head>
 <body>
-<header><h1>Frisian draughts: 2 kings against 1 king</h1><span>exact solver tables for every position, with the 7-move rule (Art. 18)</span>
+<header><h1>Frisian draughts: kings endgames</h1><span>2 kings against 1 on 10x10 to 16x16, 3 kings against 1 on 14x14; exact solver tables, with the 7-move rule (Art. 18)</span>
  <span class="sz">Board: <button id="sz10">10x10</button> <button id="sz12" class="on">12x12</button> <button id="sz14">14x14</button> <button id="sz16">16x16</button></span></header>
 <main>
 <div id="boardwrap" class="card">
@@ -79,7 +79,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  </div>
 </div>
 <div class="card">
- <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="over">Overview</button><button data-tab="draws">Draws</button><button data-tab="long">Longest wins</button></div>
+ <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="over">Overview</button><button data-tab="draws">Draws</button><button data-tab="long">Longest wins</button><button data-tab="k3">3 vs 1 (14x14)</button></div>
 
  <section class="pane on" id="p-train">
    <div class="pre">
@@ -93,7 +93,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
      <label><input type="checkbox" id="optRule" checked> apply the 7-move rule</label>
    </div>
    <div id="editRow" class="pre" style="display:none">
-     <span class="small">Click a square to cycle empty → white king → black king (at most 2 white, 1 black). Side to move:</span>
+     <span class="small">Click a square to cycle empty → white king → black king (at most 2 white kings, 3 on 14x14; 1 black). Side to move:</span>
      <select id="editSide"><option value="0">White</option><option value="1">Black</option></select>
      <button id="bEditDone" class="primary">Done</button>
    </div>
@@ -101,7 +101,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
    <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button></div>
    <div id="moves"></div>
    <div id="outcomes"></div>
-   <p class="note">Every value is exact (no move limit), from the solver table. White has the two kings. Kings move any distance along the diagonals and capture in all eight directions: diagonally, and along rows and columns over the next dark square. Captures are compulsory and the most kings must be taken. With 1 king against 1 the game is a draw unless a capture is forced (Art. 21). Click a king, then a square. <b>7-move rule:</b> counted from the first position of the line; the page shows how many White moves are left.</p>
+   <p class="note">Every value is exact (no move limit), from the solver table. White has the kings. Kings move any distance along the diagonals and capture in all eight directions: diagonally, and along rows and columns over the next dark square. Captures are compulsory and the most kings must be taken. With 1 king against 1 the game is a draw unless a capture is forced (Art. 21). Click a king, then a square. <b>7-move rule:</b> counted from the first position of the line; the page shows how many White moves are left.</p>
  </section>
 
  <section class="pane" id="p-over">
@@ -133,9 +133,32 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
   <div class="pre"><button id="lW" class="on">White to move</button><button id="lB">Black to move</button><select id="lMin"></select></div>
   <div id="longList" class="list"></div>
  </section>
+
+ <section class="pane" id="p-k3">
+  <h2>3 kings against 1 on 14x14</h2>
+  <p>On 14x14 two kings cannot win, but <b>three kings can</b>: with the kings to move, every quiet position (no capture for either side) is won except <b>32</b>, and every win takes at most <b>15 plies</b> (8 White moves). With the lone king to move, <b>96.6%</b> are won (longest 18 plies). The rules have no move limit for 3 against 1; the 7-move rule covers only 2 against 1, and every 2 against 1 win on 14x14 is short anyway.</p>
+  <table><tr><th>quiet positions, 14x14</th><th class="n">3 kings to move</th><th class="n">lone king to move</th></tr>
+  <tr><td>positions</td><td class="n">5,327,328</td><td class="n">5,327,328</td></tr>
+  <tr><td>won for the kings</td><td class="n">5,327,296 (99.9994%)</td><td class="n">5,145,684 (96.59%)</td></tr>
+  <tr><td>draw</td><td class="n">32 (8 classes)</td><td class="n">181,644 (45,411 classes)</td></tr>
+  <tr><td>lone king wins</td><td class="n">0</td><td class="n">0</td></tr>
+  <tr><td>longest win</td><td class="n">15 plies</td><td class="n">18 plies</td></tr></table>
+  <p><b>Why the draws exist.</b> The 32 draws with the kings to move are forks: every move lets the lone king take a king, and the 2 against 1 that follows is a draw on this board. With the lone king to move, the drawn positions are those where it can force such a capture. <b>How the win works.</b> As on 10x10, it is a combination: White gives kings away so that a forced capture puts the lone king where the last king takes it. Load the longest line below and step through it.</p>
+  <h2>How long do the wins take?</h2>
+  <div class="pre"><button id="k3hW" class="on">3 kings to move</button><button id="k3hB">lone king to move</button></div>
+  <div id="k3hist"></div>
+  <h2>Drawn quiet positions</h2>
+  <div class="pre"><button id="k3dW" class="on">3 kings to move</button><button id="k3dB">lone king to move</button><span id="k3dCount" class="small"></span></div>
+  <div class="pre">Lone king on: <select id="k3dSq"></select></div>
+  <div id="k3drawList" class="list"></div>
+  <h2>Longest wins</h2>
+  <div class="pre"><button id="k3lW" class="on">3 kings to move (15 plies)</button><button id="k3lB">lone king to move (18 plies)</button></div>
+  <div id="k3longList" class="list"></div>
+  <p class="small" id="k3status"></p>
+ </section>
 </div>
 </main>
-<footer>Tables: k2v1.cpp (A9E4FF/FrisianDraughts, branch claude/frisian12-2v1, folder frisian/endgame), move generation checked against frisian_ref.py on every position. Rules: Official Rules for Frisian Draughts (2011). Local page, no network access.</footer>
+<footer>Tables: k2v1.cpp and k3v1.cpp (A9E4FF/FrisianDraughts, branch claude/frisian12-2v1, folder frisian/endgame), move generation checked against frisian_ref.py on every position. Rules: Official Rules for Frisian Draughts (2011). Local page, no network access.</footer>
 <div id="tip"></div>
 <script>
 const RAW = /*DATA*/null;
@@ -167,8 +190,15 @@ function occAt(p,s){if(p.k===s)return 2;if(p.w.includes(s))return 1;return 0}
 function id21(a,b,k,stm){if(a>b)[a,b]=[b,a];return((a*S+b)*S+k)*2+stm}
 function id11(w,k,stm){return N21+(w*S+k)*2+stm}
 // value from the side to move: {r:'win'|'loss'|'draw'|'over', d: plies}
+function c3(n){return n*(n-1)*(n-2)/6}
 function tableVal(p){
   if(p.k<0||p.w.length===0)return{r:'over',d:0};
+  if(p.w.length===3){
+    if(N!==14||!T3)return{r:'unk',d:0};
+    const [a,b,c]=p.w.slice().sort((x,y)=>x-y);
+    const v=T3[((c3(c)+b*(b-1)/2+a)*S+p.k)*2+p.side];
+    if(v===0)return{r:'draw',d:0};if(v===-127)return{r:'loss',d:0};return v>0?{r:'win',d:v}:{r:'loss',d:-v};
+  }
   const v = p.w.length===2 ? V[id21(p.w[0],p.w[1],p.k,p.side)] : V[id11(p.w[0],p.k,p.side)];
   if(v===0)return{r:'draw',d:0};
   if(v===-127)return{r:'loss',d:0};
@@ -221,12 +251,13 @@ function moveVal(p,m){
   if(genMoves(q).length===0)return{r:'win',d:1};
   const v=tableVal(q);
   if(v.r==='draw')return{r:'draw',d:0};
+  if(v.r==='unk')return{r:'unk',d:0};
   return v.r==='win'?{r:'loss',d:v.d+1}:{r:'win',d:v.d+1};
 }
 function bestMove(p){
   const ms=genMoves(p);if(!ms.length)return null;
   let best=null,bv=null;
-  const score=v=>v.r==='win'?1e6-v.d:v.r==='draw'?0:-1e6+v.d;
+  const score=v=>v.r==='win'?1e6-v.d:v.r==='draw'?0:v.r==='unk'?-1:-1e6+v.d;
   for(const m of ms){const v=moveVal(p,m);if(!best||score(v)>score(bv)){best=m;bv=v}}
   return best;
 }
@@ -266,6 +297,7 @@ function boardSVG(p,opts){
   return s;
 }
 function tagHTML(v,side){
+  if(v.r==='unk')return`<span class="tag unk">no table</span>`;
   if(v.r==='draw')return`<span class="tag draw">draw</span>`;
   const moves=Math.ceil(v.d/2);
   return v.r==='win'?`<span class="tag win">wins in ${v.d} ${v.d===1?'ply':'plies'}</span>`:`<span class="tag loss">loses in ${v.d}</span>`;
@@ -283,12 +315,13 @@ function render(note){
   const used=whiteMovesUsed(), rule=$("optRule").checked;
   if(editing){html="Setting up a position…"}
   else if(p.k<0){cls="win";html="<b>White has captured the lone king: White wins.</b>"}
-  else if(p.w.length===0){cls="loss";html="<b>The lone king has taken both kings: Black wins.</b>"}
+  else if(p.w.length===0){cls="loss";html="<b>The lone king has taken all the kings: Black wins.</b>"}
   else if(ms.length===0){cls=p.side===0?"loss":"win";html=`<b>${p.side===0?'White':'Black'} cannot move and loses.</b>`}
   else{
     const v=tableVal(p);const side=p.side===0?"White":"Black";
     let whiteWins=(v.r==='win'&&p.side===0)||(v.r==='loss'&&p.side===1);
-    if(p.w.length===1){
+    if(v.r==='unk'){html=N===14&&!T3?"<b>Loading the 3 vs 1 table…</b>":"<b>No table for 3 kings on this board</b> (3 vs 1 is solved for 14x14 only).";}
+    else if(p.w.length===1){
       html=`<b>1 king against 1</b>: ${v.r==='draw'?'a draw (Art. 21)':(whiteWins?'White':'Black')+' wins in '+v.d+' plies (forced capture)'}. ${side} to move.`;
       cls=v.r==='draw'?'draw':(whiteWins?'win':'loss');
     } else if(v.r==='draw'){cls="draw";html=`<b>Draw</b> even without a move limit. ${side} to move.`}
@@ -297,7 +330,8 @@ function render(note){
       const left=7-used;
       cls="win";
       html=`<b>White wins in ${v.d} plies</b> (${wm} White move${wm>1?'s':''} to the capture). ${side} to move.`;
-      if(rule){
+      if(p.w.length===3)html+=`<br>No move limit for 3 kings against 1 (Art. 18 covers only 2 against 1).`;
+      else if(rule){
         if(used>=7){cls="draw";html=`<b>Draw by the 7-move rule</b>: White has used 7 moves without winning. (Without the rule: White wins in ${v.d} plies.)`}
         else if(wm<=left)html+=`<br>7-move rule: ${used} of 7 White moves used, <span class="hl">the win is in time</span> (${left} left).`;
         else {cls="draw";html+=`<br>7-move rule: ${used} of 7 White moves used, ${left} left: <span class="hl">too slow, a draw under Art. 18</span>.`}
@@ -327,7 +361,7 @@ $("board").addEventListener("click",e=>{
   const t=e.target.closest("[data-sq]");if(!t)return;const q=+t.dataset.sq;const p=curPos();
   if(editing){
     const o=occAt(p,q);
-    if(o===0){if(p.w.length<2)p.w.push(q);else if(p.k<0)p.k=q}
+    if(o===0){if(p.w.length<(N===14?3:2))p.w.push(q);else if(p.k<0)p.k=q}
     else if(o===1){p.w=p.w.filter(x=>x!==q);if(p.k<0)p.k=q}
     else p.k=-1;
     p.w.sort((a,b)=>a-b);render();return;
@@ -502,6 +536,66 @@ $("lW").onclick=()=>{lSide=0;toggle(["lW","lB"],"lW");buildLong()};
 $("lB").onclick=()=>{lSide=1;toggle(["lW","lB"],"lB");buildLong()};
 $("lMin").onchange=()=>buildLong(true);
 
+// ---------- 3 vs 1 on 14x14 ----------
+const K3 = /*K3INFO*/null;
+let T3=null, k3h=0, k3d=0, k3l=0;
+async function loadT3(){
+  try{
+    const bin=atob(RAW3);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const buf=await new Response(ds).arrayBuffer();
+    T3=new Int8Array(buf);
+  }catch(e){$("k3status").textContent="Could not load the 3 vs 1 table in this browser: "+e}
+  if(N===14)render();
+}
+const RAW3 = /*DATA3*/null;
+function k3load(w,k,side,note){
+  if(N!==14)switchSize(14);
+  load({w:w.slice().sort((a,b)=>a-b),k,side},note);
+  showTab("train");
+  if(T3)playOut3();
+}
+function playOut3(){playOut()}
+function buildK3(){
+  // histogram
+  const h=K3.hist[k3h];const ms={};let mx=0;
+  for(const [pl,c] of h){const m=k3h===0?Math.ceil(pl/2):Math.floor(pl/2);ms[m]=(ms[m]||0)+c;mx=Math.max(mx,m)}
+  const W=580,H=200,L=74,B=34,T=12,R=8,bw=(W-L-R)/(mx+1);
+  const top=Math.max(...Object.values(ms));
+  const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v)));for(const f of [1,1.2,1.6,2,2.4,3,4,5,6,8,10])if(f*e>=v)return f*e};
+  const ymax=nice(top);
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:620px">`;
+  for(let i=0;i<=4;i++){const y=T+(H-T-B)*(1-i/4);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#3c3a37"/><text x="${L-6}" y="${y+4}" font-size="11" fill="#bababa" text-anchor="end">${fmt(ymax*i/4)}</text>`}
+  for(let m=0;m<=mx;m++){const c=ms[m]||0;const hh=(H-T-B)*c/ymax;const x=L+m*bw+1;const y=H-B-hh;
+    if(c)s+=`<path d="M${x} ${H-B} V${y+Math.min(3,hh)} q0 -3 3 -3 H${x+bw-5} q3 0 3 3 V${H-B} Z" fill="#629924"/>`;
+    s+=`<rect class="hb" data-m="${m}" data-c="${c}" x="${x-1}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent"/><text x="${x+bw/2-1}" y="${H-B+14}" font-size="11" fill="#bababa" text-anchor="middle">${m}</text>`}
+  s+=`<text x="${(L+W)/2}" y="${H-4}" font-size="11" fill="#bababa" text-anchor="middle">White moves to the capture</text></svg>`;
+  $("k3hist").innerHTML=s;
+  const tot=Object.values(ms).reduce((a,b)=>a+b,0);
+  $("k3hist").querySelectorAll(".hb").forEach(r=>{r.addEventListener("mousemove",e=>showTip(e,`${r.dataset.m} White moves: ${fmt(+r.dataset.c)} won positions (${pct(+r.dataset.c,tot)})`));r.addEventListener("mouseleave",hideTip)});
+  // draws
+  const all=K3.draws[k3d];
+  const sq=+($("k3dSq").value||-1);
+  const squares=[...new Set(all.map(x=>x[3]))].sort((a,b)=>a-b);
+  $("k3dSq").innerHTML=`<option value="-1">any square</option>`+squares.map(k=>`<option value="${k}" ${k===sq?'selected':''}>${k}</option>`).join("");
+  let list=sq>0?all.filter(x=>x[3]===sq):all;
+  $("k3dCount").textContent=`${fmt(all.reduce((a,x)=>a+x[4],0))} drawn positions, ${fmt(all.length)} symmetry classes`;
+  const more=list.length>400?`<div class="small" style="cursor:default">first 400 of ${fmt(list.length)} classes; pick a square above to narrow the list</div>`:"";
+  $("k3drawList").innerHTML=more+list.slice(0,400).map(x=>`<div data-w="${x[0]},${x[1]},${x[2]}" data-k="${x[3]}">W ${x[0]}, ${x[1]}, ${x[2]} · B ${x[3]} <span class="small">(${x[4]} in the class)</span></div>`).join("");
+  // longest
+  $("k3longList").innerHTML=K3.long[k3l].map(x=>`<div data-w="${x[0]},${x[1]},${x[2]}" data-k="${x[3]}">W ${x[0]}, ${x[1]}, ${x[2]} · B ${x[3]} <span class="small">won in ${k3l===0?15:18} plies</span></div>`).join("");
+  $("k3status").textContent=T3?"":"The 3 vs 1 table is still loading; positions open in the trainer once it is ready.";
+}
+$("k3drawList").addEventListener("click",e=>{const d=e.target.closest("[data-w]");if(!d)return;k3load(d.dataset.w.split(",").map(x=>x-1),d.dataset.k-1,k3d,"3 vs 1, drawn quiet position (every move shown below)")});
+$("k3longList").addEventListener("click",e=>{const d=e.target.closest("[data-w]");if(!d)return;k3load(d.dataset.w.split(",").map(x=>x-1),d.dataset.k-1,k3l,"3 vs 1, longest win: best line loaded, step through it with the arrows")});
+$("k3hW").onclick=()=>{k3h=0;toggle(["k3hW","k3hB"],"k3hW");buildK3()};
+$("k3hB").onclick=()=>{k3h=1;toggle(["k3hW","k3hB"],"k3hB");buildK3()};
+$("k3dW").onclick=()=>{k3d=0;toggle(["k3dW","k3dB"],"k3dW");$("k3dSq").value=-1;buildK3()};
+$("k3dB").onclick=()=>{k3d=1;toggle(["k3dW","k3dB"],"k3dB");$("k3dSq").value=-1;buildK3()};
+$("k3dSq").onchange=buildK3;
+$("k3lW").onclick=()=>{k3l=0;toggle(["k3lW","k3lB"],"k3lW");buildK3()};
+$("k3lB").onclick=()=>{k3l=1;toggle(["k3lW","k3lB"],"k3lB");buildK3()};
+
 // ---------- tabs and board size ----------
 let built={};
 function showTab(t){document.querySelector(`.tabs button[data-tab="${t}"]`).click()}
@@ -509,6 +603,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id==="p-"+b.dataset.tab));
   const t=b.dataset.tab;
+  if(t==="k3"){buildK3();return}
   if(!built[t]){built[t]=true;if(t==="over")buildOverview();if(t==="draws")buildDraws();if(t==="long")buildLong()}
   else if(t==="over")drawHeat();
 });
@@ -516,7 +611,6 @@ function switchSize(n){
   setSize(n);toggle(["sz10","sz12","sz14","sz16"],"sz"+n);built={};
   const cur=document.querySelector(".tabs button.on").dataset.tab;built[cur]=true;
   if(cur==="over")buildOverview();if(cur==="draws")buildDraws();if(cur==="long")buildLong();
-  const sq=(r,c)=>IDX[r][c];
   // start: a long win on the board, white to move
   const st=stats();let best=-1,bw=-1;for(const id of st.quiet[0]){const w=whiteWinPlies(id);if(w>bw){bw=w;best=id}}
   load(fromId(best),`Longest win on ${n}x${n}: White to move`);
@@ -526,6 +620,7 @@ $("sz10").onclick=()=>switchSize(10);
 $("sz14").onclick=()=>switchSize(14);
 $("sz16").onclick=()=>switchSize(16);
 switchSize(12);
+setTimeout(loadT3,50);
 </script>
 </body>
 </html>
