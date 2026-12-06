@@ -137,6 +137,8 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
  <section class="pane" id="p-k3">
   <div class="pre">Board: <button id="k3n14" class="on">14x14</button><button id="k3n16">16x16</button></div>
   <div id="k3sum"></div>
+  <h2>3 kings against 1 on all solved boards</h2>
+  <div id="k3big"></div>
   <h2>How long do the wins take?</h2>
   <div class="pre"><button id="k3hW" class="on">3 kings to move</button><button id="k3hB">lone king to move</button></div>
   <div id="k3hist"></div>
@@ -531,6 +533,17 @@ $("lMin").onchange=()=>buildLong(true);
 
 // ---------- 3 vs 1 on 14x14 ----------
 const K3 = /*K3INFO*/null;
+const K3BIG = /*K3BIG*/null;
+function buildK3big(){
+  const ns=Object.keys(K3BIG).map(Number).sort((a,b)=>a-b);
+  const row=(label,f)=>`<tr><td>${label}</td>${ns.map(n=>`<td class="n">${f(K3BIG[n])}</td>`).join("")}</tr>`;
+  $("k3big").innerHTML=`<table><tr><th>quiet positions</th>${ns.map(n=>`<th class="n">${n}x${n}</th>`).join("")}</tr>
+  ${row("positions (each side to move)",r=>fmt(r.pos))}
+  ${row("draws, 3 kings to move",r=>`${fmt(r.dw)} <span class="small">(${fmt(r.cw)} cl.)</span>`)}
+  ${row("won, lone king to move",r=>(100*r.wb/r.pos).toFixed(2)+"%")}
+  ${row("longest win (plies), kings / lone king to move",r=>r.lw+" / "+r.lb)}</table>
+  <p class="small">Every board from 14x14 up was solved exactly (1 byte per position; 26x26 has 4.3 billion positions). Only 14x14 and 16x16 are in this page's trainer; for the bigger boards the statistics and the lists of drawn positions are separate files. The drawn positions with the kings to move are forks on every board.</p>`;
+}
 const T3={};let k3n=14, k3h=0, k3d=0, k3l=0;
 async function loadT3(){
   for(const n of [14,16]){
@@ -553,6 +566,7 @@ function k3load(w,k,side,note){
 }
 function playOut3(){playOut()}
 function buildK3(){
+  buildK3big();
   const I=K3[k3n];
   const [sw,sb]=I.sum; // positions, white wins, draws, black wins, longest, draw classes
   $("k3sum").innerHTML=`<h2>3 kings against 1 on ${k3n}x${k3n}</h2>
