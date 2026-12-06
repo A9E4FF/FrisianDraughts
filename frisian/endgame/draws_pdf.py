@@ -4,9 +4,9 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor, white, black
 
 D = "/mnt/project-files/frisian_endgames/3v1_big/"
-OUT = D + "drawn_positions_3v1_18x18_to_24x24.pdf"
+OUT = D + "drawn_positions_3v1_18x18_to_26x26.pdf"
 stats = {}
-for n in (18, 20, 22, 24):
+for n in (18, 20, 22, 24, 26):
     t = open(D + f"stats_{n}x{n}.txt").read()
     m = re.search(r"3v1 white to move, quiet .*?: (\d+) positions: white wins (\d+), draws (\d+).*?\n.*\n  longest win (\d+) plies; drawn symmetry classes (\d+)", t)
     stats[n] = list(map(int, m.groups()))
@@ -24,7 +24,7 @@ def rc(n, num):
 
 W, H = A4
 c = canvas.Canvas(OUT, pagesize=A4)
-c.setTitle("Frisian draughts: 3 kings vs 1, all drawn quiet positions, 18x18 to 24x24")
+c.setTitle("Frisian draughts: 3 kings vs 1, all drawn quiet positions, 18x18 to 26x26")
 M = 36
 def header(title, sub=None):
     c.setFont("Helvetica-Bold", 15); c.drawString(M, H - M - 6, title)
@@ -32,7 +32,7 @@ def header(title, sub=None):
         c.setFont("Helvetica", 9.5); c.drawString(M, H - M - 22, sub)
 
 # title page
-header("Frisian draughts: 3 kings against 1 king", "All drawn quiet positions with the 3 kings (White) to move, boards 18x18 to 24x24")
+header("Frisian draughts: 3 kings against 1 king", "All drawn quiet positions with the 3 kings (White) to move, boards 18x18 to 26x26")
 y = H - M - 60
 c.setFont("Helvetica", 10)
 lines = [
@@ -47,7 +47,7 @@ c.setFont("Helvetica-Bold", 10)
 cols = [M, M + 70, M + 170, M + 270, M + 370]
 for x, t in zip(cols, ["Board", "Quiet positions", "Drawn (W to move)", "Symmetry classes", "Longest win"]): c.drawString(x, y, t)
 c.setFont("Helvetica", 10)
-for n in (18, 20, 22, 24):
+for n in (18, 20, 22, 24, 26):
     y -= 15
     s = stats[n]
     for x, t in zip(cols, [f"{n}x{n}", f"{s[0]:,}", f"{s[2]}", f"{s[4]}", f"{s[3]} plies"]): c.drawString(x, y, t)
@@ -57,7 +57,7 @@ c.showPage()
 
 # diagrams
 PER_ROW, SZ, GAP = 4, 118, 14
-for n in (18, 20, 22, 24):
+for n in (18, 20, 22, 24, 26):
     pos = stats[n][5]
     k = 0
     while k < len(pos):
