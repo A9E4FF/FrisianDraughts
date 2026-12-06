@@ -67,7 +67,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
 </head>
 <body>
 <header><h1>Frisian draughts: 2 kings against 1 king</h1><span>exact solver tables for every position, with the 7-move rule (Art. 18)</span>
- <span class="sz">Board: <button id="sz12" class="on">12x12</button> <button id="sz10">10x10</button></span></header>
+ <span class="sz">Board: <button id="sz10">10x10</button> <button id="sz12" class="on">12x12</button> <button id="sz14">14x14</button> <button id="sz16">16x16</button></span></header>
 <main>
 <div id="boardwrap" class="card">
  <svg id="board" viewBox="0 0 120 120"></svg>
@@ -121,7 +121,7 @@ footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opaci
 
  <section class="pane" id="p-draws">
   <h2>Drawn quiet positions (no capture for either side; no move limit)</h2>
-  <p>Every drawn quiet position with White to move is a fork: whatever White plays, the lone king can take a king, and 1 against 1 is a draw. With Black to move, the drawn positions are those where the lone king can step into such a fork. One position per symmetry class (the four board symmetries that keep dark squares dark); click to load it.</p>
+  <p>On 10x10 and 12x12 every drawn quiet position with White to move is a fork: whatever White plays, the lone king can take a king, and 1 against 1 is a draw. With Black to move, the drawn positions are those where the lone king can step into such a fork. On 14x14 and 16x16 almost every quiet position is a draw: the two kings cannot catch the lone king at all. One position per symmetry class (the four board symmetries that keep dark squares dark); click to load it.</p>
   <div class="pre"><button id="dW" class="on">White to move</button><button id="dB">Black to move</button><span id="dCount" class="small"></span></div>
   <div class="pre">Lone king on: <select id="dSq"><option value="-1">any square</option></select></div>
   <div id="drawList" class="list"></div>
@@ -390,7 +390,7 @@ function buildOverview(){
   $("overText").innerHTML=`
   <h2>The answer on ${N}x${N}</h2>
   <p>Without a move limit, two kings beat one from <b>${pct(a.won,a.ids)}</b> of the quiet positions with White to move and <b>${pct(b.won,b.ids)}</b> with Black to move. The lone king never wins a quiet position; the rest are draws. The longest win takes <b>${a.mx} plies</b> (${Math.ceil(a.mx/2)} White moves).</p>
-  <p>Under the <b>7-move rule</b> (Art. 18: with 2 kings against 1, White must win within seven moves) only <b>${pct(a.in7,a.ids)}</b> of the quiet positions with White to move are won in time, and <b>${pct(b.in7,b.ids)}</b> with Black to move.${N===12?' On 10x10 these are 96.9% and 84.2% (switch the board at the top).':' On 12x12 these drop to 24.1% and 1.9% (switch the board at the top).'}</p>
+  <p>Under the <b>7-move rule</b> (Art. 18: with 2 kings against 1, White must win within seven moves) only <b>${pct(a.in7,a.ids)}</b> of the quiet positions with White to move are won in time, and <b>${pct(b.in7,b.ids)}</b> with Black to move.</p>
   <table><tr><th>quiet positions, ${N}x${N}</th><th class="n">White to move</th><th class="n">Black to move</th></tr>
   <tr><td>positions</td><td class="n">${fmt(a.ids)}</td><td class="n">${fmt(b.ids)}</td></tr>
   <tr><td>White wins (no move limit)</td><td class="n">${fmt(a.won)}</td><td class="n">${fmt(b.won)}</td></tr>
@@ -398,7 +398,16 @@ function buildOverview(){
   <tr><td>Black wins</td><td class="n">${fmt(a.lost)}</td><td class="n">${fmt(b.lost)}</td></tr>
   <tr><td>longest win (plies)</td><td class="n">${a.mx}</td><td class="n">${b.mx}</td></tr>
   <tr><td><b>won within 7 White moves</b></td><td class="n"><b>${fmt(a.in7)} (${pct(a.in7,a.ids)})</b></td><td class="n"><b>${fmt(b.in7)} (${pct(b.in7,b.ids)})</b></td></tr></table>
-  <p class="small">Quiet: neither side has a capture. The two white kings count as one unordered pair. The 7 moves are counted from the position shown.</p>`;
+  <p class="small">Quiet: neither side has a capture. The two white kings count as one unordered pair. The 7 moves are counted from the position shown.</p>
+  <h2>All board sizes</h2>
+  <table><tr><th>quiet positions</th><th class="n">10x10</th><th class="n">12x12</th><th class="n">14x14</th><th class="n">16x16</th></tr>
+  <tr><td>positions (each side to move)</td><td class="n">23,954</td><td class="n">82,864</td><td class="n">233,912</td><td class="n">568,694</td></tr>
+  <tr><td>won, White to move, no limit</td><td class="n">99.78%</td><td class="n">99.87%</td><td class="n">9.19%</td><td class="n">6.12%</td></tr>
+  <tr><td>won, Black to move, no limit</td><td class="n">95.65%</td><td class="n">96.07%</td><td class="n">0.14%</td><td class="n">0.07%</td></tr>
+  <tr><td>longest win (plies), White / Black to move</td><td class="n">17 / 18</td><td class="n">35 / 38</td><td class="n">9 / 8</td><td class="n">9 / 8</td></tr>
+  <tr><td><b>won within 7 moves</b>, White to move</td><td class="n"><b>96.9%</b></td><td class="n"><b>24.1%</b></td><td class="n"><b>9.19%</b></td><td class="n"><b>6.12%</b></td></tr>
+  <tr><td><b>won within 7 moves</b>, Black to move</td><td class="n"><b>84.2%</b></td><td class="n"><b>1.9%</b></td><td class="n"><b>0.14%</b></td><td class="n"><b>0.07%</b></td></tr></table>
+  <p class="small">From 14x14 on, two kings have no way to force a win: the only wins are short tactics (at most 9 plies) against a badly placed lone king, and every other quiet position is a draw even without the move limit.</p>`;
   drawHist();drawHeat();
 }
 function drawHist(){
@@ -468,7 +477,9 @@ function buildDraws(){
   $("dSq").innerHTML=`<option value="-1">any square</option>`+[...opts].sort((a,b)=>a-b).map(k=>`<option value="${k}" ${k===sq?'selected':''}>${k+1}</option>`).join("");
   if(sq>=0)list=list.filter(x=>x.k===sq);
   list.sort((x,y)=>x.k-y.k||x.a-y.a||x.b-y.b);
-  $("drawList").innerHTML=list.map(x=>`<div data-a="${x.a}" data-b="${x.b}" data-k="${x.k}">W ${x.a+1}, ${x.b+1} · B ${x.k+1} <span class="small">(${x.n} position${x.n>1?'s':''} in the class)</span></div>`).join("");
+  const more=list.length>400?`<div class="small" style="cursor:default">first 400 of ${fmt(list.length)} classes; pick a square above to narrow the list</div>`:"";
+  list=list.slice(0,400);
+  $("drawList").innerHTML=more+list.map(x=>`<div data-a="${x.a}" data-b="${x.b}" data-k="${x.k}">W ${x.a+1}, ${x.b+1} · B ${x.k+1} <span class="small">(${x.n} position${x.n>1?'s':''} in the class)</span></div>`).join("");
 }
 $("drawList").addEventListener("click",e=>{const d=e.target.closest("[data-a]");if(!d)return;$("drawList").querySelectorAll(".on").forEach(x=>x.classList.remove("on"));d.classList.add("on");load({w:[+d.dataset.a,+d.dataset.b],k:+d.dataset.k,side:dSide},"Drawn quiet position (every move shown below)");showTab("train")});
 $("dW").onclick=()=>{dSide=0;toggle(["dW","dB"],"dW");$("dSq").value=-1;buildDraws()};
@@ -502,7 +513,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
   else if(t==="over")drawHeat();
 });
 function switchSize(n){
-  setSize(n);toggle(["sz12","sz10"],"sz"+n);built={};
+  setSize(n);toggle(["sz10","sz12","sz14","sz16"],"sz"+n);built={};
   const cur=document.querySelector(".tabs button.on").dataset.tab;built[cur]=true;
   if(cur==="over")buildOverview();if(cur==="draws")buildDraws();if(cur==="long")buildLong();
   const sq=(r,c)=>IDX[r][c];
@@ -512,6 +523,8 @@ function switchSize(n){
 }
 $("sz12").onclick=()=>switchSize(12);
 $("sz10").onclick=()=>switchSize(10);
+$("sz14").onclick=()=>switchSize(14);
+$("sz16").onclick=()=>switchSize(16);
 switchSize(12);
 </script>
 </body>

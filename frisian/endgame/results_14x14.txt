@@ -1,0 +1,18 @@
+consistency check: 0 bad states
+N=14  1v1: stm wins/draws/losses  white-to-move 2164/7340/2  black-to-move 2164/7340/2  longest win 3 plies
+
+N=14 2v1 white(2 kings) to move, all: 456288 positions: white wins 209032, draws 247256, black wins 0
+  white win length (plies): 1:176480 3:29746 5:2038 7:752 9:16 
+  longest win 9 plies; wins within 7 moves of the 2-king side (<= 13 plies): 209032 = 45.8114% of all positions
+
+N=14 2v1 white(2 kings) to move, quiet (no capture for either side): 233912 positions: white wins 21502, draws 212410, black wins 0
+  white win length (plies): 3:19386 5:1468 7:632 9:16 
+  longest win 9 plies; wins within 7 moves of the 2-king side (<= 13 plies): 21502 = 9.1923% of quiet positions
+
+N=14 2v1 black(1 king) to move, all: 456288 positions: white wins 4684, draws 379040, black wins 72564
+  white win length (plies): 0:2 2:3176 4:1240 6:134 8:132 
+  longest win 8 plies; wins within 7 moves of the 2-king side (<= 14 plies): 4684 = 1.0265% of all positions
+
+N=14 2v1 black(1 king) to move, quiet (no capture for either side): 233912 positions: white wins 332, draws 233580, black wins 0
+  white win length (plies): 0:2 2:198 4:76 6:48 8:8 
+  longest win 8 plies; wins within 7 moves of the 2-king side (<= 14 plies): 332 = 0.1419% of quiet positions

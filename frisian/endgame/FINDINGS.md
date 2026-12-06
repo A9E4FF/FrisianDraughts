@@ -1,4 +1,4 @@
-# Frisian draughts: 2 kings vs 1 king on 12x12 (and 10x10 for comparison)
+# Frisian draughts: 2 kings vs 1 king on 10x10, 12x12, 14x14 and 16x16
 
 Exact retrograde solve of every position with two white kings against one black king,
 both sides to move, plus the 1 king vs 1 king positions it leads into.
@@ -66,6 +66,28 @@ white king lets the lone king capture one of them, after which 1 vs 1 is a draw
 one column. Neither side can capture now, but any white move unblocks a capture for the
 lone king. The drawn positions with the lone king to move are those where it can step into
 such a fork. Full lists: `draws_and_longest_12x12.txt` (and `_10x10`).
+
+## 14x14 and 16x16
+
+Same rules, nothing changed for the bigger boards (an assumption: no rulebook covers them).
+Board: dark squares (r + c) odd, numbered row by row from the top. The move graph was again
+checked state by state against `frisian_ref.py` (931,588 states on 14x14, 2,080,768 on 16x16,
+0 mismatches) and passes the minimax check. Solve time 3 s and 8 s.
+
+| quiet positions (no capture for either side) | 10x10 | 12x12 | 14x14 | 16x16 |
+|---|---|---|---|---|
+| positions (each side to move) | 23,954 | 82,864 | 233,912 | 568,694 |
+| won, 2 kings to move, no limit | 99.78% | 99.87% | **9.19%** | **6.12%** |
+| won, lone king to move, no limit | 95.65% | 96.07% | **0.14%** | **0.07%** |
+| longest win (plies), kings / lone king to move | 17 / 18 | 35 / 38 | 9 / 8 | 9 / 8 |
+| won within 7 moves, 2 kings to move | 96.9% | 24.1% | 9.19% | 6.12% |
+| won within 7 moves, lone king to move | 84.2% | 1.9% | 0.14% | 0.07% |
+| draws, 2 kings to move | 52 | 108 | 212,410 | 533,912 |
+
+**From 14x14 on, 2 kings against 1 is a general draw, even without the 7-move rule.**
+The kings win only by a short tactic (at most 9 plies) against a badly placed lone king; there is
+no forced win from any ordinary position. 12x12 is the largest of these boards where 2 kings
+still win in general (without the move limit).
 
 ### Longest win, 12x12
 
