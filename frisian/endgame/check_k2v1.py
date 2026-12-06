@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check k2v1.cpp's move graph against the independent reference frisian_ref.py
+"""Check k2v1.cpp's (or k3v1.cpp's sampled) move graph against the independent reference frisian_ref.py
 (A9E4FF/FrisianDraughts12, frisian12/frisian_ref.py).
 
 usage: check_k2v1.py PATH/TO/frisian_ref.py N DUMPFILE
@@ -20,8 +20,8 @@ def key(pos):
     if not w or not b:
         return "T"
     side = pos.side
-    if len(w) == 2:
-        return "%d,%d/%d/%s" % (w[0], w[1], b[0], side)
+    if len(w) >= 2:
+        return "%s/%d/%s" % (",".join(map(str, w)), b[0], side)
     return "%d/%d/%s" % (w[0], b[0], side)
 
 bad = checked = 0

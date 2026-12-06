@@ -93,3 +93,38 @@ still win in general (without the move limit).
 
 W K5, K11; B K39, white to move: won in 35 plies (`K2V1_PV=5,11,39,w ./k2v1 12` prints the
 line); the black king is finally forced to take a king and the other king takes it back.
+
+## 3 kings vs 1 king on 14x14
+
+Solver `k3v1.cpp` (`g++ -O2 -fopenmp`; needs the 2v1 table: `K2V1_EXPORT=v14.bin k2v1 14`, then
+`k3v1 14 v14.bin examples.txt`; about 1 minute on 4 cores, 400 MB). Moves are generated on the fly;
+when the lone king captures, the result is looked up in the exact 2v1 / 1v1 table.
+Checks: 40,000 random states compared with `frisian_ref.py` (0 mismatches; 30,000 on 10x10 too),
+and every state satisfies the minimax equations.
+
+The official rules have no move limit for 3 kings vs 1 (Art. 18 covers only 2 vs 1). Where the lone
+king takes a king and a 2 vs 1 follows, the no-limit 2 vs 1 value is used; on 14x14 every 2 vs 1 win
+takes at most 5 White moves, so the 7-move rule would change nothing there.
+
+| quiet positions (no capture for either side), 14x14 | 3 kings to move | lone king to move |
+|---|---|---|
+| positions | 5,327,328 | 5,327,328 |
+| won for the 3 kings | 5,327,296 (99.9994%) | 5,145,684 (96.59%) |
+| draw | 32 (8 symmetry classes) | 181,644 (3.41%) |
+| lone king wins | 0 | 0 |
+| longest win | 15 plies (8 moves) | 18 plies (9 moves) |
+
+Win lengths, 3 kings to move (plies: count): 1:214 3:1132714 5:943500 7:1621356 9:1324176
+11:290540 13:14788 15:8. (Win in 1 = a move that leaves the lone king without a move.)
+
+**Answer.** On 14x14, 3 kings beat 1 king: every quiet position with the kings to move is won
+except 32 positions, all within 8 moves. The 32 draws are forks again (every move lets the lone king
+take a king, and 2 vs 1 on 14x14 is a draw), e.g. W K2, K9, K10; B K8. With the lone king to move,
+3.4% are draws: it can force the capture of a king, and the 2 vs 1 that follows is a draw on this board.
+Like on 10x10 (Malay as well), the win is a combination: in the longest line
+(W K5, K18, K19; B K21, `K3V1_PV=5,18,19,21,w`) White gives up two kings at ply 14 so that the
+third takes the lone king.
+
+For comparison (quiet, 3 kings to move / lone king to move): 10x10 no draws / 772 draws, longest
+13 / 16 plies; 12x12 no draws / 5,656 draws, longest 31 / 38 plies (the long ones go through a slow
+2 vs 1 win, which the 7-move rule would make a draw). Full output in `results_3v1_*.txt`.

@@ -1,0 +1,18 @@
+N=12 3v1 solved, deepest level 38
+consistency check: 0 bad states
+
+N=12 3v1 white(3 kings) to move, all: 4115160 positions: white wins 4111432, draws 3728, black wins 0
+  white win length (plies): 1:2161524 3:716146 5:482474 7:499040 9:201090 11:26992 13:2706 15:988 17:1412 19:2314 21:3146 23:5168 25:3112 27:376 29:1612 31:1968 33:1256 35:96 37:12 
+  longest win 37 plies
+
+N=12 3v1 white(3 kings) to move, quiet (no capture for either side): 1309656 positions: white wins 1309656, draws 0, black wins 0
+  white win length (plies): 1:158 3:389558 5:372436 7:403164 9:131596 11:12676 13:52 21:4 23:4 29:4 31:4 
+  longest win 31 plies; drawn symmetry classes 0
+
+N=12 3v1 black(1 king) to move, all: 4115160 positions: white wins 2726570, draws 777460, black wins 611130
+  white win length (plies): 0:126 2:108740 4:206680 6:455740 8:720878 10:415418 12:123082 14:28958 16:21674 18:31456 20:60862 22:166604 24:191636 26:44092 28:18968 30:50236 32:66638 34:14642 36:128 38:12 
+  longest win 38 plies
+
+N=12 3v1 black(1 king) to move, quiet (no capture for either side): 1309656 positions: white wins 1304000, draws 5656, black wins 0
+  white win length (plies): 0:126 2:5330 4:49920 6:288612 8:539488 10:314088 12:72560 14:5836 16:1528 18:1300 20:1800 22:3352 24:7908 26:3356 28:316 30:1864 32:4584 34:2016 36:4 38:12 
+  longest win 38 plies; drawn symmetry classes 1414
