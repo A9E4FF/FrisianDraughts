@@ -276,6 +276,17 @@ int main(int argc, char **argv) {
       }
    }
 
+   // value export for the HTML page: int8 per state, same order as the state numbering
+   // (2v1 block then 1v1 block); 0 draw or invalid, +d win in d plies, -d loss in d plies, -127 no moves
+   if (getenv("K2V1_EXPORT")) {
+      FILE *e = fopen(getenv("K2V1_EXPORT"), "wb");
+      for (int64_t s = 0; s < (int64_t)G.size(); s++) {
+         int8_t b = V[s] == LOSS0 ? -127 : (int8_t)V[s];
+         fputc((unsigned char)b, e);
+      }
+      fclose(e);
+   }
+
    // 1v1 summary
    {
       int64_t cnt[2][3] = {};

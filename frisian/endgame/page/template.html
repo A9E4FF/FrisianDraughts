@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frisian 2 kings vs 1 king</title>
+<style>
+/* colours and board follow the Lidraughts dark theme, as on the Malay endgames page */
+:root{--bg:#161512;--panel:#262421;--panel2:#302e2c;--line:#3c3a37;--text:#bababa;--strong:#e8e8e8;--green:#629924;--blue:#3692e7;--red:#c33;--gold:#d59020;--dark:#b58863;--light:#f0d9b5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+header{background:#1f1d1a;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;font-weight:600;color:var(--strong)}
+header span{font-size:13px;opacity:.8}
+header .sz{margin-left:auto}
+main{display:grid;grid-template-columns:minmax(300px,620px) minmax(320px,1fr);gap:18px;max-width:1320px;margin:16px auto;padding:0 16px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#boardwrap{position:sticky;top:8px;align-self:start}
+#board{display:block;width:100%;height:auto;user-select:none;border-radius:3px}
+#board .click{cursor:pointer}
+.controls{display:flex;gap:6px;padding:8px;flex-wrap:wrap;align-items:center}
+button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{background:#3b3935;color:var(--strong)}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button.primary:hover{background:#74b02c}
+button.on{border-color:var(--green);color:var(--strong)}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:11px 8px;border-bottom:3px solid transparent;font-weight:600}
+.tabs button.on{color:var(--strong);border-bottom-color:var(--green)}
+.pane{display:none;padding:14px 16px 18px}
+.pane.on{display:block}
+h2{font-size:17px;color:var(--strong);margin:18px 0 6px;font-weight:600}
+h2:first-child{margin-top:0}
+p{margin:6px 0}
+.eval{border-left:5px solid var(--line);background:var(--panel2);padding:8px 12px;margin:8px 0;border-radius:3px}
+.eval b{font-size:18px;color:var(--strong)}
+.eval.win{border-color:var(--green)}.eval.draw{border-color:var(--gold)}.eval.loss{border-color:var(--red)}
+table{border-collapse:collapse;width:100%}
+td,th{padding:3px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+th{color:var(--strong);font-weight:600}
+td.n,th.n{text-align:right}
+tr.mv{cursor:pointer}tr.mv:hover{background:var(--panel2)}
+.tag{display:inline-block;border-radius:3px;padding:0 6px;font-size:12px;color:#fff}
+.tag.win{background:var(--green)}.tag.draw{background:var(--gold)}.tag.loss{background:var(--red)}.tag.unk{background:#666}
+#moves{display:flex;flex-wrap:wrap;gap:2px 4px;margin:8px 0;max-height:150px;overflow:auto}
+#moves span{padding:1px 6px;border-radius:3px;cursor:pointer;font-variant-numeric:tabular-nums}
+#moves span.cur{background:var(--green);color:#fff}
+#moves span.w{color:var(--strong)}
+.note{font-size:13px;opacity:.85}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}
+.small{font-size:12px;opacity:.8}
+.list{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:3px}
+.list div{padding:3px 8px;cursor:pointer;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.list div:hover,.list div.on{background:var(--panel2)}
+code{background:var(--panel2);padding:0 4px;border-radius:3px}
+footer{max-width:1320px;margin:6px auto 24px;padding:0 16px;font-size:12px;opacity:.7}
+.hl{color:var(--strong);font-weight:600}
+#tip{position:fixed;pointer-events:none;background:#0d0c0b;border:1px solid var(--line);border-radius:3px;padding:4px 8px;font-size:12px;color:var(--strong);display:none;z-index:9;white-space:nowrap}
+.legend{display:flex;gap:14px;font-size:12px;align-items:center;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Frisian draughts: 2 kings against 1 king</h1><span>exact solver tables for every position, with the 7-move rule (Art. 18)</span>
+ <span class="sz">Board: <button id="sz12" class="on">12x12</button> <button id="sz10">10x10</button></span></header>
+<main>
+<div id="boardwrap" class="card">
+ <svg id="board" viewBox="0 0 120 120"></svg>
+ <div class="controls">
+  <button id="bFirst" title="First position">⏮</button><button id="bPrev" title="Back">◀</button><button id="bNext" title="Forward">▶</button><button id="bLast" title="Last position">⏭</button>
+  <button id="bFlip" title="Flip board">⇅ Flip</button>
+  <label class="small"><input type="checkbox" id="optNums" checked> numbers</label>
+  <span id="status" class="small" style="margin-left:auto"></span>
+ </div>
+</div>
+<div class="card">
+ <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="over">Overview</button><button data-tab="draws">Draws</button><button data-tab="long">Longest wins</button></div>
+
+ <section class="pane on" id="p-train">
+   <div class="pre">
+     <button id="bRandom">Random quiet position</button>
+     <button id="bEdit">Set up position</button>
+     <button id="bUndo">Take back</button>
+   </div>
+   <div class="pre">
+     I play: <select id="mySide"><option value="0">White (the 2 kings)</option><option value="1">Black (the lone king)</option><option value="2" selected>Both sides</option></select>
+     <label><input type="checkbox" id="optOutcomes" checked> show move outcomes</label>
+     <label><input type="checkbox" id="optRule" checked> apply the 7-move rule</label>
+   </div>
+   <div id="editRow" class="pre" style="display:none">
+     <span class="small">Click a square to cycle empty → white king → black king (at most 2 white, 1 black). Side to move:</span>
+     <select id="editSide"><option value="0">White</option><option value="1">Black</option></select>
+     <button id="bEditDone" class="primary">Done</button>
+   </div>
+   <div id="evalBox" class="eval">…</div>
+   <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button></div>
+   <div id="moves"></div>
+   <div id="outcomes"></div>
+   <p class="note">Every value is exact (no move limit), from the solver table. White has the two kings. Kings move any distance along the diagonals and capture in all eight directions: diagonally, and along rows and columns over the next dark square. Captures are compulsory and the most kings must be taken. With 1 king against 1 the game is a draw unless a capture is forced (Art. 21). Click a king, then a square. <b>7-move rule:</b> counted from the first position of the line; the page shows how many White moves are left.</p>
+ </section>
+
+ <section class="pane" id="p-over">
+  <div id="overText"></div>
+  <h2>How long do the wins take?</h2>
+  <div class="pre"><button id="hW" class="on">White to move</button><button id="hB">Black to move</button><span class="small">quiet positions (no capture for the side to move), number of White moves to the capture</span></div>
+  <div id="hist"></div>
+  <h2>Where the lone king stands</h2>
+  <div class="pre"><button id="mW" class="on">White to move</button><button id="mB">Black to move</button>
+   <select id="mMetric"><option value="in7">won within 7 White moves (%)</option><option value="won">won with no move limit (%)</option><option value="long">longest win (White moves)</option></select></div>
+  <p class="small">Each square: the lone king on it, over all quiet placements of the two white kings. Hover for numbers, click to load the longest win from that square.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+   <svg id="heat" viewBox="0 0 120 120" style="width:100%;max-width:440px;border-radius:3px"></svg>
+   <div id="heatLegend" class="small"></div>
+  </div>
+ </section>
+
+ <section class="pane" id="p-draws">
+  <h2>Drawn quiet positions (no move limit)</h2>
+  <p>Every drawn quiet position with White to move is a fork: whatever White plays, the lone king can take a king, and 1 against 1 is a draw. With Black to move, the drawn positions are those where the lone king can step into such a fork. One position per symmetry class (the four board symmetries that keep dark squares dark); click to load it.</p>
+  <div class="pre"><button id="dW" class="on">White to move</button><button id="dB">Black to move</button><span id="dCount" class="small"></span></div>
+  <div class="pre">Lone king on: <select id="dSq"><option value="-1">any square</option></select></div>
+  <div id="drawList" class="list"></div>
+ </section>
+
+ <section class="pane" id="p-long">
+  <h2>The longest wins</h2>
+  <p>Quiet positions with the longest forced win, one per symmetry class. White picks the fastest win, Black the longest defence. Click to load and play out the line, then step through it with the arrows under the board.</p>
+  <div class="pre"><button id="lW" class="on">White to move</button><button id="lB">Black to move</button><select id="lMin"></select></div>
+  <div id="longList" class="list"></div>
+ </section>
+</div>
+</main>
+<footer>Tables: k2v1.cpp (A9E4FF/FrisianDraughts, branch claude/frisian12-2v1, folder frisian/endgame), move generation checked against frisian_ref.py on every position. Rules: Official Rules for Frisian Draughts (2011). Local page, no network access.</footer>
+<div id="tip"></div>
+<script>
+const RAW = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const tip = $("tip");
+function showTip(e, html){tip.innerHTML=html;tip.style.display="block";tip.style.left=(e.clientX+14)+"px";tip.style.top=(e.clientY+12)+"px"}
+function hideTip(){tip.style.display="none"}
+
+// ---------- board geometry ----------
+let N, S, SQR, SQC, IDX, V, N21;
+const TABLES = {};
+function b64(s){const bin=atob(s);const a=new Int8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=(bin.charCodeAt(i)<<24)>>24;return a}
+function setSize(n){
+  N=n; S=n*n/2; SQR=[];SQC=[];IDX=[];
+  for(let r=0;r<N;r++){IDX.push(new Array(N).fill(-1));for(let c=0;c<N;c++)if((r+c)%2===1){IDX[r][c]=SQR.length;SQR.push(r);SQC.push(c)}}
+  if(!TABLES[n])TABLES[n]=b64(RAW[n]);
+  V=TABLES[n]; N21=S*S*S*2;
+  $("board").setAttribute("viewBox",`0 0 ${N*10} ${N*10}`);
+  $("heat").setAttribute("viewBox",`0 0 ${N*10} ${N*10}`);
+}
+const DR=[-1,-1,1,1,-2,2,0,0], DC=[-1,1,-1,1,0,0,-2,2];
+function step(s,d){const r=SQR[s]+DR[d],c=SQC[s]+DC[d];if(r<0||r>=N||c<0||c>=N)return -1;return IDX[r][c]}
+function sym(s,g){let r=SQR[s],c=SQC[s];if(g===1){r=N-1-r;c=N-1-c}else if(g===2){[r,c]=[c,r]}else if(g===3){[r,c]=[N-1-c,N-1-r]}return IDX[r][c]}
+
+// ---------- positions ----------
+// p = {w:[squares of white kings], k: black king square or -1, side: 0 white / 1 black}
+function copy(p){return{w:p.w.slice(),k:p.k,side:p.side}}
+function occAt(p,s){if(p.k===s)return 2;if(p.w.includes(s))return 1;return 0}
+function id21(a,b,k,stm){if(a>b)[a,b]=[b,a];return((a*S+b)*S+k)*2+stm}
+function id11(w,k,stm){return N21+(w*S+k)*2+stm}
+// value from the side to move: {r:'win'|'loss'|'draw'|'over', d: plies}
+function tableVal(p){
+  if(p.k<0||p.w.length===0)return{r:'over',d:0};
+  const v = p.w.length===2 ? V[id21(p.w[0],p.w[1],p.k,p.side)] : V[id11(p.w[0],p.k,p.side)];
+  if(v===0)return{r:'draw',d:0};
+  if(v===-127)return{r:'loss',d:0};
+  return v>0?{r:'win',d:v}:{r:'loss',d:-v};
+}
+// moves: {from,to,taken:[...]} ; maximum capture rule
+function genMoves(p){
+  const mine = p.side===0 ? p.w : (p.k>=0?[p.k]:[]);
+  const enemy = p.side===0 ? (p.k>=0?[p.k]:[]) : p.w;
+  let caps=[];
+  for(const from of mine){
+    const rec=(at,taken)=>{
+      let ext=false;
+      for(let d=0;d<8;d++){
+        let s=step(at,d);
+        const blocked=x=>x!==from&&(mine.includes(x)||enemy.includes(x));
+        while(s>=0&&!blocked(s))s=step(s,d);
+        if(s<0||!enemy.includes(s)||taken.includes(s))continue;
+        const over=s; let l=step(over,d);
+        while(l>=0&&!blocked(l)){ext=true;rec(l,taken.concat([over]));l=step(l,d)}
+      }
+      if(!ext&&taken.length)caps.push({from,to:at,taken:taken.slice()});
+    };
+    rec(from,[]);
+  }
+  if(caps.length){
+    const mx=Math.max(...caps.map(m=>m.taken.length));
+    caps=caps.filter(m=>m.taken.length===mx);
+    const seen=new Set(),out=[];
+    for(const m of caps){const key=m.from+":"+m.to+":"+m.taken.slice().sort((a,b)=>a-b).join(",");if(!seen.has(key)){seen.add(key);out.push(m)}}
+    return out;
+  }
+  const out=[];
+  for(const from of mine)for(let d=0;d<4;d++){let s=step(from,d);while(s>=0&&!occAt(p,s)){out.push({from,to:s,taken:[]});s=step(s,d)}}
+  return out;
+}
+function isQuiet(p){return genMoves(p).every(m=>m.taken.length===0)}
+function apply(p,m){
+  const q=copy(p);
+  if(p.side===0){q.w=q.w.map(x=>x===m.from?m.to:x);if(m.taken.length)q.k=-1}
+  else{q.k=m.to;q.w=q.w.filter(x=>!m.taken.includes(x))}
+  q.w.sort((a,b)=>a-b);q.side=1-p.side;return q;
+}
+function moveStr(m){return (m.from+1)+(m.taken.length?"x":"-")+(m.to+1)}
+// value after a move, from the mover's view
+function moveVal(p,m){
+  const q=apply(p,m);
+  if(q.k<0||q.w.length===0)return{r:'win',d:1};
+  if(genMoves(q).length===0)return{r:'win',d:1};
+  const v=tableVal(q);
+  if(v.r==='draw')return{r:'draw',d:0};
+  return v.r==='win'?{r:'loss',d:v.d+1}:{r:'win',d:v.d+1};
+}
+function bestMove(p){
+  const ms=genMoves(p);if(!ms.length)return null;
+  let best=null,bv=null;
+  const score=v=>v.r==='win'?1e6-v.d:v.r==='draw'?0:-1e6+v.d;
+  for(const m of ms){const v=moveVal(p,m);if(!best||score(v)>score(bv)){best=m;bv=v}}
+  return best;
+}
+
+// ---------- trainer state ----------
+let flipped=false, editing=false, sel=-1;
+const Tr={hist:[],cur:0};
+function curPos(){return Tr.hist[Tr.cur].p}
+function load(p,note){Tr.hist=[{p:copy(p),m:null}];Tr.cur=0;sel=-1;editing=false;$("editRow").style.display="none";render(note)}
+function play(m){const p=curPos();Tr.hist=Tr.hist.slice(0,Tr.cur+1);Tr.hist.push({p:apply(p,m),m});Tr.cur++;sel=-1;render();setTimeout(autoReply,250)}
+function mySide(){return +$("mySide").value}
+function gameOver(p){return p.k<0||p.w.length===0||genMoves(p).length===0||ruleDraw()}
+function autoReply(){const p=curPos();const me=mySide();if(me===2||p.side===me||gameOver(p))return;const m=bestMove(p);if(m)play(m)}
+// 7-move rule: white moves played in this line while 2 vs 1
+function whiteMovesUsed(){let n=0;for(let i=1;i<=Tr.cur;i++){const prev=Tr.hist[i-1].p;if(prev.side===0&&prev.w.length===2&&prev.k>=0)n++}return n}
+function ruleDraw(){if(!$("optRule").checked)return false;const p=curPos();return p.w.length===2&&p.k>=0&&whiteMovesUsed()>=7}
+
+function cell(s){let r=SQR[s],c=SQC[s];if(flipped){r=N-1-r;c=N-1-c}return[c*10,r*10]}
+function kingSVG(x,y,white,ring){
+  const fill=white?"#f6f6f6":"#262626", stroke=white?"#888":"#000", cr=white?"#b8860b":"#d59020";
+  return `<g pointer-events="none"><circle cx="${x+5}" cy="${y+5.3}" r="4.1" fill="${stroke}" opacity=".5"/><circle cx="${x+5}" cy="${y+5}" r="4.1" fill="${fill}" stroke="${stroke}" stroke-width=".35"/>${ring?`<circle cx="${x+5}" cy="${y+5}" r="4.5" fill="none" stroke="#629924" stroke-width=".7"/>`:""}<path d="M${x+2.9} ${y+6.3} L${x+2.6} ${y+3.6} L${x+3.9} ${y+4.8} L${x+5} ${y+3.2} L${x+6.1} ${y+4.8} L${x+7.4} ${y+3.6} L${x+7.1} ${y+6.3} Z" fill="${cr}"/></g>`;
+}
+function boardSVG(p,opts){
+  let s="";const nums=$("optNums").checked;
+  const lm=opts.last, targets=opts.targets||[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const dark=(r+c)%2===1;s+=`<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="${dark?'#b58863':'#f0d9b5'}"/>`;
+  }
+  if(lm){for(const q of [lm.from,lm.to]){const[x,y]=cell(q);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="#9bc70066"/>`}}
+  for(let q=0;q<S;q++){const[x,y]=cell(q);
+    if(nums)s+=`<text x="${x+0.8}" y="${y+2.6}" font-size="2.2" fill="#f0d9b5" opacity=".75" pointer-events="none">${q+1}</text>`;
+    if(targets.includes(q))s+=`<circle cx="${x+5}" cy="${y+5}" r="1.6" fill="#629924aa" pointer-events="none"/>`;
+  }
+  for(const w of p.w){const[x,y]=cell(w);s+=kingSVG(x,y,true,w===sel)}
+  if(p.k>=0){const[x,y]=cell(p.k);s+=kingSVG(x,y,false,p.k===sel)}
+  for(let q=0;q<S;q++){const[x,y]=cell(q);s+=`<rect class="click" data-sq="${q}" x="${x}" y="${y}" width="10" height="10" fill="transparent"/>`}
+  return s;
+}
+function tagHTML(v,side){
+  if(v.r==='draw')return`<span class="tag draw">draw</span>`;
+  const moves=Math.ceil(v.d/2);
+  return v.r==='win'?`<span class="tag win">wins in ${v.d} ${v.d===1?'ply':'plies'}</span>`:`<span class="tag loss">loses in ${v.d}</span>`;
+}
+function whiteMovesTo(p,v){// White moves until the capture, for a position won by White
+  return p.side===0?Math.ceil(v.d/2):Math.floor(v.d/2);
+}
+function render(note){
+  const p=curPos();
+  const ms=editing?[]:genMoves(p);
+  const targets=sel>=0?ms.filter(m=>m.from===sel).map(m=>m.to):[];
+  $("board").innerHTML=boardSVG(p,{last:Tr.hist[Tr.cur].m,targets});
+  // eval
+  const box=$("evalBox");let cls="",html="";
+  const used=whiteMovesUsed(), rule=$("optRule").checked;
+  if(editing){html="Setting up a position…"}
+  else if(p.k<0){cls="win";html="<b>White has captured the lone king: White wins.</b>"}
+  else if(p.w.length===0){cls="loss";html="<b>The lone king has taken both kings: Black wins.</b>"}
+  else if(ms.length===0){cls=p.side===0?"loss":"win";html=`<b>${p.side===0?'White':'Black'} cannot move and loses.</b>`}
+  else{
+    const v=tableVal(p);const side=p.side===0?"White":"Black";
+    let whiteWins=(v.r==='win'&&p.side===0)||(v.r==='loss'&&p.side===1);
+    if(p.w.length===1){
+      html=`<b>1 king against 1</b>: ${v.r==='draw'?'a draw (Art. 21)':(whiteWins?'White':'Black')+' wins in '+v.d+' plies (forced capture)'}. ${side} to move.`;
+      cls=v.r==='draw'?'draw':(whiteWins?'win':'loss');
+    } else if(v.r==='draw'){cls="draw";html=`<b>Draw</b> even without a move limit. ${side} to move.`}
+    else if(whiteWins){
+      const wm=whiteMovesTo(p,v);
+      const left=7-used;
+      cls="win";
+      html=`<b>White wins in ${v.d} plies</b> (${wm} White move${wm>1?'s':''} to the capture). ${side} to move.`;
+      if(rule){
+        if(used>=7){cls="draw";html=`<b>Draw by the 7-move rule</b>: White has used 7 moves without winning. (Without the rule: White wins in ${v.d} plies.)`}
+        else if(wm<=left)html+=`<br>7-move rule: ${used} of 7 White moves used, <span class="hl">the win is in time</span> (${left} left).`;
+        else {cls="draw";html+=`<br>7-move rule: ${used} of 7 White moves used, ${left} left: <span class="hl">too slow, a draw under Art. 18</span>.`}
+      }
+    } else {cls="loss";html=`<b>Black wins in ${v.d} plies.</b> ${side} to move.`}
+  }
+  if(note)html=`<div class="small">${note}</div>`+html;
+  box.className="eval "+cls;box.innerHTML=html;
+  // move list of the line
+  let ml="";
+  for(let i=1;i<Tr.hist.length;i++){const prev=Tr.hist[i-1].p;ml+=`<span data-i="${i}" class="${i===Tr.cur?'cur':''} ${prev.side===0?'w':''}">${prev.side===0?'W':'B'} ${moveStr(Tr.hist[i].m)}</span>`}
+  $("moves").innerHTML=ml||'<span class="small" style="cursor:default">no moves played yet</span>';
+  // outcomes
+  let oh="";
+  if(!editing&&$("optOutcomes").checked&&ms.length&&!ruleDraw()){
+    oh=`<table><tr><th>${p.side===0?'White':'Black'} move</th><th>result for the mover</th></tr>`;
+    const rows=ms.map(m=>({m,v:moveVal(p,m)}));
+    const sc=v=>v.r==='win'?1e6-v.d:v.r==='draw'?0:-1e6+v.d;
+    rows.sort((a,b)=>sc(b.v)-sc(a.v));
+    for(const r of rows)oh+=`<tr class="mv" data-f="${r.m.from}" data-t="${r.m.to}" data-x="${r.m.taken.join(',')}"><td>${moveStr(r.m)}</td><td>${tagHTML(r.v)}</td></tr>`;
+    oh+="</table>";
+  }
+  $("outcomes").innerHTML=oh;
+  $("status").textContent=`${Tr.cur}/${Tr.hist.length-1}`;
+}
+$("board").addEventListener("click",e=>{
+  const t=e.target.closest("[data-sq]");if(!t)return;const q=+t.dataset.sq;const p=curPos();
+  if(editing){
+    const o=occAt(p,q);
+    if(o===0){if(p.w.length<2)p.w.push(q);else if(p.k<0)p.k=q}
+    else if(o===1){p.w=p.w.filter(x=>x!==q);if(p.k<0)p.k=q}
+    else p.k=-1;
+    p.w.sort((a,b)=>a-b);render();return;
+  }
+  if(gameOver(p))return;
+  const me=mySide();if(me!==2&&p.side!==me)return;
+  const ms=genMoves(p);
+  if(sel>=0){const m=ms.find(m=>m.from===sel&&m.to===q);if(m){play(m);return}}
+  sel=ms.some(m=>m.from===q)?q:-1;render();
+});
+$("outcomes").addEventListener("click",e=>{const tr=e.target.closest("tr.mv");if(!tr)return;const p=curPos();const m=genMoves(p).find(m=>m.from==tr.dataset.f&&m.to==tr.dataset.t&&m.taken.join(',')===tr.dataset.x);if(m)play(m)});
+$("moves").addEventListener("click",e=>{const s=e.target.closest("[data-i]");if(!s)return;Tr.cur=+s.dataset.i;sel=-1;render()});
+$("bFirst").onclick=()=>{Tr.cur=0;sel=-1;render()};
+$("bPrev").onclick=()=>{if(Tr.cur>0)Tr.cur--;sel=-1;render()};
+$("bNext").onclick=()=>{if(Tr.cur<Tr.hist.length-1)Tr.cur++;sel=-1;render()};
+$("bLast").onclick=()=>{Tr.cur=Tr.hist.length-1;sel=-1;render()};
+$("bFlip").onclick=()=>{flipped=!flipped;render();drawHeat()};
+$("optNums").onchange=()=>{render();drawHeat()};
+$("optOutcomes").onchange=()=>render();
+$("optRule").onchange=()=>render();
+$("bUndo").onclick=()=>{if(Tr.cur>0){Tr.cur--;Tr.hist=Tr.hist.slice(0,Tr.cur+1);const me=mySide();if(me!==2&&curPos().side!==me&&Tr.cur>0){Tr.cur--;Tr.hist=Tr.hist.slice(0,Tr.cur+1)}render()}};
+$("bBest").onclick=()=>{const p=curPos();if(gameOver(p))return;const m=bestMove(p);if(m){Tr.hist=Tr.hist.slice(0,Tr.cur+1);Tr.hist.push({p:apply(p,m),m});Tr.cur++;sel=-1;render()}};
+function playOut(){const start=Tr.cur;for(let i=0;i<120;i++){const p=curPos();if(p.k<0||p.w.length===0||genMoves(p).length===0)break;if(p.w.length===2&&tableVal(p).r==='draw'&&i>0)break;const m=bestMove(p);if(!m)break;Tr.hist=Tr.hist.slice(0,Tr.cur+1);Tr.hist.push({p:apply(p,m),m});Tr.cur++}Tr.cur=start;sel=-1;render()}
+$("bAuto").onclick=playOut;
+$("bEdit").onclick=()=>{editing=true;sel=-1;Tr.hist=[{p:{w:[],k:-1,side:0},m:null}];Tr.cur=0;$("editRow").style.display="flex";render()};
+$("bEditDone").onclick=()=>{const p=curPos();p.side=+$("editSide").value;if(p.w.length<1||p.k<0){alertBox("Place at least one white king and the black king.");return}editing=false;$("editRow").style.display="none";load(p)};
+function alertBox(t){$("evalBox").innerHTML=`<b>${t}</b>`}
+$("bRandom").onclick=()=>{const st=stats();const pool=st.quiet[0];const id=pool[Math.floor(Math.random()*pool.length)];load(fromId(id),"Random quiet position, White to move")};
+$("mySide").onchange=()=>setTimeout(autoReply,100);
+
+// ---------- statistics over the table ----------
+const STATS={};
+function fromId(id){const stm=id%2;let t=(id-stm)/2;const k=t%S;t=(t-k)/S;const b=t%S;const a=(t-b)/S;return{w:[a,b],k,side:stm}}
+function stats(){
+  if(STATS[N])return STATS[N];
+  const st={quiet:[[],[]]};
+  for(let a=0;a<S;a++)for(let b=a+1;b<S;b++)for(let k=0;k<S;k++){if(k===a||k===b)continue;
+    for(let stm=0;stm<2;stm++){const p={w:[a,b],k,side:stm};if(isQuiet(p))st.quiet[stm].push(id21(a,b,k,stm))}}
+  STATS[N]=st;return st;
+}
+function whiteWinPlies(id){const v=V[id],stm=id%2;if(stm===0)return v>0?v:-1;if(v===-127)return 0;return v<0?-v:-1}
+function canonKey(id){const p=fromId(id);let best=null;for(let g=0;g<4;g++){const x=sym(p.w[0],g),y=sym(p.w[1],g),z=sym(p.k,g);const key=[Math.min(x,y),Math.max(x,y),z];if(!best||key[0]<best[0]||(key[0]===best[0]&&(key[1]<best[1]||(key[1]===best[1]&&key[2]<best[2]))))best=key}return best.join(",")}
+function posLabel(p){return `W ${p.w.map(x=>x+1).join(", ")} · B ${p.k+1}`}
+
+// ---------- overview ----------
+let hSide=0,mSide=0,dSide=0,lSide=0;
+function fmt(n){return n.toLocaleString("en-US")}
+function pct(a,b){return (100*a/b).toFixed(b>10000?2:1)+"%"}
+function buildOverview(){
+  const st=stats();
+  let rows="";
+  const info=[];
+  for(let stm=0;stm<2;stm++){
+    const ids=st.quiet[stm];let won=0,draw=0,lost=0,in7=0,mx=0;
+    const lim=stm===0?13:14;
+    for(const id of ids){const w=whiteWinPlies(id);if(w>=0){won++;if(w<=lim)in7++;mx=Math.max(mx,w)}else if(V[id]===0)draw++;else lost++}
+    info.push({ids:ids.length,won,draw,lost,in7,mx});
+  }
+  const [a,b]=info;
+  $("overText").innerHTML=`
+  <h2>The answer on ${N}x${N}</h2>
+  <p>Without a move limit, two kings beat one from <b>${pct(a.won,a.ids)}</b> of the quiet positions with White to move and <b>${pct(b.won,b.ids)}</b> with Black to move. The lone king never wins a quiet position; the rest are draws. The longest win takes <b>${a.mx} plies</b> (${Math.ceil(a.mx/2)} White moves).</p>
+  <p>Under the <b>7-move rule</b> (Art. 18: with 2 kings against 1, White must win within seven moves) only <b>${pct(a.in7,a.ids)}</b> of the quiet positions with White to move are won in time, and <b>${pct(b.in7,b.ids)}</b> with Black to move.${N===12?' On 10x10 these are 95.2% and 84.5% (switch the board at the top).':' On 12x12 these drop to 26.6% and 3.0% (switch the board at the top).'}</p>
+  <table><tr><th>quiet positions, ${N}x${N}</th><th class="n">White to move</th><th class="n">Black to move</th></tr>
+  <tr><td>positions</td><td class="n">${fmt(a.ids)}</td><td class="n">${fmt(b.ids)}</td></tr>
+  <tr><td>White wins (no move limit)</td><td class="n">${fmt(a.won)}</td><td class="n">${fmt(b.won)}</td></tr>
+  <tr><td>draw</td><td class="n">${fmt(a.draw)}</td><td class="n">${fmt(b.draw)}</td></tr>
+  <tr><td>Black wins</td><td class="n">${fmt(a.lost)}</td><td class="n">${fmt(b.lost)}</td></tr>
+  <tr><td>longest win (plies)</td><td class="n">${a.mx}</td><td class="n">${b.mx}</td></tr>
+  <tr><td><b>won within 7 White moves</b></td><td class="n"><b>${fmt(a.in7)} (${pct(a.in7,a.ids)})</b></td><td class="n"><b>${fmt(b.in7)} (${pct(b.in7,b.ids)})</b></td></tr></table>
+  <p class="small">Quiet: the side to move has no capture. The two white kings count as one unordered pair. The 7 moves are counted from the position shown.</p>`;
+  drawHist();drawHeat();
+}
+function drawHist(){
+  const st=stats();const ids=st.quiet[hSide];
+  const cnt={};let mx=0;
+  for(const id of ids){const w=whiteWinPlies(id);if(w<0)continue;const m=hSide===0?Math.ceil(w/2):Math.floor(w/2);cnt[m]=(cnt[m]||0)+1;mx=Math.max(mx,m)}
+  const W=560,H=210,L=46,B=34,T=12,R=8;
+  const bw=(W-L-R)/(mx+1);const top=Math.max(...Object.values(cnt));
+  const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v)));for(const f of [1,1.2,1.6,2,2.4,3,4,5,6,8,10])if(f*e>=v)return f*e};
+  const ymax=nice(top);
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:620px">`;
+  for(let i=0;i<=4;i++){const y=T+(H-T-B)*(1-i/4);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#3c3a37" stroke-width="1"/><text x="${L-6}" y="${y+4}" font-size="11" fill="#bababa" text-anchor="end">${fmt(ymax*i/4)}</text>`}
+  for(let m=0;m<=mx;m++){
+    const c=cnt[m]||0;const h=(H-T-B)*c/ymax;const x=L+m*bw+1;const y=H-B-h;
+    const inT=m<=7;
+    if(c){s+=`<path d="M${x} ${H-B} V${y+Math.min(3,h)} q0 -3 3 -3 H${x+bw-5} q3 0 3 3 V${H-B} Z" fill="${inT?'#629924':'#8a8580'}"/>`}
+    s+=`<rect class="hb" data-m="${m}" data-c="${c}" x="${x-1}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent"/>`;
+    if(m%2===1||mx<12)s+=`<text x="${x+bw/2-1}" y="${H-B+14}" font-size="11" fill="#bababa" text-anchor="middle">${m}</text>`;
+  }
+  const xl=L+8*bw-0.5;s+=`<line x1="${xl}" x2="${xl}" y1="${T}" y2="${H-B}" stroke="#d59020" stroke-dasharray="3 3"/><text x="${xl+4}" y="${T+10}" font-size="11" fill="#d59020">7-move limit</text>`;
+  s+=`<text x="${(L+W)/2}" y="${H-4}" font-size="11" fill="#bababa" text-anchor="middle">White moves to the capture</text></svg>`;
+  s+=`<div class="legend"><span><i style="background:#629924"></i>won within 7 moves</span><span><i style="background:#8a8580"></i>won, but too slow for the rule</span></div>`;
+  $("hist").innerHTML=s;
+  $("hist").querySelectorAll(".hb").forEach(r=>{r.addEventListener("mousemove",e=>showTip(e,`${r.dataset.m} White move${r.dataset.m==1?'':'s'}: ${fmt(+r.dataset.c)} positions (${pct(+r.dataset.c,ids.length)})`));r.addEventListener("mouseleave",hideTip)});
+}
+let heatData=null;
+function drawHeat(){
+  if(!$("p-over").classList.contains("on"))return;
+  const st=stats();const ids=st.quiet[mSide];const lim=mSide===0?13:14;
+  const agg=[];for(let q=0;q<S;q++)agg.push({n:0,won:0,in7:0,mx:0,best:-1});
+  for(const id of ids){const k=((id-id%2)/2)%S;const a=agg[k];a.n++;const w=whiteWinPlies(id);if(w>=0){a.won++;if(w<=lim)a.in7++;if(w>a.mx){a.mx=w;a.best=id}}}
+  const metric=$("mMetric").value;
+  const val=a=>metric==="in7"?100*a.in7/a.n:metric==="won"?100*a.won/a.n:(mSide===0?Math.ceil(a.mx/2):Math.floor(a.mx/2));
+  const vals=agg.map(val);
+  let lo=Math.min(...vals),hi=Math.max(...vals);if(metric!=="long"){lo=Math.min(lo,0);hi=100}if(metric==="won")lo=Math.floor(Math.min(...vals));
+  // sequential, one hue (green), dark to light on the dark surface
+  const ramp=t=>{const c0=[38,52,24],c1=[176,222,110];return`rgb(${c0.map((v,i)=>Math.round(v+(c1[i]-v)*t)).join(",")})`};
+  let s="";
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if((r+c)%2===0)s+=`<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="#1f1d1a"/>`;
+  for(let q=0;q<S;q++){const[x,y]=cell(q);const t=hi>lo?(vals[q]-lo)/(hi-lo):1;
+    s+=`<rect class="hc" data-q="${q}" x="${x+0.3}" y="${y+0.3}" width="9.4" height="9.4" rx="0.8" fill="${ramp(t)}" style="cursor:pointer"/>`;
+    s+=`<text x="${x+5}" y="${y+6.2}" font-size="3" text-anchor="middle" fill="${t>0.55?'#161512':'#e8e8e8'}" pointer-events="none">${metric==="long"?vals[q]:Math.round(vals[q])}</text>`}
+  $("heat").innerHTML=s;heatData=agg;
+  $("heatLegend").innerHTML=`<div style="width:160px;height:10px;border-radius:2px;background:linear-gradient(90deg,${ramp(0)},${ramp(1)})"></div><div style="display:flex;justify-content:space-between;width:160px"><span>${metric==="long"?lo:Math.round(lo)+'%'}</span><span>${metric==="long"?hi:hi+'%'}</span></div><p>${metric==="in7"?'Share of quiet positions won within 7 White moves.':metric==="won"?'Share of quiet positions won with no move limit.':'Longest forced win, in White moves.'}</p>`;
+  $("heat").querySelectorAll(".hc").forEach(r=>{const a=agg[+r.dataset.q];
+    r.addEventListener("mousemove",e=>showTip(e,`Lone king on ${+r.dataset.q+1}: ${fmt(a.n)} positions<br>won ${pct(a.won,a.n)}, within 7 moves ${pct(a.in7,a.n)}<br>draws ${fmt(a.n-a.won)}, longest win ${a.mx} plies`));
+    r.addEventListener("mouseleave",hideTip);
+    r.addEventListener("click",()=>{if(a.best>=0){load(fromId(a.best),`Longest win with the lone king on ${+r.dataset.q+1}`);showTab("train");playOut()}})});
+}
+function toggle(ids,on){ids.forEach(i=>$(i).classList.toggle("on",i===on))}
+$("hW").onclick=()=>{hSide=0;toggle(["hW","hB"],"hW");drawHist()};
+$("hB").onclick=()=>{hSide=1;toggle(["hW","hB"],"hB");drawHist()};
+$("mW").onclick=()=>{mSide=0;toggle(["mW","mB"],"mW");drawHeat()};
+$("mB").onclick=()=>{mSide=1;toggle(["mW","mB"],"mB");drawHeat()};
+$("mMetric").onchange=drawHeat;
+
+// ---------- draws ----------
+function buildDraws(){
+  const st=stats();const ids=st.quiet[dSide];
+  const seen=new Map();
+  for(const id of ids){if(V[id]!==0)continue;const key=canonKey(id);if(!seen.has(key))seen.set(key,{id,n:0});seen.get(key).n++}
+  const sq=+$("dSq").value;
+  let list=[...seen.values()].map(x=>{const[a,b,k]=canonKey(x.id).split(",").map(Number);return{a,b,k,n:x.n}});
+  const total=list.reduce((s,x)=>s+x.n,0);
+  $("dCount").textContent=`${fmt(total)} drawn positions, ${list.length} symmetry classes`;
+  const opts=new Set(list.map(x=>x.k));
+  $("dSq").innerHTML=`<option value="-1">any square</option>`+[...opts].sort((a,b)=>a-b).map(k=>`<option value="${k}" ${k===sq?'selected':''}>${k+1}</option>`).join("");
+  if(sq>=0)list=list.filter(x=>x.k===sq);
+  list.sort((x,y)=>x.k-y.k||x.a-y.a||x.b-y.b);
+  $("drawList").innerHTML=list.map(x=>`<div data-a="${x.a}" data-b="${x.b}" data-k="${x.k}">W ${x.a+1}, ${x.b+1} · B ${x.k+1} <span class="small">(${x.n} position${x.n>1?'s':''} in the class)</span></div>`).join("");
+}
+$("drawList").addEventListener("click",e=>{const d=e.target.closest("[data-a]");if(!d)return;$("drawList").querySelectorAll(".on").forEach(x=>x.classList.remove("on"));d.classList.add("on");load({w:[+d.dataset.a,+d.dataset.b],k:+d.dataset.k,side:dSide},"Drawn quiet position (every move shown below)");showTab("train")});
+$("dW").onclick=()=>{dSide=0;toggle(["dW","dB"],"dW");$("dSq").value=-1;buildDraws()};
+$("dB").onclick=()=>{dSide=1;toggle(["dW","dB"],"dB");$("dSq").value=-1;buildDraws()};
+$("dSq").onchange=buildDraws;
+
+// ---------- longest wins ----------
+function buildLong(keepMin){
+  const st=stats();const ids=st.quiet[lSide];
+  let mx=0;for(const id of ids)mx=Math.max(mx,whiteWinPlies(id));
+  if(!keepMin){let o="";for(let d=mx;d>=Math.max(1,mx-12);d-=2)o+=`<option value="${d}">${d} plies</option>`;$("lMin").innerHTML=o}
+  const want=+$("lMin").value;
+  const seen=new Map();
+  for(const id of ids){if(whiteWinPlies(id)!==want)continue;const key=canonKey(id);if(!seen.has(key))seen.set(key,0);seen.set(key,seen.get(key)+1)}
+  const list=[...seen.entries()].map(([k,n])=>{const[a,b,kk]=k.split(",").map(Number);return{a,b,k:kk,n}}).sort((x,y)=>x.k-y.k||x.a-y.a||x.b-y.b);
+  $("longList").innerHTML=(list.length>400?`<div class="small" style="cursor:default">first 400 of ${list.length} classes</div>`:"")+list.slice(0,400).map(x=>`<div data-a="${x.a}" data-b="${x.b}" data-k="${x.k}">W ${x.a+1}, ${x.b+1} · B ${x.k+1} <span class="small">won in ${want} plies</span></div>`).join("");
+}
+$("longList").addEventListener("click",e=>{const d=e.target.closest("[data-a]");if(!d)return;$("longList").querySelectorAll(".on").forEach(x=>x.classList.remove("on"));d.classList.add("on");load({w:[+d.dataset.a,+d.dataset.b],k:+d.dataset.k,side:lSide},"Long win: best line loaded, step through it with the arrows");showTab("train");playOut()});
+$("lW").onclick=()=>{lSide=0;toggle(["lW","lB"],"lW");buildLong()};
+$("lB").onclick=()=>{lSide=1;toggle(["lW","lB"],"lB");buildLong()};
+$("lMin").onchange=()=>buildLong(true);
+
+// ---------- tabs and board size ----------
+let built={};
+function showTab(t){document.querySelector(`.tabs button[data-tab="${t}"]`).click()}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id==="p-"+b.dataset.tab));
+  const t=b.dataset.tab;
+  if(!built[t]){built[t]=true;if(t==="over")buildOverview();if(t==="draws")buildDraws();if(t==="long")buildLong()}
+  else if(t==="over")drawHeat();
+});
+function switchSize(n){
+  setSize(n);toggle(["sz12","sz10"],"sz"+n);built={};
+  const cur=document.querySelector(".tabs button.on").dataset.tab;built[cur]=true;
+  if(cur==="over")buildOverview();if(cur==="draws")buildDraws();if(cur==="long")buildLong();
+  const sq=(r,c)=>IDX[r][c];
+  // start: a long win on the board, white to move
+  const st=stats();let best=-1,bw=-1;for(const id of st.quiet[0]){const w=whiteWinPlies(id);if(w>bw){bw=w;best=id}}
+  load(fromId(best),`Longest win on ${n}x${n}: White to move`);
+}
+$("sz12").onclick=()=>switchSize(12);
+$("sz10").onclick=()=>switchSize(10);
+switchSize(12);
+</script>
+</body>
+</html>
