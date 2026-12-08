@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malay kings endgames</title>
+<style>
+/* colours and board follow the Lidraughts dark theme and its "basic" piece set (AGPL-3.0) */
+:root{--bg:#161512;--panel:#262421;--panel2:#302e2c;--line:#3c3a37;--text:#bababa;--strong:#e8e8e8;--green:#629924;--blue:#3692e7;--red:#c33;--gold:#d59020;--dark:#b58863;--light:#f0d9b5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+header{background:#1f1d1a;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;font-weight:600;color:var(--strong)}
+header span{font-size:13px;opacity:.8}
+main{display:grid;grid-template-columns:minmax(300px,600px) minmax(320px,1fr);gap:18px;max-width:1300px;margin:16px auto;padding:0 16px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#boardwrap{position:sticky;top:8px;align-self:start}
+#board{display:block;width:100%;height:auto;user-select:none;border-radius:3px}
+#board .sq{cursor:default}
+#board .click{cursor:pointer}
+.controls{display:flex;gap:6px;padding:8px;flex-wrap:wrap;align-items:center}
+button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{background:#3b3935;color:var(--strong)}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button.primary:hover{background:#74b02c}
+button:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:11px 8px;border-bottom:3px solid transparent;font-weight:600}
+.tabs button.on{color:var(--strong);border-bottom-color:var(--green)}
+.pane{display:none;padding:14px 16px 18px}
+.pane.on{display:block}
+h2{font-size:17px;color:var(--strong);margin:18px 0 6px;font-weight:600}
+h2:first-child{margin-top:0}
+p{margin:6px 0}
+.eval{border-left:5px solid var(--line);background:var(--panel2);padding:8px 12px;margin:8px 0;border-radius:3px}
+.eval b{font-size:18px;color:var(--strong)}
+.eval.win{border-color:var(--green)}.eval.draw{border-color:var(--gold)}.eval.loss{border-color:var(--red)}
+table{border-collapse:collapse;width:100%}
+td,th{padding:3px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}
+th{color:var(--strong);font-weight:600}
+tr.mv{cursor:pointer}tr.mv:hover{background:var(--panel2)}
+.tag{display:inline-block;border-radius:3px;padding:0 6px;font-size:12px;color:#fff}
+.tag.win{background:var(--green)}.tag.draw{background:var(--gold)}.tag.loss{background:var(--red)}.tag.unk{background:#666}
+#moves{display:flex;flex-wrap:wrap;gap:2px 4px;margin:8px 0;max-height:150px;overflow:auto}
+#moves span{padding:1px 6px;border-radius:3px;cursor:pointer;font-variant-numeric:tabular-nums}
+#moves span.cur{background:var(--green);color:#fff}
+#moves span.w{color:var(--strong)}
+.note{font-size:13px;opacity:.85}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.bar{fill:var(--green)}
+.small{font-size:12px;opacity:.8}
+.list{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:3px}
+.list div{padding:3px 8px;cursor:pointer;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.list div:hover,.list div.on{background:var(--panel2)}
+code{background:var(--panel2);padding:0 4px;border-radius:3px}
+footer{max-width:1300px;margin:6px auto 24px;padding:0 16px;font-size:12px;opacity:.7}
+#loading{padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Malay kings endgames</h1><span>how three kings beat one, where a fourth or fifth king is needed, the positions where even five to eight kings only draw, and three, four or five kings against two. Exact solver tables, local page.</span></header>
+<main>
+<div id="boardwrap" class="card">
+ <svg id="board" viewBox="0 0 100 100"></svg>
+ <div class="controls">
+  <button id="bFirst" title="First position">⏮</button><button id="bPrev" title="Back">◀</button><button id="bNext" title="Forward">▶</button><button id="bLast" title="Last position">⏭</button>
+  <button id="bFlip" title="Flip board">⇅ Flip</button>
+  <span id="status" class="small" style="margin-left:auto"></span>
+ </div>
+</div>
+<div class="card">
+ <div class="tabs"><button data-tab="train" class="on">Trainer</button><button data-tab="how">How to win</button><button data-tab="edge">Edge cases</button><button data-tab="k32">3, 4, 5 vs 2</button></div>
+
+ <section class="pane on" id="p-train">
+  <div id="loading">Loading the solver tables (about 90 MB, up to half a minute)…</div>
+  <div id="trainUI" style="display:none">
+   <div class="pre">
+     <select id="presetSel"></select>
+     <button id="bEdit">Set up position</button>
+     <button id="bUndo">Take back</button>
+   </div>
+   <div class="pre" id="sideRow">
+     I play: <select id="mySide"><option value="0">White (the kings)</option><option value="1">Black</option><option value="2">Both sides</option></select>
+     <label><input type="checkbox" id="optOutcomes" checked> show move outcomes</label>
+   </div>
+   <div id="editRow" class="pre" style="display:none">
+     <span class="small">Click a square to cycle empty → white king → black king. Side to move:</span>
+     <select id="editSide"><option value="0">White</option><option value="1">Black</option></select>
+     <button id="bEditDone" class="primary">Done</button>
+   </div>
+   <div id="evalBox" class="eval">…</div>
+   <div class="pre"><button id="bBest" class="primary">Play the best move</button><button id="bAuto">Play out the best line</button><button id="bSearch" style="display:none">Search for a win (up to 5 plies, 5+ kings)</button></div>
+   <div id="moves"></div>
+   <div id="outcomes"></div>
+   <p class="note">Positions with up to 4 white kings against 1 black king, and up to 4 white kings against 2 black kings, come from the exact tables. With 5 or more kings the page resolves a position exactly only when every line reaches the table within a move and a forced capture (this covers all drawn 5 vs 1 positions); otherwise it can only search a few plies. Captures are compulsory and the maximum capture must be played; a king may jump only over a piece with at least one empty square in front of it, and moves along diagonals and along rows and columns. A side that is stuck wins (club rule). Click a king, then a square.</p>
+  </div>
+ </section>
+
+ <section class="pane" id="p-how">
+  <h2>The result in one line</h2>
+  <p>Three kings beat a lone king from <b>99.67%</b> of all positions with White to move, always within <b>19 plies</b> (10 White moves). Two kings never force a win. Four kings leave 534 draws, and even <b>five kings leave 108 draws</b>, and proven draws exist with six, seven and eight kings (see Edge cases). Every position was solved exactly, so each statement below is a fact about the rules, not a rule of thumb.</p>
+  <h2>How the win works</h2>
+  <p><b>1. The win is a combination, not a squeeze.</b> In 400 randomly sampled optimal lines of 3 plies or more, White gives up one or two kings in every single one, in the last 2 to 6 plies. Captures are compulsory and the maximum capture must be played, so White can force the lone king to take a king and land on a square where a remaining king captures it. The quiet moves before it only build that pattern. Open the model lines below and watch the last moves: a move like <code>1-31</code> hangs kings on purpose.</p>
+  <p><b>2. A king left en prise by accident almost always throws the win away.</b> If the lone king has a capture it is forced to take it, and the resulting 2 against 1 is a draw. Of the positions where the lone king has a capture, it loses in only 5.4% and draws in 87.5%. With no capture available it loses in 97.1% of positions. So give a king away only when the move list shows <span class="tag win">wins in N</span>; the trainer marks every move with its exact result.</p>
+  <p><b>3. The corners and edges are the lone king's refuge.</b> A king on the edge cannot be jumped across the edge (no landing square), so the longest and the drawn cases are mostly there. See the maps below and the edge-case tab.</p>
+  <p><b>4. Do not worry about the 50-move rule.</b> The longest forced win is 19 plies, the draw rule needs 100.</p>
+  <h2>How long do the wins take? (White to move, 3 kings)</h2>
+  <div id="histSvg"></div>
+  <h2>Where the lone king stands: how often White still wins</h2>
+  <p class="small">Each square shows the longest forced win (plies) with the lone king on it, over all placements of the three kings with White to move. Squares in red can also be drawn.</p>
+  <svg id="heatLong" viewBox="0 0 100 100" style="width:100%;max-width:420px;border-radius:3px"></svg>
+  <h2>Watch the best play</h2>
+  <p class="small">Each button loads a model position into the trainer and plays the best line (White picks the fastest win, Black the longest resistance). Use the arrows under the board to step through it.</p>
+  <div id="modelBtns" class="pre" style="flex-direction:column;align-items:stretch"></div>
+ </section>
+
+ <section class="pane" id="p-edge">
+  <h2>Where three kings are not enough</h2>
+  <p>Of the 921,200 positions with three kings against one and White to move, <b>3,054</b> (0.33%) are drawn. In 2,950 of them every legal move of White leaves a king that the lone king must and can capture: White is in zugzwang, and the forced capture leads to a drawn 2 against 1. In the other 104 White has quiet moves, but none of them wins. Of the drawn positions, 2,894 have the lone king on the edge.</p>
+  <p><b>A fourth king fixes every one of them:</b> for each drawn position between 36 and 47 squares for an extra king win, and the quickest win is at most 5 plies. The extra king gives White a spare tempo, or an immediate attack.</p>
+  <h2>Where four kings are not enough</h2>
+  <p>With four kings, <b>534</b> of 10,593,800 positions (0.005%) with White to move are still drawn, again with the lone king on the edge. <b>A fifth king wins all of them</b> within 9 plies (searched; shortest wins are 3 plies). Often the win is a sacrifice: the lone king has to take the maximum capture, and the last king captures it. This is about those 534 positions plus a well-placed fifth king; it does not mean that five kings always win, see below.</p>
+  <h2>Where five kings are not enough</h2>
+  <p>The full table of five kings against one (95,344,200 positions with White to move, all solved) has <b>108 drawn positions</b>, 27 up to the four symmetries of the board. Everything else is won, in at most 19 plies. In every one of the 108, <b>each White move lets the lone king make a compulsory multi-capture of 3, 4 or all 5 kings</b>. The best White can do is give up 3 or 4 kings and reach a drawn 2 against 1 or 1 against 1; the other moves lose outright. The lone king stands on the edge or one square in (1, 2, 3, 5, 6, 10, 16, 25, 26, 35, 41, 45, 46, 48, 49, 50).</p>
+  <p class="small">These positions were found by the table of <code>kings_ab.cpp</code> and checked again with the Python reference rules and the separate 4 vs 1 table of <code>kings_retro.cpp</code>: for every White move the lone king has a capture into a position that White does not win. Click a position to load it; the trainer shows the result of every White move.</p>
+  <h2>Six, seven and eight kings: still not always a win</h2>
+  <p>A certificate search (<code>kings_lonedraw.cpp</code>) found drawn positions with even more kings: <b>136 with six kings</b> (34 up to symmetry), <b>122 with seven</b> (31) and <b>76 with eight</b> (19), all with White to move. Each one is a complete proof: White has no capture, and after every White move the lone king has a compulsory maximum capture of 4 to 8 kings that leaves at most two white kings, a draw (or a loss for White). The search finds all 534 draws of the exact 4 vs 1 table and exactly the 108 of the full 5 vs 1 table, and every certificate was replayed in the Python reference rules.</p>
+  <p>Here the white kings stand with one-square gaps along a route the flying lone king can follow, and the lone king (almost always on square 1 or 5, or their mirror images 46 and 50) already threatens to take them all. Moving a king off the route leaves enough on it; moving one into a gap opens another route.</p>
+  <p class="small"><b>Proven versus open:</b> every listed position is a proven draw. The lists for 6, 7 and 8 kings are <b>lower bounds</b>: a draw in which some White move leaves the lone king without a capture would not be found (no full 6 vs 1 table exists). Nine or more kings were not checked. In play these are composed traps; the side with many kings simply avoids such set-ups.</p>
+  <div class="pre">Show drawn positions with <select id="drawsK"><option value="5">5 kings (complete)</option><option value="6">6 kings (proven, may be incomplete)</option><option value="7">7 kings (proven, may be incomplete)</option><option value="8">8 kings (proven, may be incomplete)</option></select></div>
+  <div id="draws51" class="list" style="margin-top:6px;max-height:320px"></div>
+  <p class="small">Another curiosity of the club rule: in 2,262 positions with five kings and the lone king to move, the lone king is stuck and therefore wins.</p>
+  <h2>Drawn positions with three kings: lone king on…</h2>
+  <p class="small">The number on each square is how many drawn positions (3 kings, White to move) have the lone king there. Click a square to list them.</p>
+  <svg id="heatDraw" viewBox="0 0 100 100" style="width:100%;max-width:420px;border-radius:3px"></svg>
+  <div id="drawInfo" class="small" style="margin-top:6px"></div>
+  <div id="drawList" class="list" style="margin-top:6px"></div>
+  <div id="drawDetail"></div>
+  <h2>Worked examples</h2>
+  <p class="small">The board shows the drawn position with three kings, then the extra king, then the winning line.</p>
+  <div id="lines34" class="pre" style="flex-direction:column;align-items:stretch"></div>
+  <h2>Four kings drawn, a fifth king wins</h2>
+  <div id="lines45" class="pre" style="flex-direction:column;align-items:stretch"></div>
+ </section>
+
+ <section class="pane" id="p-k32">
+  <h2>Three kings against two: mostly a draw</h2>
+  <p>The full table of three white kings against two black kings has 21,187,600 positions for each side to move (all solved, with every smaller ending: 3 vs 1, 2 vs 2, 2 vs 1 and so on).</p>
+  <table>
+   <tr><th></th><th>White wins</th><th>Draw</th><th>Black wins</th></tr>
+   <tr><td>White to move, all positions</td><td>11,514,672 (54.3%)</td><td>9,636,934 (45.5%)</td><td>35,994 (0.2%)</td></tr>
+   <tr><td>Black to move, all positions</td><td>314,306 (1.5%)</td><td>19,756,682 (93.2%)</td><td>1,116,612 (5.3%)</td></tr>
+   <tr><td>White to move, quiet<sup>*</sup></td><td>666,722 (12.5%)</td><td>4,668,896 (87.5%)</td><td>0</td></tr>
+   <tr><td>Black to move, quiet<sup>*</sup></td><td>4,346 (0.1%)</td><td>5,262,452 (98.6%)</td><td>68,820 (1.3%)</td></tr>
+  </table>
+  <p class="small"><sup>*</sup> Quiet: neither side has a capture in the position (5,335,618 positions per side to move).</p>
+  <p><b>1. Three kings cannot beat two.</b> With Black to move in a quiet position, Black holds in 99.9% of cases. White's 54% with White to move comes from positions where a king is already en prise: in quiet positions White wins only 12.5%, and most of those wins are short tactics of 3 or 5 plies.</p>
+  <p><b>2. Real wins exist but are rare and long.</b> In quiet positions with White to move there are about 172,000 wins of 11 plies or more, up to <b>27 plies</b>. The longest win in the whole table is 27 plies with White to move (28 with Black to move and losing), so the 50-move rule never matters.</p>
+  <p><b>3. Black's kings are safest in the corners and on the edge.</b> Black king pairs such as 46 + 50, 45 + 50, 5 + 50 and 1 + 45 hold in 100% (rounded to 0.1%) of quiet positions with White to move, whatever the placement of the white kings. Adjacent pairs in the centre (12 + 18, 17 + 22, 29 + 34, 33 + 39) are the weakest: with White to move they hold in only 41% of quiet positions.</p>
+  <p><b>4. Black sometimes wins.</b> 2 vs 2 with Black to move is already won for Black in 11% of positions (tactics), and in 3 vs 2 Black wins 5.3% with Black to move, 895,000 of them at once by capturing all three white kings in one move. In 52 positions with White to move White loses by the club rule: every White move leaves Black stuck, and a stuck side wins.</p>
+  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (all legal, right winner, right length), the move generator matches the reference on 30,000 random positions (half of them with captures), and the table is identical under all four board symmetries. Solver: <code>kings_ab.cpp</code> (about 15 seconds on 4 cores). The whole 3 vs 2 and 4 vs 2 tables are in the trainer: set up any position with up to four white and two black kings, or load one of the model positions below.</p>
+  <div id="models32" class="pre" style="flex-direction:column;align-items:stretch"></div>
+  <h2>Four kings against two: a win</h2>
+  <p>The full table of four white kings against two black kings has 238,360,500 positions for each side to move (solved with every smaller ending in 8 minutes on 4 cores).</p>
+  <table>
+   <tr><th></th><th>White wins</th><th>Draw</th><th>Black wins</th></tr>
+   <tr><td>White to move, all positions</td><td>225,850,232 (94.8%)</td><td>12,256,646 (5.1%)</td><td>253,622 (0.1%)</td></tr>
+   <tr><td>Black to move, all positions</td><td>84,902,387 (35.6%)</td><td>146,858,427 (61.6%)</td><td>6,599,686 (2.8%)</td></tr>
+   <tr><td>White to move, quiet<sup>*</sup></td><td>42,164,813 (99.93%)</td><td>30,991 (0.07%)</td><td>0</td></tr>
+   <tr><td>Black to move, quiet<sup>*</sup></td><td>33,997,272 (80.6%)</td><td>7,925,882 (18.8%)</td><td>272,650 (0.6%)</td></tr>
+  </table>
+  <p class="small"><sup>*</sup> Quiet: neither side has a capture in the position (42,195,804 positions per side to move).</p>
+  <p><b>1. Four kings beat two.</b> In quiet positions with White to move, White wins 99.93%. The fourth king is what three kings were missing against two, just as the third king was against one.</p>
+  <p><b>2. Black's chances come from tempo.</b> With Black to move in a quiet position Black still draws 18.8%: Black uses the move to set up a capture or an exchange that White cannot avoid. The black pairs that hold most often with Black to move are on the edge near a corner (41 + 46, 5 + 10, 45 + 50, 1 + 6: about half the time); centre pairs hold only about 2%.</p>
+  <p><b>3. The wins are long.</b> The longest forced win is <b>63 plies</b> with White to move and <b>64</b> with Black to move, three times as long as in 3 vs 1. Most quiet wins take 13 to 31 plies. This is still well below the 100 plies of the 50-move rule, so the rule never decides a 4 vs 2 ending with best play.</p>
+  <p class="small">Checked: 400 optimal lines replayed in the Python reference rules (0 bad), the move generator matches the reference on 30,000 random positions, and the table is identical under all four board symmetries (1.43 billion comparisons, 0 differences). The 4 vs 2 table is in the trainer (folded by the board symmetries, it is still the bulk of this file and needs about 600 MB of memory). The lines below load into the trainer; step through them or play on from any position.</p>
+  <div id="lines42" class="pre" style="flex-direction:column;align-items:stretch"></div>
+  <h2>Five kings against two</h2>
+  <p>The table of five white kings against two black kings (2,097,572,400 positions for each side to move, solved by <code>kings_ab_big.cpp</code> in 28 minutes) is not in the trainer, but here are its results.</p>
+  <table>
+   <tr><th></th><th>White wins</th><th>Draw</th><th>Black wins</th></tr>
+   <tr><td>White to move, all positions</td><td>97.73%</td><td>2.20%</td><td>0.07%</td></tr>
+   <tr><td>Black to move, all positions</td><td>63.07%</td><td>35.45%</td><td>1.49%</td></tr>
+   <tr><td>White to move, quiet</td><td>274,609,448 (99.9999%)</td><td>352</td><td>0</td></tr>
+   <tr><td>Black to move, quiet</td><td>93.08%</td><td>6.53%</td><td>0.39%</td></tr>
+  </table>
+  <p>The fifth king makes the win almost certain with White to move: only 352 of 274.6 million quiet positions are drawn. With Black to move Black still draws 6.5% of quiet positions, best with the kings on the edge near a corner (32 + 46, 5 + 19, 41 + 46, 5 + 10 hold about a third of the time). The longest win is 59 plies with White to move and 62 with Black to move, slightly shorter than with four kings; the 50-move rule never decides it.</p>
+  <p class="small">Checked: identical under the four board symmetries (12.6 billion comparisons), 400 optimal lines replayed in the Python reference rules (0 bad). The solver was validated by reproducing the 4 vs 2 table slot for slot.</p>
+  <p class="small"></p>
+ </section>
+</div>
+</main>
+<footer>Rules: Malay Draughts as implemented in <code>malay_ref.py</code> (10×10, gap capture, kings also move on rows and columns, club rule, no men). Board colours and piece style adapted from the Lidraughts "basic" set (AGPL-3.0). Tables built by <code>kings_retro.cpp</code> and <code>kings_ab.cpp</code>; positions are counted over all placements (attackers or lone king to move).</footer>
+
+<script>var __D={"DATA":{}};</script>
+<script src="data/DATA_t3.js"></script>
+<script src="data/DATA_t42.js"></script>
+<script src="data/DATA_draws.js"></script>
+<script>
+"use strict";
+const DATA = Object.fromEntries(["t3", "t42", "presets32", "lines42", "draws51", "heat", "hist", "histDef", "draws", "lines34", "lines45", "presets", "counts"].map(k=>[k,k in __D["DATA"]?__D["DATA"][k]:{"presets32":[{"title":"Longest win: White wins in 27 plies","note":"","play":true,"A":[28,46,49],"d":[10,23],"side":0,"dist":27},{"title":"Longest defence: Black to move, lost in 28 plies","note":"","play":true,"A":[5,36,46],"d":[32,34],"side":1,"dist":28},{"title":"A typical quiet win (17 plies)","note":"","play":true,"A":[9,12,48],"d":[19,49],"side":0,"dist":17},{"title":"Corner pair 46 + 50 holds","note":"<b>Drawn.</b> The black kings on 46 and 50 hold in practically every quiet position. Try to win as White.","play":false,"A":[7,19,23],"d":[46,50],"side":0,"dist":0},{"title":"Centre pair 17 + 22 is lost","note":"","play":true,"A":[16,20,45],"d":[17,22],"side":0,"dist":17},{"title":"Black to move wins with two kings","note":"","play":true,"A":[17,28,39],"d":[1,13],"side":1,"dist":3},{"title":"Club rule: every White move leaves Black stuck","note":"<b>White loses.</b> Every White move leaves Black without a move, and a stuck side wins (club rule).","play":false,"A":[10,15,36],"d":[5,9],"side":0,"dist":1}],"lines42":[{"title":"Longest win: White to move wins in 63 plies","pos":[{"A":[25,27,32,33],"d":[45,48],"side":0,"v":1,"n":63},{"A":[5,27,32,33],"d":[45,48],"side":1,"v":2,"n":62},{"A":[5,27,32,33],"d":[45,47],"side":0,"v":1,"n":61},{"A":[5,17,27,32],"d":[45,47],"side":1,"v":2,"n":60},{"A":[5,17,27,32],"d":[45,50],"side":0,"v":1,"n":59},{"A":[5,17,22,32],"d":[45,50],"side":1,"v":2,"n":58},{"A":[5,17,22,32],"d":[42,50],"side":0,"v":1,"n":57},{"A":[17,22,28,32],"d":[42,50],"side":1,"v":2,"n":56},{"A":[17,22,28,32],"d":[26,50],"side":0,"v":1,"n":55},{"A":[22,27,28,32],"d":[26,50],"side":1,"v":2,"n":54},{"A":[22,27,28,32],"d":[42,50],"side":0,"v":1,"n":53},{"A":[16,22,28,32],"d":[42,50],"side":1,"v":2,"n":52},{"A":[16,22,28,32],"d":[48,50],"side":0,"v":1,"n":51},{"A":[16,22,28,38],"d":[48,50],"side":1,"v":2,"n":50},{"A":[16,22,28,38],"d":[25,50],"side":0,"v":1,"n":49},{"A":[21,22,28,38],"d":[25,50],"side":1,"v":2,"n":48},{"A":[21,22,28,38],"d":[5,50],"side":0,"v":1,"n":47},{"A":[22,28,32,38],"d":[5,50],"side":1,"v":2,"n":46},{"A":[22,28,32,38],"d":[4,50],"side":0,"v":1,"n":45},{"A":[22,27,28,38],"d":[4,50],"side":1,"v":2,"n":44},{"A":[22,27,28,38],"d":[4,48],"side":0,"v":1,"n":43},{"A":[22,27,38,44],"d":[4,48],"side":1,"v":2,"n":42},{"A":[22,27,38,44],"d":[4,47],"side":0,"v":1,"n":41},{"A":[22,27,37,44],"d":[4,47],"side":1,"v":2,"n":40},{"A":[22,27,37,44],"d":[4,49],"side":0,"v":1,"n":39},{"A":[22,27,32,44],"d":[4,49],"side":1,"v":2,"n":38},{"A":[22,27,32,44],"d":[5,49],"side":0,"v":1,"n":37},{"A":[22,27,43,44],"d":[5,49],"side":1,"v":2,"n":36},{"A":[22,27,43,44],"d":[5,39],"side":0,"v":1,"n":35},{"A":[22,27,33,44],"d":[5,39],"side":1,"v":2,"n":34},{"A":[22,27,33,44],"d":[15,39],"side":0,"v":1,"n":33},{"A":[22,33,38,44],"d":[15,39],"side":1,"v":2,"n":32},{"A":[22,33,38,44],"d":[15,30],"side":0,"v":1,"n":31},{"A":[33,36,38,44],"d":[15,30],"side":1,"v":2,"n":30},{"A":[33,36,38,44],"d":[5,30],"side":0,"v":1,"n":29},{"A":[33,38,44,46],"d":[5,30],"side":1,"v":2,"n":28},{"A":[33,38,44,46],"d":[5,40],"side":0,"v":1,"n":27},{"A":[8,33,44,46],"d":[5,40],"side":1,"v":2,"n":26},{"A":[8,33,44,46],"d":[40,45],"side":0,"v":1,"n":25},{"A":[8,11,44,46],"d":[40,45],"side":1,"v":2,"n":24},{"A":[8,11,44,46],"d":[36,45],"side":0,"v":1,"n":23},{"A":[8,11,41,46],"d":[36,45],"side":1,"v":2,"n":22},{"A":[8,11,41,46],"d":[37,45],"side":0,"v":1,"n":21},{"A":[8,16,41,46],"d":[37,45],"side":1,"v":2,"n":20},{"A":[8,16,41,46],"d":[5,45],"side":0,"v":1,"n":19},{"A":[16,26,41,46],"d":[5,45],"side":1,"v":2,"n":18},{"A":[16,26,41,46],"d":[1,45],"side":0,"v":1,"n":17},{"A":[26,41,43,46],"d":[1,45],"side":1,"v":2,"n":16},{"A":[26,41,46],"d":[1,42],"side":0,"v":1,"n":15},{"A":[41,46,48],"d":[1],"side":1,"v":2,"n":14},{"A":[41,46,48],"d":[7],"side":0,"v":1,"n":13},{"A":[1,46,48],"d":[7],"side":1,"v":2,"n":12},{"A":[1,46,48],"d":[11],"side":0,"v":1,"n":11},{"A":[1,10,48],"d":[11],"side":1,"v":2,"n":10},{"A":[1,10,48],"d":[6],"side":0,"v":1,"n":9},{"A":[1,10,46],"d":[6],"side":1,"v":2,"n":8},{"A":[1,10,46],"d":[11],"side":0,"v":1,"n":7},{"A":[1,10,50],"d":[11],"side":1,"v":2,"n":6},{"A":[1,10,50],"d":[2],"side":0,"v":1,"n":5},{"A":[10,11,50],"d":[2],"side":1,"v":2,"n":4},{"A":[10,50],"d":[16],"side":0,"v":1,"n":3},{"A":[19,50],"d":[16],"side":1,"v":2,"n":2},{"A":[50],"d":[20],"side":0,"v":1,"n":1},{"A":[10],"d":[],"side":1,"v":2,"n":0}]},{"title":"Longest defence: Black to move, lost in 64 plies","pos":[{"A":[13,19,42,48],"d":[30,38],"side":1,"v":2,"n":64},{"A":[13,19,42,48],"d":[38,50],"side":0,"v":1,"n":63},{"A":[13,19,42,46],"d":[38,50],"side":1,"v":2,"n":62},{"A":[13,19,42,46],"d":[15,50],"side":0,"v":1,"n":61},{"A":[12,13,19,46],"d":[15,50],"side":1,"v":2,"n":60},{"A":[12,13,19,46],"d":[45,50],"side":0,"v":1,"n":59},{"A":[12,18,19,46],"d":[45,50],"side":1,"v":2,"n":58},{"A":[12,18,19,46],"d":[20,45],"side":0,"v":1,"n":57},{"A":[12,18,19,23],"d":[20,45],"side":1,"v":2,"n":56},{"A":[12,18,19,23],"d":[3,45],"side":0,"v":1,"n":55},{"A":[13,18,19,23],"d":[3,45],"side":1,"v":2,"n":54},{"A":[13,18,19,23],"d":[20,45],"side":0,"v":1,"n":53},{"A":[2,18,19,23],"d":[20,45],"side":1,"v":2,"n":52},{"A":[2,18,19,23],"d":[25,45],"side":0,"v":1,"n":51},{"A":[2,18,23,24],"d":[25,45],"side":1,"v":2,"n":50},{"A":[2,18,23,24],"d":[45,48],"side":0,"v":1,"n":49},{"A":[8,18,23,24],"d":[45,48],"side":1,"v":2,"n":48},{"A":[8,18,23,24],"d":[45,46],"side":0,"v":1,"n":47},{"A":[18,19,23,24],"d":[45,46],"side":1,"v":2,"n":46},{"A":[18,19,23,24],"d":[36,45],"side":0,"v":1,"n":45},{"A":[13,18,23,24],"d":[36,45],"side":1,"v":2,"n":44},{"A":[13,18,23,24],"d":[25,36],"side":0,"v":1,"n":43},{"A":[13,18,24,40],"d":[25,36],"side":1,"v":2,"n":42},{"A":[13,18,24,40],"d":[15,36],"side":0,"v":1,"n":41},{"A":[13,14,18,40],"d":[15,36],"side":1,"v":2,"n":40},{"A":[13,14,18,40],"d":[35,36],"side":0,"v":1,"n":39},{"A":[13,18,19,40],"d":[35,36],"side":1,"v":2,"n":38},{"A":[13,18,19,40],"d":[35,46],"side":0,"v":1,"n":37},{"A":[13,18,30,40],"d":[35,46],"side":1,"v":2,"n":36},{"A":[13,18,30,40],"d":[34,46],"side":0,"v":1,"n":35},{"A":[13,18,29,40],"d":[34,46],"side":1,"v":2,"n":34},{"A":[13,18,29,40],"d":[4,46],"side":0,"v":1,"n":33},{"A":[9,18,29,40],"d":[4,46],"side":1,"v":2,"n":32},{"A":[9,18,29,40],"d":[2,46],"side":0,"v":1,"n":31},{"A":[1,9,29,40],"d":[2,46],"side":1,"v":2,"n":30},{"A":[1,9,29,40],"d":[5,46],"side":0,"v":1,"n":29},{"A":[1,6,29,40],"d":[5,46],"side":1,"v":2,"n":28},{"A":[1,6,29,40],"d":[2,46],"side":0,"v":1,"n":27},{"A":[6,29,40,41],"d":[2,46],"side":1,"v":2,"n":26},{"A":[6,29,40,41],"d":[1,46],"side":0,"v":1,"n":25},{"A":[6,34,40,41],"d":[1,46],"side":1,"v":2,"n":24},{"A":[6,34,40,41],"d":[2,46],"side":0,"v":1,"n":23},{"A":[33,34,40,41],"d":[2,46],"side":1,"v":2,"n":22},{"A":[33,34,40,41],"d":[1,46],"side":0,"v":1,"n":21},{"A":[34,40,41,50],"d":[1,46],"side":1,"v":2,"n":20},{"A":[34,40,41,50],"d":[2,46],"side":0,"v":1,"n":19},{"A":[5,34,40,50],"d":[2,46],"side":1,"v":2,"n":18},{"A":[5,34,40,50],"d":[24,46],"side":0,"v":1,"n":17},{"A":[5,10,34,50],"d":[24,46],"side":1,"v":2,"n":16},{"A":[5,10,34,50],"d":[46,47],"side":0,"v":1,"n":15},{"A":[1,10,34,50],"d":[46,47],"side":1,"v":2,"n":14},{"A":[1,34,50],"d":[5,47],"side":0,"v":1,"n":13},{"A":[1,34,46],"d":[5],"side":1,"v":2,"n":12},{"A":[1,34,46],"d":[15],"side":0,"v":1,"n":11},{"A":[1,30,46],"d":[15],"side":1,"v":2,"n":10},{"A":[1,30,46],"d":[5],"side":0,"v":1,"n":9},{"A":[1,10,46],"d":[5],"side":1,"v":2,"n":8},{"A":[1,10,46],"d":[15],"side":0,"v":1,"n":7},{"A":[1,10,50],"d":[15],"side":1,"v":2,"n":6},{"A":[1,10,50],"d":[5],"side":0,"v":1,"n":5},{"A":[1,10,45],"d":[5],"side":1,"v":2,"n":4},{"A":[1,10,45],"d":[2],"side":0,"v":1,"n":3},{"A":[1,32,45],"d":[2],"side":1,"v":2,"n":2},{"A":[1,45],"d":[42],"side":0,"v":1,"n":1},{"A":[1,41],"d":[],"side":1,"v":2,"n":0}]},{"title":"A typical quiet win (25 plies)","pos":[{"A":[3,4,32,35],"d":[36,45],"side":0,"v":1,"n":25},{"A":[3,10,32,35],"d":[36,45],"side":1,"v":2,"n":24},{"A":[3,10,32,35],"d":[6,45],"side":0,"v":1,"n":23},{"A":[1,10,32,35],"d":[6,45],"side":1,"v":2,"n":22},{"A":[1,10,32,35],"d":[45,46],"side":0,"v":1,"n":21},{"A":[1,10,35,41],"d":[45,46],"side":1,"v":2,"n":20},{"A":[1,10,35,41],"d":[6,45],"side":0,"v":1,"n":19},{"A":[1,10,19,41],"d":[6,45],"side":1,"v":2,"n":18},{"A":[1,10,19,41],"d":[5,6],"side":0,"v":1,"n":17},{"A":[1,10,11,19],"d":[5,6],"side":1,"v":2,"n":16},{"A":[1,10,11,19],"d":[6,15],"side":0,"v":1,"n":15},{"A":[1,10,11,13],"d":[6,15],"side":1,"v":2,"n":14},{"A":[1,10,11],"d":[6,12],"side":0,"v":1,"n":13},{"A":[10,11,18],"d":[6],"side":1,"v":2,"n":12},{"A":[10,11,18],"d":[1],"side":0,"v":1,"n":11},{"A":[7,10,11],"d":[1],"side":1,"v":2,"n":10},{"A":[7,10,11],"d":[5],"side":0,"v":1,"n":9},{"A":[1,10,11],"d":[5],"side":1,"v":2,"n":8},{"A":[1,10,11],"d":[15],"side":0,"v":1,"n":7},{"A":[5,10,11],"d":[15],"side":1,"v":2,"n":6},{"A":[5,10,11],"d":[12],"side":0,"v":1,"n":5},{"A":[5,11,32],"d":[12],"side":1,"v":2,"n":4},{"A":[5,11],"d":[42],"side":0,"v":1,"n":3},{"A":[5,12],"d":[42],"side":1,"v":2,"n":2},{"A":[5],"d":[2],"side":0,"v":1,"n":1},{"A":[1],"d":[],"side":1,"v":2,"n":0}]},{"title":"Black to move holds the draw","pos":[{"A":[2,8,42,45],"d":[9,46],"side":1,"v":0,"n":0}]},{"title":"A rare quiet draw with White to move","pos":[{"A":[24,27,32,37],"d":[46,50],"side":0,"v":0,"n":0}]}],"draws51":[{"k":5,"A":[7,22,23,24,27],"d":16,"cls":0,"moves":78,"drawMoves":60,"lossMoves":18,"taken":[3,5]},{"k":5,"A":[11,13,18,28,38],"d":2,"cls":0,"moves":78,"drawMoves":60,"lossMoves":18,"taken":[3,5]},{"k":5,"A":[13,23,33,38,40],"d":49,"cls":0,"moves":78,"drawMoves":60,"lossMoves":18,"taken":[3,5]},{"k":5,"A":[24,27,28,29,44],"d":35,"cls":0,"moves":78,"drawMoves":60,"lossMoves":18,"taken":[3,5]},{"k":5,"A":[3,13,28,40,43],"d":5,"cls":1,"moves":91,"drawMoves":59,"lossMoves":32,"taken":[3,5]},{"k":5,"A":[7,21,24,25,28],"d":5,"cls":1,"moves":91,"drawMoves":59,"lossMoves":32,"taken":[3,5]},{"k":5,"A":[8,11,23,38,48],"d":46,"cls":1,"moves":91,"drawMoves":59,"lossMoves":32,"taken":[3,5]},{"k":5,"A":[23,26,27,30,44],"d":46,"cls":1,"moves":91,"drawMoves":59,"lossMoves":32,"taken":[3,5]},{"k":5,"A":[7,10,13,27,29],"d":16,"cls":2,"moves":78,"drawMoves":75,"lossMoves":3,"taken":[3,5]},{"k":5,"A":[10,18,24,38,40],"d":49,"cls":2,"moves":78,"drawMoves":75,"lossMoves":3,"taken":[3,5]},{"k":5,"A":[11,13,27,33,41],"d":2,"cls":2,"moves":78,"drawMoves":75,"lossMoves":3,"taken":[3,5]},{"k":5,"A":[22,24,38,41,44],"d":35,"cls":2,"moves":78,"drawMoves":75,"lossMoves":3,"taken":[3,5]},{"k":5,"A":[7,13,27,29,30],"d":16,"cls":3,"moves":71,"drawMoves":64,"lossMoves":7,"taken":[3,5]},{"k":5,"A":[8,18,24,38,40],"d":49,"cls":3,"moves":71,"drawMoves":64,"lossMoves":7,"taken":[3,5]},{"k":5,"A":[11,13,27,33,43],"d":2,"cls":3,"moves":71,"drawMoves":64,"lossMoves":7,"taken":[3,5]},{"k":5,"A":[21,22,24,38,44],"d":35,"cls":3,"moves":71,"drawMoves":64,"lossMoves":7,"taken":[3,5]},{"k":5,"A":[3,7,13,33,43],"d":45,"cls":4,"moves":83,"drawMoves":53,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[8,18,38,44,48],"d":6,"cls":4,"moves":83,"drawMoves":53,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[11,26,27,29,30],"d":50,"cls":4,"moves":83,"drawMoves":53,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[21,22,24,25,40],"d":1,"cls":4,"moves":83,"drawMoves":53,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[8,12,28,29,30],"d":6,"cls":5,"moves":74,"drawMoves":59,"lossMoves":15,"taken":[3,5]},{"k":5,"A":[8,18,28,30,34],"d":50,"cls":5,"moves":74,"drawMoves":59,"lossMoves":15,"taken":[3,5]},{"k":5,"A":[17,21,23,33,43],"d":1,"cls":5,"moves":74,"drawMoves":59,"lossMoves":15,"taken":[3,5]},{"k":5,"A":[21,22,23,39,43],"d":45,"cls":5,"moves":74,"drawMoves":59,"lossMoves":15,"taken":[3,5]},{"k":5,"A":[12,19,28,33,37],"d":26,"cls":6,"moves":83,"drawMoves":52,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[14,17,23,29,32],"d":3,"cls":6,"moves":83,"drawMoves":52,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[14,18,23,32,39],"d":25,"cls":6,"moves":83,"drawMoves":52,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[19,22,28,34,37],"d":48,"cls":6,"moves":83,"drawMoves":52,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[3,13,21,24,33],"d":1,"cls":7,"moves":71,"drawMoves":43,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[8,26,27,29,38],"d":6,"cls":7,"moves":71,"drawMoves":43,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[13,22,24,25,43],"d":45,"cls":7,"moves":71,"drawMoves":43,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[18,27,30,38,48],"d":50,"cls":7,"moves":71,"drawMoves":43,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[3,21,22,24,33],"d":1,"cls":8,"moves":71,"drawMoves":45,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[8,18,26,29,38],"d":6,"cls":8,"moves":71,"drawMoves":45,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[13,22,25,33,43],"d":45,"cls":8,"moves":71,"drawMoves":45,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[18,27,29,30,48],"d":50,"cls":8,"moves":71,"drawMoves":45,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[3,13,22,25,33],"d":5,"cls":9,"moves":70,"drawMoves":49,"lossMoves":21,"taken":[3,5]},{"k":5,"A":[3,22,24,25,33],"d":5,"cls":9,"moves":70,"drawMoves":49,"lossMoves":21,"taken":[3,5]},{"k":5,"A":[18,26,27,29,48],"d":46,"cls":9,"moves":70,"drawMoves":49,"lossMoves":21,"taken":[3,5]},{"k":5,"A":[18,26,29,38,48],"d":46,"cls":9,"moves":70,"drawMoves":49,"lossMoves":21,"taken":[3,5]},{"k":5,"A":[3,13,29,37,43],"d":1,"cls":10,"moves":91,"drawMoves":58,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[8,14,22,38,48],"d":50,"cls":10,"moves":91,"drawMoves":58,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[14,26,27,30,33],"d":6,"cls":10,"moves":91,"drawMoves":58,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[18,21,24,25,37],"d":45,"cls":10,"moves":91,"drawMoves":58,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[7,13,22,27,34],"d":16,"cls":11,"moves":79,"drawMoves":65,"lossMoves":14,"taken":[3,5]},{"k":5,"A":[11,13,18,27,39],"d":2,"cls":11,"moves":79,"drawMoves":65,"lossMoves":14,"taken":[3,5]},{"k":5,"A":[12,24,33,38,40],"d":49,"cls":11,"moves":79,"drawMoves":65,"lossMoves":14,"taken":[3,5]},{"k":5,"A":[17,24,29,38,44],"d":35,"cls":11,"moves":79,"drawMoves":65,"lossMoves":14,"taken":[3,5]},{"k":5,"A":[12,13,28,37,39],"d":26,"cls":12,"moves":80,"drawMoves":52,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[12,14,23,38,39],"d":25,"cls":12,"moves":80,"drawMoves":52,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[14,17,23,27,34],"d":3,"cls":12,"moves":80,"drawMoves":52,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[17,24,28,34,37],"d":48,"cls":12,"moves":80,"drawMoves":52,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[9,12,23,28,34],"d":25,"cls":13,"moves":82,"drawMoves":53,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[12,20,23,28,34],"d":3,"cls":13,"moves":82,"drawMoves":53,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[17,23,28,31,39],"d":48,"cls":13,"moves":82,"drawMoves":53,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[17,23,28,39,42],"d":26,"cls":13,"moves":82,"drawMoves":53,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[9,17,28,37,39],"d":25,"cls":14,"moves":69,"drawMoves":43,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[12,14,23,31,34],"d":48,"cls":14,"moves":69,"drawMoves":43,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[12,14,23,34,42],"d":26,"cls":14,"moves":69,"drawMoves":43,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[17,20,28,37,39],"d":3,"cls":14,"moves":69,"drawMoves":43,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[12,14,18,29,37],"d":3,"cls":15,"moves":80,"drawMoves":64,"lossMoves":16,"taken":[3,5]},{"k":5,"A":[14,17,22,33,37],"d":26,"cls":15,"moves":80,"drawMoves":64,"lossMoves":16,"taken":[3,5]},{"k":5,"A":[14,18,29,34,37],"d":25,"cls":15,"moves":80,"drawMoves":64,"lossMoves":16,"taken":[3,5]},{"k":5,"A":[14,22,33,37,39],"d":48,"cls":15,"moves":80,"drawMoves":64,"lossMoves":16,"taken":[3,5]},{"k":5,"A":[3,12,24,37,43],"d":5,"cls":16,"moves":90,"drawMoves":53,"lossMoves":37,"taken":[3,5]},{"k":5,"A":[8,14,27,39,48],"d":46,"cls":16,"moves":90,"drawMoves":53,"lossMoves":37,"taken":[3,5]},{"k":5,"A":[13,21,25,34,37],"d":5,"cls":16,"moves":90,"drawMoves":53,"lossMoves":37,"taken":[3,5]},{"k":5,"A":[14,17,26,30,38],"d":46,"cls":16,"moves":90,"drawMoves":53,"lossMoves":37,"taken":[3,5]},{"k":5,"A":[3,14,27,34,38],"d":1,"cls":17,"moves":85,"drawMoves":57,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[12,14,25,27,38],"d":45,"cls":17,"moves":85,"drawMoves":57,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[13,17,24,37,48],"d":50,"cls":17,"moves":85,"drawMoves":57,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[13,24,26,37,39],"d":6,"cls":17,"moves":85,"drawMoves":57,"lossMoves":28,"taken":[3,5]},{"k":5,"A":[8,18,27,30,38],"d":10,"cls":18,"moves":72,"drawMoves":43,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[8,27,29,30,38],"d":10,"cls":18,"moves":72,"drawMoves":43,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[13,21,22,24,43],"d":41,"cls":18,"moves":72,"drawMoves":43,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[13,21,24,33,43],"d":41,"cls":18,"moves":72,"drawMoves":43,"lossMoves":29,"taken":[3,5]},{"k":5,"A":[3,21,23,24,43],"d":1,"cls":19,"moves":74,"drawMoves":41,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[8,26,28,30,38],"d":6,"cls":19,"moves":74,"drawMoves":41,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[8,27,28,30,48],"d":50,"cls":19,"moves":74,"drawMoves":41,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[13,21,23,25,43],"d":45,"cls":19,"moves":74,"drawMoves":41,"lossMoves":33,"taken":[3,5]},{"k":5,"A":[3,18,21,34,42],"d":1,"cls":20,"moves":86,"drawMoves":55,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[8,20,22,26,39],"d":6,"cls":20,"moves":86,"drawMoves":55,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[9,17,30,33,48],"d":50,"cls":20,"moves":86,"drawMoves":55,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[12,25,29,31,43],"d":45,"cls":20,"moves":86,"drawMoves":55,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[3,21,28,34,42],"d":1,"cls":21,"moves":95,"drawMoves":51,"lossMoves":44,"taken":[3,5]},{"k":5,"A":[8,20,23,26,39],"d":6,"cls":21,"moves":95,"drawMoves":51,"lossMoves":44,"taken":[3,5]},{"k":5,"A":[9,17,23,30,48],"d":50,"cls":21,"moves":95,"drawMoves":51,"lossMoves":44,"taken":[3,5]},{"k":5,"A":[12,25,28,31,43],"d":45,"cls":21,"moves":95,"drawMoves":51,"lossMoves":44,"taken":[3,5]},{"k":5,"A":[3,23,31,38,44],"d":1,"cls":22,"moves":94,"drawMoves":85,"lossMoves":9,"taken":[3,5]},{"k":5,"A":[7,13,20,28,48],"d":50,"cls":22,"moves":94,"drawMoves":85,"lossMoves":9,"taken":[3,5]},{"k":5,"A":[9,24,26,28,40],"d":6,"cls":22,"moves":94,"drawMoves":85,"lossMoves":9,"taken":[3,5]},{"k":5,"A":[11,23,25,27,42],"d":45,"cls":22,"moves":94,"drawMoves":85,"lossMoves":9,"taken":[3,5]},{"k":5,"A":[3,19,21,25,42],"d":5,"cls":23,"moves":85,"drawMoves":55,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[3,19,25,31,43],"d":5,"cls":23,"moves":85,"drawMoves":55,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[8,20,26,32,48],"d":46,"cls":23,"moves":85,"drawMoves":55,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[9,26,30,32,48],"d":46,"cls":23,"moves":85,"drawMoves":55,"lossMoves":30,"taken":[3,5]},{"k":5,"A":[3,11,23,25,43],"d":45,"cls":24,"moves":77,"drawMoves":41,"lossMoves":36,"taken":[3,5]},{"k":5,"A":[3,21,23,25,44],"d":1,"cls":24,"moves":77,"drawMoves":41,"lossMoves":36,"taken":[3,5]},{"k":5,"A":[7,26,28,30,48],"d":50,"cls":24,"moves":77,"drawMoves":41,"lossMoves":36,"taken":[3,5]},{"k":5,"A":[8,26,28,40,48],"d":6,"cls":24,"moves":77,"drawMoves":41,"lossMoves":36,"taken":[3,5]},{"k":5,"A":[3,21,25,28,43],"d":1,"cls":25,"moves":79,"drawMoves":48,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[3,21,25,28,43],"d":45,"cls":25,"moves":79,"drawMoves":48,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[8,23,26,30,48],"d":6,"cls":25,"moves":79,"drawMoves":48,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[8,23,26,30,48],"d":50,"cls":25,"moves":79,"drawMoves":48,"lossMoves":31,"taken":[3,5]},{"k":5,"A":[2,19,21,25,44],"d":5,"cls":26,"moves":85,"drawMoves":59,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[3,11,19,35,43],"d":5,"cls":26,"moves":85,"drawMoves":59,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[7,26,30,32,49],"d":46,"cls":26,"moves":85,"drawMoves":59,"lossMoves":26,"taken":[3,5]},{"k":5,"A":[8,16,32,40,48],"d":46,"cls":26,"moves":85,"drawMoves":59,"lossMoves":26,"taken":[3,5]},{"k":6,"A":[3,7,21,23,24,43],"d":1,"cls":0,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[8,11,26,28,30,38],"d":6,"cls":0,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[8,27,28,30,44,48],"d":50,"cls":0,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[13,21,23,25,40,43],"d":45,"cls":0,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[3,7,21,23,25,33],"d":1,"cls":1,"moves":88,"drawMoves":63,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[3,22,23,25,40,43],"d":45,"cls":1,"moves":88,"drawMoves":63,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[8,11,26,28,29,48],"d":6,"cls":1,"moves":88,"drawMoves":63,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[18,26,28,30,44,48],"d":50,"cls":1,"moves":88,"drawMoves":63,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[3,11,25,34,37,43],"d":45,"cls":2,"moves":97,"drawMoves":58,"lossMoves":39,"taken":[4,6]},{"k":6,"A":[3,12,21,25,37,44],"d":1,"cls":2,"moves":97,"drawMoves":58,"lossMoves":39,"taken":[4,6]},{"k":6,"A":[7,14,26,30,39,48],"d":50,"cls":2,"moves":97,"drawMoves":58,"lossMoves":39,"taken":[4,6]},{"k":6,"A":[8,14,17,26,40,48],"d":6,"cls":2,"moves":97,"drawMoves":58,"lossMoves":39,"taken":[4,6]},{"k":6,"A":[3,13,21,23,25,43],"d":1,"cls":3,"moves":81,"drawMoves":48,"lossMoves":33,"taken":[4,6]},{"k":6,"A":[3,21,23,24,25,43],"d":45,"cls":3,"moves":81,"drawMoves":48,"lossMoves":33,"taken":[4,6]},{"k":6,"A":[8,26,27,28,30,48],"d":6,"cls":3,"moves":81,"drawMoves":48,"lossMoves":33,"taken":[4,6]},{"k":6,"A":[8,26,28,30,38,48],"d":50,"cls":3,"moves":81,"drawMoves":48,"lossMoves":33,"taken":[4,6]},{"k":6,"A":[3,11,23,24,25,43],"d":45,"cls":4,"moves":92,"drawMoves":52,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,13,21,23,25,44],"d":1,"cls":4,"moves":92,"drawMoves":52,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[7,26,28,30,38,48],"d":50,"cls":4,"moves":92,"drawMoves":52,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[8,26,27,28,40,48],"d":6,"cls":4,"moves":92,"drawMoves":52,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,13,21,24,28,43],"d":1,"cls":5,"moves":96,"drawMoves":65,"lossMoves":31,"taken":[4,6]},{"k":6,"A":[8,23,26,27,30,38],"d":6,"cls":5,"moves":96,"drawMoves":65,"lossMoves":31,"taken":[4,6]},{"k":6,"A":[8,23,27,30,38,48],"d":50,"cls":5,"moves":96,"drawMoves":65,"lossMoves":31,"taken":[4,6]},{"k":6,"A":[13,21,24,25,28,43],"d":45,"cls":5,"moves":96,"drawMoves":65,"lossMoves":31,"taken":[4,6]},{"k":6,"A":[3,13,21,29,37,43],"d":1,"cls":6,"moves":102,"drawMoves":59,"lossMoves":43,"taken":[4,6]},{"k":6,"A":[8,14,22,30,38,48],"d":50,"cls":6,"moves":102,"drawMoves":59,"lossMoves":43,"taken":[4,6]},{"k":6,"A":[8,14,26,27,30,33],"d":6,"cls":6,"moves":102,"drawMoves":59,"lossMoves":43,"taken":[4,6]},{"k":6,"A":[18,21,24,25,37,43],"d":45,"cls":6,"moves":102,"drawMoves":59,"lossMoves":43,"taken":[4,6]},{"k":6,"A":[3,14,18,21,33,43],"d":1,"cls":7,"moves":100,"drawMoves":47,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[8,18,30,33,37,48],"d":50,"cls":7,"moves":100,"drawMoves":47,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[8,22,26,29,30,37],"d":6,"cls":7,"moves":100,"drawMoves":47,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[14,21,22,25,29,43],"d":45,"cls":7,"moves":100,"drawMoves":47,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[3,18,19,21,33,43],"d":1,"cls":8,"moves":101,"drawMoves":51,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[8,18,30,32,33,48],"d":50,"cls":8,"moves":101,"drawMoves":51,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[8,22,26,29,30,32],"d":6,"cls":8,"moves":101,"drawMoves":51,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[19,21,22,25,29,43],"d":45,"cls":8,"moves":101,"drawMoves":51,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[3,18,21,24,33,37],"d":1,"cls":9,"moves":105,"drawMoves":54,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[8,14,22,26,29,38],"d":6,"cls":9,"moves":105,"drawMoves":54,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[13,22,25,29,37,43],"d":45,"cls":9,"moves":105,"drawMoves":54,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[14,18,27,30,33,48],"d":50,"cls":9,"moves":105,"drawMoves":54,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[3,18,21,24,37,43],"d":1,"cls":10,"moves":105,"drawMoves":61,"lossMoves":44,"taken":[4,6]},{"k":6,"A":[8,14,22,26,30,38],"d":6,"cls":10,"moves":105,"drawMoves":61,"lossMoves":44,"taken":[4,6]},{"k":6,"A":[8,14,27,30,33,48],"d":50,"cls":10,"moves":105,"drawMoves":61,"lossMoves":44,"taken":[4,6]},{"k":6,"A":[13,21,25,29,37,43],"d":45,"cls":10,"moves":105,"drawMoves":61,"lossMoves":44,"taken":[4,6]},{"k":6,"A":[3,18,21,25,33,43],"d":1,"cls":11,"moves":93,"drawMoves":51,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[3,21,22,25,29,43],"d":45,"cls":11,"moves":93,"drawMoves":51,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[8,18,26,30,33,48],"d":50,"cls":11,"moves":93,"drawMoves":51,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[8,22,26,29,30,48],"d":6,"cls":11,"moves":93,"drawMoves":51,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[3,11,25,29,37,43],"d":45,"cls":12,"moves":106,"drawMoves":59,"lossMoves":47,"taken":[4,6]},{"k":6,"A":[3,18,21,25,37,44],"d":1,"cls":12,"moves":106,"drawMoves":59,"lossMoves":47,"taken":[4,6]},{"k":6,"A":[7,14,26,30,33,48],"d":50,"cls":12,"moves":106,"drawMoves":59,"lossMoves":47,"taken":[4,6]},{"k":6,"A":[8,14,22,26,40,48],"d":6,"cls":12,"moves":106,"drawMoves":59,"lossMoves":47,"taken":[4,6]},{"k":6,"A":[3,21,22,23,24,43],"d":1,"cls":13,"moves":91,"drawMoves":55,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[8,18,26,28,30,38],"d":6,"cls":13,"moves":91,"drawMoves":55,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[8,27,28,29,30,48],"d":50,"cls":13,"moves":91,"drawMoves":55,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[13,21,23,25,33,43],"d":45,"cls":13,"moves":91,"drawMoves":55,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[3,13,21,23,25,43],"d":45,"cls":14,"moves":81,"drawMoves":40,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[3,21,23,24,25,43],"d":1,"cls":14,"moves":81,"drawMoves":40,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[8,26,27,28,30,48],"d":50,"cls":14,"moves":81,"drawMoves":40,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[8,26,28,30,38,48],"d":6,"cls":14,"moves":81,"drawMoves":40,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[3,21,22,23,25,43],"d":45,"cls":15,"moves":83,"drawMoves":38,"lossMoves":45,"taken":[4,6]},{"k":6,"A":[3,21,23,25,33,43],"d":1,"cls":15,"moves":83,"drawMoves":38,"lossMoves":45,"taken":[4,6]},{"k":6,"A":[8,18,26,28,30,48],"d":50,"cls":15,"moves":83,"drawMoves":38,"lossMoves":45,"taken":[4,6]},{"k":6,"A":[8,26,28,29,30,48],"d":6,"cls":15,"moves":83,"drawMoves":38,"lossMoves":45,"taken":[4,6]},{"k":6,"A":[3,11,22,23,25,43],"d":45,"cls":16,"moves":87,"drawMoves":51,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[3,21,23,25,33,44],"d":1,"cls":16,"moves":87,"drawMoves":51,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[7,18,26,28,30,48],"d":50,"cls":16,"moves":87,"drawMoves":51,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[8,26,28,29,40,48],"d":6,"cls":16,"moves":87,"drawMoves":51,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[3,7,21,24,28,43],"d":45,"cls":17,"moves":106,"drawMoves":72,"lossMoves":34,"taken":[4,6]},{"k":6,"A":[8,11,23,26,30,38],"d":50,"cls":17,"moves":106,"drawMoves":72,"lossMoves":34,"taken":[4,6]},{"k":6,"A":[8,23,27,30,44,48],"d":6,"cls":17,"moves":106,"drawMoves":72,"lossMoves":34,"taken":[4,6]},{"k":6,"A":[13,21,25,28,40,43],"d":1,"cls":17,"moves":106,"drawMoves":72,"lossMoves":34,"taken":[4,6]},{"k":6,"A":[3,7,19,22,25,33],"d":5,"cls":18,"moves":103,"drawMoves":63,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,19,22,25,33,40],"d":5,"cls":18,"moves":103,"drawMoves":63,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[11,18,26,29,32,48],"d":46,"cls":18,"moves":103,"drawMoves":63,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[18,26,29,32,44,48],"d":46,"cls":18,"moves":103,"drawMoves":63,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,7,19,25,31,44],"d":5,"cls":19,"moves":109,"drawMoves":73,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[3,11,19,25,40,42],"d":5,"cls":19,"moves":109,"drawMoves":73,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[7,20,26,32,44,48],"d":46,"cls":19,"moves":109,"drawMoves":73,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[9,11,26,32,40,48],"d":46,"cls":19,"moves":109,"drawMoves":73,"lossMoves":36,"taken":[4,6]},{"k":6,"A":[3,11,13,33,37,43],"d":5,"cls":20,"moves":94,"drawMoves":62,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[7,14,26,27,29,30],"d":46,"cls":20,"moves":94,"drawMoves":62,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[8,14,18,38,40,48],"d":46,"cls":20,"moves":94,"drawMoves":62,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[21,22,24,25,37,44],"d":5,"cls":20,"moves":94,"drawMoves":62,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[2,14,18,38,40,48],"d":46,"cls":21,"moves":97,"drawMoves":78,"lossMoves":19,"taken":[4,6]},{"k":6,"A":[3,11,13,33,37,49],"d":5,"cls":21,"moves":97,"drawMoves":78,"lossMoves":19,"taken":[4,6]},{"k":6,"A":[7,14,26,27,29,35],"d":46,"cls":21,"moves":97,"drawMoves":78,"lossMoves":19,"taken":[4,6]},{"k":6,"A":[16,22,24,25,37,44],"d":5,"cls":21,"moves":97,"drawMoves":78,"lossMoves":19,"taken":[4,6]},{"k":6,"A":[3,11,18,25,32,42],"d":5,"cls":22,"moves":108,"drawMoves":68,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,25,29,31,32,44],"d":5,"cls":22,"moves":108,"drawMoves":68,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[7,19,20,22,26,48],"d":46,"cls":22,"moves":108,"drawMoves":68,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[9,19,26,33,40,48],"d":46,"cls":22,"moves":108,"drawMoves":68,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,12,19,25,33,43],"d":5,"cls":23,"moves":99,"drawMoves":46,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[3,19,21,22,25,34],"d":5,"cls":23,"moves":99,"drawMoves":46,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[8,18,26,32,39,48],"d":46,"cls":23,"moves":99,"drawMoves":46,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[17,26,29,30,32,48],"d":46,"cls":23,"moves":99,"drawMoves":46,"lossMoves":53,"taken":[4,6]},{"k":6,"A":[3,13,21,23,25,33],"d":5,"cls":24,"moves":91,"drawMoves":56,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[3,22,23,24,25,43],"d":5,"cls":24,"moves":91,"drawMoves":56,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[8,26,27,28,29,48],"d":46,"cls":24,"moves":91,"drawMoves":56,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[18,26,28,30,38,48],"d":46,"cls":24,"moves":91,"drawMoves":56,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[3,13,21,23,25,42],"d":5,"cls":25,"moves":92,"drawMoves":57,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[3,23,24,25,31,43],"d":5,"cls":25,"moves":92,"drawMoves":57,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[8,20,26,27,28,48],"d":46,"cls":25,"moves":92,"drawMoves":57,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[9,26,28,30,38,48],"d":46,"cls":25,"moves":92,"drawMoves":57,"lossMoves":35,"taken":[4,6]},{"k":6,"A":[3,13,21,25,28,42],"d":5,"cls":26,"moves":103,"drawMoves":62,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[3,24,25,28,31,43],"d":5,"cls":26,"moves":103,"drawMoves":62,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[8,20,23,26,27,48],"d":46,"cls":26,"moves":103,"drawMoves":62,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[9,23,26,30,38,48],"d":46,"cls":26,"moves":103,"drawMoves":62,"lossMoves":41,"taken":[4,6]},{"k":6,"A":[3,13,21,29,37,43],"d":5,"cls":27,"moves":103,"drawMoves":53,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[8,14,22,30,38,48],"d":46,"cls":27,"moves":103,"drawMoves":53,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[8,14,26,27,30,33],"d":46,"cls":27,"moves":103,"drawMoves":53,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[18,21,24,25,37,43],"d":5,"cls":27,"moves":103,"drawMoves":53,"lossMoves":50,"taken":[4,6]},{"k":6,"A":[3,13,21,29,37,44],"d":5,"cls":28,"moves":110,"drawMoves":68,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[7,14,22,30,38,48],"d":46,"cls":28,"moves":110,"drawMoves":68,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[8,14,26,27,33,40],"d":46,"cls":28,"moves":110,"drawMoves":68,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[11,18,24,25,37,43],"d":5,"cls":28,"moves":110,"drawMoves":68,"lossMoves":42,"taken":[4,6]},{"k":6,"A":[3,13,22,25,29,43],"d":5,"cls":29,"moves":95,"drawMoves":66,"lossMoves":29,"taken":[4,6]},{"k":6,"A":[3,18,21,24,25,33],"d":5,"cls":29,"moves":95,"drawMoves":66,"lossMoves":29,"taken":[4,6]},{"k":6,"A":[8,22,26,29,38,48],"d":46,"cls":29,"moves":95,"drawMoves":66,"lossMoves":29,"taken":[4,6]},{"k":6,"A":[18,26,27,30,33,48],"d":46,"cls":29,"moves":95,"drawMoves":66,"lossMoves":29,"taken":[4,6]},{"k":6,"A":[3,13,25,28,31,43],"d":5,"cls":30,"moves":97,"drawMoves":65,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[3,21,24,25,28,42],"d":5,"cls":30,"moves":97,"drawMoves":65,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[8,20,23,26,38,48],"d":46,"cls":30,"moves":97,"drawMoves":65,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[9,23,26,27,30,48],"d":46,"cls":30,"moves":97,"drawMoves":65,"lossMoves":32,"taken":[4,6]},{"k":6,"A":[3,18,19,25,33,43],"d":5,"cls":31,"moves":101,"drawMoves":50,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[3,19,21,22,25,29],"d":5,"cls":31,"moves":101,"drawMoves":50,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[8,18,26,32,33,48],"d":46,"cls":31,"moves":101,"drawMoves":50,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[22,26,29,30,32,48],"d":46,"cls":31,"moves":101,"drawMoves":50,"lossMoves":51,"taken":[4,6]},{"k":6,"A":[3,21,22,23,25,43],"d":5,"cls":32,"moves":83,"drawMoves":43,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,21,23,25,33,43],"d":5,"cls":32,"moves":83,"drawMoves":43,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[8,18,26,28,30,48],"d":46,"cls":32,"moves":83,"drawMoves":43,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[8,26,28,29,30,48],"d":46,"cls":32,"moves":83,"drawMoves":43,"lossMoves":40,"taken":[4,6]},{"k":6,"A":[3,21,23,24,37,43],"d":41,"cls":33,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[8,14,26,28,30,38],"d":10,"cls":33,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[8,14,27,28,30,48],"d":10,"cls":33,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":6,"A":[13,21,23,25,37,43],"d":41,"cls":33,"moves":86,"drawMoves":61,"lossMoves":25,"taken":[4,6]},{"k":7,"A":[3,11,18,25,34,37,43],"d":45,"cls":0,"moves":113,"drawMoves":68,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[3,12,21,25,29,37,44],"d":1,"cls":0,"moves":113,"drawMoves":68,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[7,14,22,26,30,39,48],"d":50,"cls":0,"moves":113,"drawMoves":68,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[8,14,17,26,33,40,48],"d":6,"cls":0,"moves":113,"drawMoves":68,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[3,12,21,24,25,28,42],"d":45,"cls":1,"moves":108,"drawMoves":56,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[3,13,25,28,31,34,43],"d":1,"cls":1,"moves":108,"drawMoves":56,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[8,17,20,23,26,38,48],"d":50,"cls":1,"moves":108,"drawMoves":56,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[9,23,26,27,30,39,48],"d":6,"cls":1,"moves":108,"drawMoves":56,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[3,18,21,24,33,37,43],"d":1,"cls":2,"moves":115,"drawMoves":57,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[8,14,18,27,30,33,48],"d":50,"cls":2,"moves":115,"drawMoves":57,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[8,14,22,26,29,30,38],"d":6,"cls":2,"moves":115,"drawMoves":57,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[13,21,22,25,29,37,43],"d":45,"cls":2,"moves":115,"drawMoves":57,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[3,11,18,19,25,33,43],"d":45,"cls":3,"moves":114,"drawMoves":53,"lossMoves":61,"taken":[5,7]},{"k":7,"A":[3,19,21,22,25,29,44],"d":1,"cls":3,"moves":114,"drawMoves":53,"lossMoves":61,"taken":[5,7]},{"k":7,"A":[7,22,26,29,30,32,48],"d":50,"cls":3,"moves":114,"drawMoves":53,"lossMoves":61,"taken":[5,7]},{"k":7,"A":[8,18,26,32,33,40,48],"d":6,"cls":3,"moves":114,"drawMoves":53,"lossMoves":61,"taken":[5,7]},{"k":7,"A":[3,19,21,22,33,40,43],"d":1,"cls":4,"moves":112,"drawMoves":66,"lossMoves":46,"taken":[5,7]},{"k":7,"A":[7,19,21,22,25,33,43],"d":45,"cls":4,"moves":112,"drawMoves":66,"lossMoves":46,"taken":[5,7]},{"k":7,"A":[8,11,18,29,30,32,48],"d":50,"cls":4,"moves":112,"drawMoves":66,"lossMoves":46,"taken":[5,7]},{"k":7,"A":[8,18,26,29,30,32,44],"d":6,"cls":4,"moves":112,"drawMoves":66,"lossMoves":46,"taken":[5,7]},{"k":7,"A":[3,7,13,25,28,31,43],"d":45,"cls":5,"moves":116,"drawMoves":57,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[3,21,24,25,28,40,42],"d":1,"cls":5,"moves":116,"drawMoves":57,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[8,20,23,26,38,44,48],"d":6,"cls":5,"moves":116,"drawMoves":57,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[9,11,23,26,27,30,48],"d":50,"cls":5,"moves":116,"drawMoves":57,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[3,12,15,24,28,31,43],"d":45,"cls":6,"moves":119,"drawMoves":66,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[4,13,21,25,28,34,42],"d":1,"cls":6,"moves":119,"drawMoves":66,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[8,20,23,27,36,39,48],"d":6,"cls":6,"moves":119,"drawMoves":66,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[9,17,23,26,30,38,47],"d":50,"cls":6,"moves":119,"drawMoves":66,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[4,12,14,24,38,39,40],"d":49,"cls":7,"moves":103,"drawMoves":73,"lossMoves":30,"taken":[5,7]},{"k":7,"A":[7,13,14,15,17,27,34],"d":16,"cls":7,"moves":103,"drawMoves":73,"lossMoves":30,"taken":[5,7]},{"k":7,"A":[11,12,13,27,37,39,47],"d":2,"cls":7,"moves":103,"drawMoves":73,"lossMoves":30,"taken":[5,7]},{"k":7,"A":[17,24,34,36,37,38,44],"d":35,"cls":7,"moves":103,"drawMoves":73,"lossMoves":30,"taken":[5,7]},{"k":7,"A":[2,12,14,22,37,38,39],"d":48,"cls":8,"moves":105,"drawMoves":74,"lossMoves":31,"taken":[5,7]},{"k":7,"A":[12,13,14,29,37,39,49],"d":3,"cls":8,"moves":105,"drawMoves":74,"lossMoves":31,"taken":[5,7]},{"k":7,"A":[14,16,17,18,24,34,37],"d":25,"cls":8,"moves":105,"drawMoves":74,"lossMoves":31,"taken":[5,7]},{"k":7,"A":[14,17,27,33,34,35,37],"d":26,"cls":8,"moves":105,"drawMoves":74,"lossMoves":31,"taken":[5,7]},{"k":7,"A":[9,17,23,24,28,37,39],"d":26,"cls":9,"moves":99,"drawMoves":67,"lossMoves":32,"taken":[5,7]},{"k":7,"A":[12,14,23,27,28,34,42],"d":25,"cls":9,"moves":99,"drawMoves":67,"lossMoves":32,"taken":[5,7]},{"k":7,"A":[12,14,23,28,31,34,38],"d":3,"cls":9,"moves":99,"drawMoves":67,"lossMoves":32,"taken":[5,7]},{"k":7,"A":[13,17,20,23,28,37,39],"d":48,"cls":9,"moves":99,"drawMoves":67,"lossMoves":32,"taken":[5,7]},{"k":7,"A":[2,13,21,25,28,29,43],"d":5,"cls":10,"moves":115,"drawMoves":61,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[3,18,21,24,28,35,43],"d":5,"cls":10,"moves":115,"drawMoves":61,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[8,16,23,27,30,33,48],"d":46,"cls":10,"moves":115,"drawMoves":61,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[8,22,23,26,30,38,49],"d":46,"cls":10,"moves":115,"drawMoves":61,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[2,18,21,25,33,37,43],"d":5,"cls":11,"moves":122,"drawMoves":66,"lossMoves":56,"taken":[5,7]},{"k":7,"A":[3,21,22,29,35,37,43],"d":5,"cls":11,"moves":122,"drawMoves":66,"lossMoves":56,"taken":[5,7]},{"k":7,"A":[8,14,16,22,29,30,48],"d":46,"cls":11,"moves":122,"drawMoves":66,"lossMoves":56,"taken":[5,7]},{"k":7,"A":[8,14,18,26,30,33,49],"d":46,"cls":11,"moves":122,"drawMoves":66,"lossMoves":56,"taken":[5,7]},{"k":7,"A":[3,7,13,21,25,28,42],"d":5,"cls":12,"moves":122,"drawMoves":70,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[3,24,25,28,31,40,43],"d":5,"cls":12,"moves":122,"drawMoves":70,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[8,11,20,23,26,27,48],"d":46,"cls":12,"moves":122,"drawMoves":70,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[9,23,26,30,38,44,48],"d":46,"cls":12,"moves":122,"drawMoves":70,"lossMoves":52,"taken":[5,7]},{"k":7,"A":[3,7,13,25,28,31,43],"d":5,"cls":13,"moves":116,"drawMoves":71,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[3,21,24,25,28,40,42],"d":5,"cls":13,"moves":116,"drawMoves":71,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[8,20,23,26,38,44,48],"d":46,"cls":13,"moves":116,"drawMoves":71,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[9,11,23,26,27,30,48],"d":46,"cls":13,"moves":116,"drawMoves":71,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[3,11,12,24,25,37,43],"d":5,"cls":14,"moves":110,"drawMoves":56,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[3,13,21,25,34,37,44],"d":5,"cls":14,"moves":110,"drawMoves":56,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[7,14,17,26,30,38,48],"d":46,"cls":14,"moves":110,"drawMoves":56,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[8,14,26,27,39,40,48],"d":46,"cls":14,"moves":110,"drawMoves":56,"lossMoves":54,"taken":[5,7]},{"k":7,"A":[3,11,13,25,29,37,43],"d":5,"cls":15,"moves":117,"drawMoves":57,"lossMoves":60,"taken":[5,7]},{"k":7,"A":[3,18,21,24,25,37,44],"d":5,"cls":15,"moves":117,"drawMoves":57,"lossMoves":60,"taken":[5,7]},{"k":7,"A":[7,14,26,27,30,33,48],"d":46,"cls":15,"moves":117,"drawMoves":57,"lossMoves":60,"taken":[5,7]},{"k":7,"A":[8,14,22,26,38,40,48],"d":46,"cls":15,"moves":117,"drawMoves":57,"lossMoves":60,"taken":[5,7]},{"k":7,"A":[3,11,18,24,25,37,43],"d":5,"cls":16,"moves":122,"drawMoves":59,"lossMoves":63,"taken":[5,7]},{"k":7,"A":[3,13,21,25,29,37,44],"d":5,"cls":16,"moves":122,"drawMoves":59,"lossMoves":63,"taken":[5,7]},{"k":7,"A":[7,14,22,26,30,38,48],"d":46,"cls":16,"moves":122,"drawMoves":59,"lossMoves":63,"taken":[5,7]},{"k":7,"A":[8,14,26,27,33,40,48],"d":46,"cls":16,"moves":122,"drawMoves":59,"lossMoves":63,"taken":[5,7]},{"k":7,"A":[3,11,24,25,29,37,43],"d":5,"cls":17,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[3,13,18,21,25,37,44],"d":5,"cls":17,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[7,14,26,30,33,38,48],"d":46,"cls":17,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[8,14,22,26,27,40,48],"d":46,"cls":17,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[3,12,24,25,28,31,43],"d":5,"cls":18,"moves":119,"drawMoves":53,"lossMoves":66,"taken":[5,7]},{"k":7,"A":[3,13,21,25,28,34,42],"d":5,"cls":18,"moves":119,"drawMoves":53,"lossMoves":66,"taken":[5,7]},{"k":7,"A":[8,20,23,26,27,39,48],"d":46,"cls":18,"moves":119,"drawMoves":53,"lossMoves":66,"taken":[5,7]},{"k":7,"A":[9,17,23,26,30,38,48],"d":46,"cls":18,"moves":119,"drawMoves":53,"lossMoves":66,"taken":[5,7]},{"k":7,"A":[3,13,21,22,29,37,43],"d":5,"cls":19,"moves":114,"drawMoves":61,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[8,14,18,26,27,30,33],"d":46,"cls":19,"moves":114,"drawMoves":61,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[8,14,22,29,30,38,48],"d":46,"cls":19,"moves":114,"drawMoves":61,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[18,21,24,25,33,37,43],"d":5,"cls":19,"moves":114,"drawMoves":61,"lossMoves":53,"taken":[5,7]},{"k":7,"A":[3,13,21,23,25,33,37],"d":5,"cls":20,"moves":104,"drawMoves":59,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[3,22,23,24,25,37,43],"d":5,"cls":20,"moves":104,"drawMoves":59,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[8,14,26,27,28,29,48],"d":46,"cls":20,"moves":104,"drawMoves":59,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[14,18,26,28,30,38,48],"d":46,"cls":20,"moves":104,"drawMoves":59,"lossMoves":45,"taken":[5,7]},{"k":7,"A":[3,13,21,23,25,33,43],"d":5,"cls":21,"moves":98,"drawMoves":50,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[3,21,22,23,24,25,43],"d":5,"cls":21,"moves":98,"drawMoves":50,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[8,18,26,28,30,38,48],"d":46,"cls":21,"moves":98,"drawMoves":50,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[8,26,27,28,29,30,48],"d":46,"cls":21,"moves":98,"drawMoves":50,"lossMoves":48,"taken":[5,7]},{"k":7,"A":[3,13,21,23,25,37,43],"d":5,"cls":22,"moves":94,"drawMoves":55,"lossMoves":39,"taken":[5,7]},{"k":7,"A":[3,21,23,24,25,37,43],"d":5,"cls":22,"moves":94,"drawMoves":55,"lossMoves":39,"taken":[5,7]},{"k":7,"A":[8,14,26,27,28,30,48],"d":46,"cls":22,"moves":94,"drawMoves":55,"lossMoves":39,"taken":[5,7]},{"k":7,"A":[8,14,26,28,30,38,48],"d":46,"cls":22,"moves":94,"drawMoves":55,"lossMoves":39,"taken":[5,7]},{"k":7,"A":[3,13,21,24,25,28,43],"d":5,"cls":23,"moves":102,"drawMoves":47,"lossMoves":55,"taken":[5,7]},{"k":7,"A":[8,23,26,27,30,38,48],"d":46,"cls":23,"moves":102,"drawMoves":47,"lossMoves":55,"taken":[5,7]},{"k":7,"A":[3,13,21,24,28,40,43],"d":5,"cls":24,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[5,7]},{"k":7,"A":[7,13,21,24,25,28,43],"d":5,"cls":24,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[5,7]},{"k":7,"A":[8,11,23,27,30,38,48],"d":46,"cls":24,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[5,7]},{"k":7,"A":[8,23,26,27,30,38,44],"d":46,"cls":24,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[5,7]},{"k":7,"A":[3,13,21,25,28,29,43],"d":5,"cls":25,"moves":111,"drawMoves":52,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[3,18,21,24,25,28,43],"d":5,"cls":25,"moves":111,"drawMoves":52,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[8,22,23,26,30,38,48],"d":46,"cls":25,"moves":111,"drawMoves":52,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[8,23,26,27,30,33,48],"d":46,"cls":25,"moves":111,"drawMoves":52,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[3,13,21,25,29,37,43],"d":5,"cls":26,"moves":112,"drawMoves":53,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[3,18,21,24,25,37,43],"d":5,"cls":26,"moves":112,"drawMoves":53,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[8,14,22,26,30,38,48],"d":46,"cls":26,"moves":112,"drawMoves":53,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[8,14,26,27,30,33,48],"d":46,"cls":26,"moves":112,"drawMoves":53,"lossMoves":59,"taken":[5,7]},{"k":7,"A":[3,13,21,29,33,37,43],"d":5,"cls":27,"moves":112,"drawMoves":54,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[8,14,18,22,30,38,48],"d":46,"cls":27,"moves":112,"drawMoves":54,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[8,14,26,27,29,30,33],"d":46,"cls":27,"moves":112,"drawMoves":54,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[18,21,22,24,25,37,43],"d":5,"cls":27,"moves":112,"drawMoves":54,"lossMoves":58,"taken":[5,7]},{"k":7,"A":[3,18,19,21,25,33,43],"d":5,"cls":28,"moves":111,"drawMoves":49,"lossMoves":62,"taken":[5,7]},{"k":7,"A":[3,19,21,22,25,29,43],"d":5,"cls":28,"moves":111,"drawMoves":49,"lossMoves":62,"taken":[5,7]},{"k":7,"A":[8,18,26,30,32,33,48],"d":46,"cls":28,"moves":111,"drawMoves":49,"lossMoves":62,"taken":[5,7]},{"k":7,"A":[8,22,26,29,30,32,48],"d":46,"cls":28,"moves":111,"drawMoves":49,"lossMoves":62,"taken":[5,7]},{"k":7,"A":[3,18,19,25,33,37,43],"d":5,"cls":29,"moves":115,"drawMoves":58,"lossMoves":57,"taken":[5,7]},{"k":7,"A":[3,19,21,22,25,29,37],"d":5,"cls":29,"moves":115,"drawMoves":58,"lossMoves":57,"taken":[5,7]},{"k":7,"A":[8,14,18,26,32,33,48],"d":46,"cls":29,"moves":115,"drawMoves":58,"lossMoves":57,"taken":[5,7]},{"k":7,"A":[14,22,26,29,30,32,48],"d":46,"cls":29,"moves":115,"drawMoves":58,"lossMoves":57,"taken":[5,7]},{"k":7,"A":[3,18,21,25,33,37,43],"d":5,"cls":30,"moves":114,"drawMoves":50,"lossMoves":64,"taken":[5,7]},{"k":7,"A":[3,21,22,25,29,37,43],"d":5,"cls":30,"moves":114,"drawMoves":50,"lossMoves":64,"taken":[5,7]},{"k":7,"A":[8,14,18,26,30,33,48],"d":46,"cls":30,"moves":114,"drawMoves":50,"lossMoves":64,"taken":[5,7]},{"k":7,"A":[8,14,22,26,29,30,48],"d":46,"cls":30,"moves":114,"drawMoves":50,"lossMoves":64,"taken":[5,7]},{"k":8,"A":[3,7,13,21,25,28,34,42],"d":45,"cls":0,"moves":133,"drawMoves":72,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[3,12,24,25,28,31,40,43],"d":1,"cls":0,"moves":133,"drawMoves":72,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[8,11,20,23,26,27,39,48],"d":50,"cls":0,"moves":133,"drawMoves":72,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[9,17,23,26,30,38,44,48],"d":6,"cls":0,"moves":133,"drawMoves":72,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[3,13,21,23,24,33,37,43],"d":1,"cls":1,"moves":106,"drawMoves":62,"lossMoves":44,"taken":[6,8]},{"k":8,"A":[8,14,18,27,28,30,38,48],"d":50,"cls":1,"moves":106,"drawMoves":62,"lossMoves":44,"taken":[6,8]},{"k":8,"A":[8,14,26,27,28,29,30,38],"d":6,"cls":1,"moves":106,"drawMoves":62,"lossMoves":44,"taken":[6,8]},{"k":8,"A":[13,21,22,23,24,25,37,43],"d":45,"cls":1,"moves":106,"drawMoves":62,"lossMoves":44,"taken":[6,8]},{"k":8,"A":[3,7,13,21,25,28,39,42],"d":45,"cls":2,"moves":131,"drawMoves":64,"lossMoves":67,"taken":[6,8]},{"k":8,"A":[3,17,24,25,28,31,40,43],"d":1,"cls":2,"moves":131,"drawMoves":64,"lossMoves":67,"taken":[6,8]},{"k":8,"A":[8,11,20,23,26,27,34,48],"d":50,"cls":2,"moves":131,"drawMoves":64,"lossMoves":67,"taken":[6,8]},{"k":8,"A":[9,12,23,26,30,38,44,48],"d":6,"cls":2,"moves":131,"drawMoves":64,"lossMoves":67,"taken":[6,8]},{"k":8,"A":[3,11,18,19,25,33,37,43],"d":45,"cls":3,"moves":128,"drawMoves":60,"lossMoves":68,"taken":[6,8]},{"k":8,"A":[3,19,21,22,25,29,37,44],"d":1,"cls":3,"moves":128,"drawMoves":60,"lossMoves":68,"taken":[6,8]},{"k":8,"A":[7,14,22,26,29,30,32,48],"d":50,"cls":3,"moves":128,"drawMoves":60,"lossMoves":68,"taken":[6,8]},{"k":8,"A":[8,14,18,26,32,33,40,48],"d":6,"cls":3,"moves":128,"drawMoves":60,"lossMoves":68,"taken":[6,8]},{"k":8,"A":[2,21,22,24,25,29,37,43],"d":5,"cls":4,"moves":120,"drawMoves":63,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[3,13,18,21,33,35,37,43],"d":5,"cls":4,"moves":120,"drawMoves":63,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[8,14,16,18,30,33,38,48],"d":46,"cls":4,"moves":120,"drawMoves":63,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[8,14,22,26,27,29,30,49],"d":46,"cls":4,"moves":120,"drawMoves":63,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[2,21,22,24,25,34,37,43],"d":5,"cls":5,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[6,8]},{"k":8,"A":[3,12,13,21,33,35,37,43],"d":5,"cls":5,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[6,8]},{"k":8,"A":[8,14,16,18,30,38,39,48],"d":46,"cls":5,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[6,8]},{"k":8,"A":[8,14,17,26,27,29,30,49],"d":46,"cls":5,"moves":114,"drawMoves":66,"lossMoves":48,"taken":[6,8]},{"k":8,"A":[3,7,13,14,21,25,33,43],"d":5,"cls":6,"moves":114,"drawMoves":57,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[3,14,21,22,24,25,40,43],"d":5,"cls":6,"moves":114,"drawMoves":57,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[8,11,26,27,29,30,37,48],"d":46,"cls":6,"moves":114,"drawMoves":57,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[8,18,26,30,37,38,44,48],"d":46,"cls":6,"moves":114,"drawMoves":57,"lossMoves":57,"taken":[6,8]},{"k":8,"A":[3,7,13,21,25,28,33,43],"d":5,"cls":7,"moves":120,"drawMoves":69,"lossMoves":51,"taken":[6,8]},{"k":8,"A":[3,21,22,24,25,28,40,43],"d":5,"cls":7,"moves":120,"drawMoves":69,"lossMoves":51,"taken":[6,8]},{"k":8,"A":[8,11,23,26,27,29,30,48],"d":46,"cls":7,"moves":120,"drawMoves":69,"lossMoves":51,"taken":[6,8]},{"k":8,"A":[8,18,23,26,30,38,44,48],"d":46,"cls":7,"moves":120,"drawMoves":69,"lossMoves":51,"taken":[6,8]},{"k":8,"A":[3,11,18,24,25,33,37,43],"d":5,"cls":8,"moves":126,"drawMoves":56,"lossMoves":70,"taken":[6,8]},{"k":8,"A":[3,13,21,22,25,29,37,44],"d":5,"cls":8,"moves":126,"drawMoves":56,"lossMoves":70,"taken":[6,8]},{"k":8,"A":[7,14,22,26,29,30,38,48],"d":46,"cls":8,"moves":126,"drawMoves":56,"lossMoves":70,"taken":[6,8]},{"k":8,"A":[8,14,18,26,27,33,40,48],"d":46,"cls":8,"moves":126,"drawMoves":56,"lossMoves":70,"taken":[6,8]},{"k":8,"A":[3,11,22,24,25,29,37,43],"d":5,"cls":9,"moves":125,"drawMoves":59,"lossMoves":66,"taken":[6,8]},{"k":8,"A":[3,13,18,21,25,33,37,44],"d":5,"cls":9,"moves":125,"drawMoves":59,"lossMoves":66,"taken":[6,8]},{"k":8,"A":[7,14,18,26,30,33,38,48],"d":46,"cls":9,"moves":125,"drawMoves":59,"lossMoves":66,"taken":[6,8]},{"k":8,"A":[8,14,22,26,27,29,40,48],"d":46,"cls":9,"moves":125,"drawMoves":59,"lossMoves":66,"taken":[6,8]},{"k":8,"A":[3,12,13,21,25,33,37,43],"d":5,"cls":10,"moves":115,"drawMoves":56,"lossMoves":59,"taken":[6,8]},{"k":8,"A":[3,21,22,24,25,34,37,43],"d":5,"cls":10,"moves":115,"drawMoves":56,"lossMoves":59,"taken":[6,8]},{"k":8,"A":[8,14,17,26,27,29,30,48],"d":46,"cls":10,"moves":115,"drawMoves":56,"lossMoves":59,"taken":[6,8]},{"k":8,"A":[8,14,18,26,30,38,39,48],"d":46,"cls":10,"moves":115,"drawMoves":56,"lossMoves":59,"taken":[6,8]},{"k":8,"A":[3,12,21,22,24,25,37,43],"d":5,"cls":11,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[3,13,21,25,33,34,37,43],"d":5,"cls":11,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[8,14,17,18,26,30,38,48],"d":46,"cls":11,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[8,14,26,27,29,30,39,48],"d":46,"cls":11,"moves":115,"drawMoves":60,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[3,12,21,22,25,33,37,43],"d":5,"cls":12,"moves":109,"drawMoves":69,"lossMoves":40,"taken":[6,8]},{"k":8,"A":[3,21,22,25,33,34,37,43],"d":5,"cls":12,"moves":109,"drawMoves":69,"lossMoves":40,"taken":[6,8]},{"k":8,"A":[8,14,17,18,26,29,30,48],"d":46,"cls":12,"moves":109,"drawMoves":69,"lossMoves":40,"taken":[6,8]},{"k":8,"A":[8,14,18,26,29,30,39,48],"d":46,"cls":12,"moves":109,"drawMoves":69,"lossMoves":40,"taken":[6,8]},{"k":8,"A":[3,13,14,21,29,33,37,43],"d":5,"cls":13,"moves":118,"drawMoves":63,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[8,14,18,22,30,37,38,48],"d":46,"cls":13,"moves":118,"drawMoves":63,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[8,14,26,27,29,30,33,37],"d":46,"cls":13,"moves":118,"drawMoves":63,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[14,18,21,22,24,25,37,43],"d":5,"cls":13,"moves":118,"drawMoves":63,"lossMoves":55,"taken":[6,8]},{"k":8,"A":[3,13,18,21,25,33,37,43],"d":5,"cls":14,"moves":121,"drawMoves":60,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[3,21,22,24,25,29,37,43],"d":5,"cls":14,"moves":121,"drawMoves":60,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[8,14,18,26,30,33,38,48],"d":46,"cls":14,"moves":121,"drawMoves":60,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[8,14,22,26,27,29,30,48],"d":46,"cls":14,"moves":121,"drawMoves":60,"lossMoves":61,"taken":[6,8]},{"k":8,"A":[3,13,18,21,28,34,38,44],"d":5,"cls":15,"moves":114,"drawMoves":65,"lossMoves":49,"taken":[6,8]},{"k":8,"A":[7,13,17,23,30,33,38,48],"d":46,"cls":15,"moves":114,"drawMoves":65,"lossMoves":49,"taken":[6,8]},{"k":8,"A":[8,22,23,24,26,27,39,40],"d":46,"cls":15,"moves":114,"drawMoves":65,"lossMoves":49,"taken":[6,8]},{"k":8,"A":[11,12,24,25,27,28,29,43],"d":5,"cls":15,"moves":114,"drawMoves":65,"lossMoves":49,"taken":[6,8]},{"k":8,"A":[3,13,21,22,25,29,37,43],"d":5,"cls":16,"moves":122,"drawMoves":57,"lossMoves":65,"taken":[6,8]},{"k":8,"A":[3,18,21,24,25,33,37,43],"d":5,"cls":16,"moves":122,"drawMoves":57,"lossMoves":65,"taken":[6,8]},{"k":8,"A":[8,14,18,26,27,30,33,48],"d":46,"cls":16,"moves":122,"drawMoves":57,"lossMoves":65,"taken":[6,8]},{"k":8,"A":[8,14,22,26,29,30,38,48],"d":46,"cls":16,"moves":122,"drawMoves":57,"lossMoves":65,"taken":[6,8]},{"k":8,"A":[3,13,21,25,29,33,37,43],"d":5,"cls":17,"moves":121,"drawMoves":58,"lossMoves":63,"taken":[6,8]},{"k":8,"A":[3,18,21,22,24,25,37,43],"d":5,"cls":17,"moves":121,"drawMoves":58,"lossMoves":63,"taken":[6,8]},{"k":8,"A":[8,14,18,22,26,30,38,48],"d":46,"cls":17,"moves":121,"drawMoves":58,"lossMoves":63,"taken":[6,8]},{"k":8,"A":[8,14,26,27,29,30,33,48],"d":46,"cls":17,"moves":121,"drawMoves":58,"lossMoves":63,"taken":[6,8]},{"k":8,"A":[3,13,21,22,25,29,37,43],"d":41,"cls":18,"moves":121,"drawMoves":45,"lossMoves":76,"taken":[6,8]},{"k":8,"A":[3,18,21,24,25,33,37,43],"d":41,"cls":18,"moves":121,"drawMoves":45,"lossMoves":76,"taken":[6,8]},{"k":8,"A":[8,14,18,26,27,30,33,48],"d":10,"cls":18,"moves":121,"drawMoves":45,"lossMoves":76,"taken":[6,8]},{"k":8,"A":[8,14,22,26,29,30,38,48],"d":10,"cls":18,"moves":121,"drawMoves":45,"lossMoves":76,"taken":[6,8]}],"heat":[{"win":18105,"total":18424,"max":19,"mean":10.85},{"win":18343,"total":18424,"max":19,"mean":6.98},{"win":18381,"total":18424,"max":19,"mean":6.2},{"win":18374,"total":18424,"max":19,"mean":7.86},{"win":17963,"total":18424,"max":19,"mean":12.03},{"win":18105,"total":18424,"max":19,"mean":10.85},{"win":18424,"total":18424,"max":17,"mean":6.29},{"win":18423,"total":18424,"max":17,"mean":4.76},{"win":18424,"total":18424,"max":17,"mean":5.18},{"win":18346,"total":18424,"max":19,"mean":8.88},{"win":18424,"total":18424,"max":17,"mean":6.29},{"win":18424,"total":18424,"max":17,"mean":4.56},{"win":18424,"total":18424,"max":15,"mean":3.65},{"win":18424,"total":18424,"max":17,"mean":5.28},{"win":18374,"total":18424,"max":19,"mean":7.86},{"win":18343,"total":18424,"max":19,"mean":6.98},{"win":18424,"total":18424,"max":17,"mean":4.56},{"win":18424,"total":18424,"max":17,"mean":4.06},{"win":18424,"total":18424,"max":17,"mean":4.95},{"win":18424,"total":18424,"max":17,"mean":5.18},{"win":18423,"total":18424,"max":17,"mean":4.76},{"win":18424,"total":18424,"max":17,"mean":4.06},{"win":18424,"total":18424,"max":17,"mean":5.02},{"win":18424,"total":18424,"max":15,"mean":3.65},{"win":18381,"total":18424,"max":19,"mean":6.2},{"win":18381,"total":18424,"max":19,"mean":6.2},{"win":18424,"total":18424,"max":15,"mean":3.65},{"win":18424,"total":18424,"max":17,"mean":5.02},{"win":18424,"total":18424,"max":17,"mean":4.06},{"win":18423,"total":18424,"max":17,"mean":4.76},{"win":18424,"total":18424,"max":17,"mean":5.18},{"win":18424,"total":18424,"max":17,"mean":4.95},{"win":18424,"total":18424,"max":17,"mean":4.06},{"win":18424,"total":18424,"max":17,"mean":4.56},{"win":18343,"total":18424,"max":19,"mean":6.98},{"win":18374,"total":18424,"max":19,"mean":7.86},{"win":18424,"total":18424,"max":17,"mean":5.28},{"win":18424,"total":18424,"max":15,"mean":3.65},{"win":18424,"total":18424,"max":17,"mean":4.56},{"win":18424,"total":18424,"max":17,"mean":6.29},{"win":18346,"total":18424,"max":19,"mean":8.88},{"win":18424,"total":18424,"max":17,"mean":5.18},{"win":18423,"total":18424,"max":17,"mean":4.76},{"win":18424,"total":18424,"max":17,"mean":6.29},{"win":18105,"total":18424,"max":19,"mean":10.85},{"win":17963,"total":18424,"max":19,"mean":12.03},{"win":18374,"total":18424,"max":19,"mean":7.86},{"win":18381,"total":18424,"max":19,"mean":6.2},{"win":18343,"total":18424,"max":19,"mean":6.98},{"win":18105,"total":18424,"max":19,"mean":10.85}],"hist":[[1,327508],[3,129478],[5,67962],[7,29106],[9,50676],[11,99872],[13,137580],[15,71920],[17,3836],[19,208]],"histDef":[[2,9316],[4,10052],[6,3634],[8,8180],[10,27618],[12,101950],[14,208094],[16,177990],[18,21596],[20,940]],"lines34":[{"orbit":1,"kind":"quickest","count":1276,"base":{"A":[1,8,44],"d":6,"side":0},"add":9,"win":3,"pos":[{"A":[1,8,9,44],"d":6,"side":0},{"A":[1,9,26,44],"d":6,"side":1},{"A":[1,44],"d":4,"side":0},{"A":[5,44],"d":0,"side":1}]},{"orbit":1,"kind":"slowest","count":1276,"base":{"A":[36,39,49],"d":6,"side":0},"add":8,"win":3,"pos":[{"A":[8,36,39,49],"d":6,"side":0},{"A":[8,31,39,49],"d":6,"side":1},{"A":[49],"d":40,"side":0},{"A":[35],"d":0,"side":1}]},{"orbit":2,"kind":"quickest","count":324,"base":{"A":[1,7,27],"d":16,"side":0},"add":36,"win":1,"pos":[{"A":[1,7,27,36],"d":16,"side":0},{"A":[1,6,7,27],"d":0,"side":1}]},{"orbit":2,"kind":"slowest","count":324,"base":{"A":[27,40,50],"d":49,"side":0},"add":1,"win":3,"pos":[{"A":[1,27,40,50],"d":49,"side":0},{"A":[1,32,40,50],"d":49,"side":1},{"A":[1,50],"d":31,"side":0},{"A":[41,50],"d":0,"side":1}]},{"orbit":3,"kind":"quickest","count":172,"base":{"A":[1,12,42],"d":26,"side":0},"add":6,"win":1,"pos":[{"A":[1,6,12,42],"d":26,"side":0},{"A":[1,12,36,42],"d":0,"side":1}]},{"orbit":3,"kind":"slowest","count":172,"base":{"A":[31,34,47],"d":48,"side":0},"add":1,"win":3,"pos":[{"A":[1,31,34,47],"d":48,"side":0},{"A":[1,22,34,47],"d":48,"side":1},{"A":[1,47],"d":21,"side":0},{"A":[31,47],"d":0,"side":1}]},{"orbit":4,"kind":"quickest","count":200,"base":{"A":[1,12,42],"d":15,"side":0},"add":35,"win":1,"pos":[{"A":[1,12,35,42],"d":15,"side":0},{"A":[1,5,12,42],"d":0,"side":1}]},{"orbit":4,"kind":"slowest","count":200,"base":{"A":[27,29,48],"d":47,"side":0},"add":1,"win":3,"pos":[{"A":[1,27,29,48],"d":47,"side":0},{"A":[1,22,29,48],"d":47,"side":1},{"A":[1,48],"d":21,"side":0},{"A":[31,48],"d":0,"side":1}]},{"orbit":5,"kind":"quickest","count":922,"base":{"A":[1,3,25],"d":5,"side":0},"add":2,"win":3,"pos":[{"A":[1,2,3,25],"d":5,"side":0},{"A":[1,2,25,33],"d":5,"side":1},{"A":[1,2],"d":32,"side":0},{"A":[1,42],"d":0,"side":1}]},{"orbit":5,"kind":"slowest","count":922,"base":{"A":[16,43,49],"d":46,"side":0},"add":2,"win":5,"pos":[{"A":[2,16,43,49],"d":46,"side":0},{"A":[2,6,43,49],"d":46,"side":1},{"A":[2,6,43],"d":50,"side":0},{"A":[2,6,39],"d":50,"side":1},{"A":[2,6],"d":33,"side":0},{"A":[2,39],"d":0,"side":1}]},{"orbit":8,"kind":"quickest","count":4,"base":{"A":[3,21,38],"d":8,"side":0},"add":6,"win":1,"pos":[{"A":[3,6,21,38],"d":8,"side":0},{"A":[3,9,21,38],"d":0,"side":1}]},{"orbit":10,"kind":"quickest","count":156,"base":{"A":[1,7,40],"d":10,"side":0},"add":19,"win":1,"pos":[{"A":[1,7,19,40],"d":10,"side":0},{"A":[1,5,7,40],"d":0,"side":1}]},{"orbit":10,"kind":"slowest","count":156,"base":{"A":[21,43,46],"d":41,"side":0},"add":1,"win":3,"pos":[{"A":[1,21,43,46],"d":41,"side":0},{"A":[1,24,43,46],"d":41,"side":1},{"A":[1,46],"d":14,"side":0},{"A":[1,10],"d":0,"side":1}]}],"lines45":[{"orbit":1,"count":220,"base":{"A":[3,7,33,43],"d":45,"side":0},"add":1,"win":3,"pos":[{"A":[1,3,7,33,43],"d":45,"side":0},{"A":[1,7,9,33,43],"d":45,"side":1},{"A":[1,7],"d":3,"side":0},{"A":[4,7],"d":0,"side":1}]},{"orbit":1,"count":220,"base":{"A":[29,30,37,48],"d":50,"side":0},"add":42,"win":9,"pos":[{"A":[29,30,37,42,48],"d":50,"side":0},{"A":[29,30,38,42,48],"d":50,"side":1},{"A":[38,42,48],"d":33,"side":0},{"A":[38,42,46],"d":33,"side":1},{"A":[38,42,46],"d":11,"side":0},{"A":[38,44,46],"d":11,"side":1},{"A":[38,46],"d":50,"side":0},{"A":[20,46],"d":50,"side":1},{"A":[46],"d":10,"side":0},{"A":[5],"d":0,"side":1}]},{"orbit":2,"count":56,"base":{"A":[4,7,27,29],"d":16,"side":0},"add":36,"win":1,"pos":[{"A":[4,7,27,29,36],"d":16,"side":0},{"A":[4,6,7,27,29],"d":0,"side":1}]},{"orbit":2,"count":56,"base":{"A":[22,24,44,47],"d":35,"side":0},"add":40,"win":9,"pos":[{"A":[22,24,40,44,47],"d":35,"side":0},{"A":[18,24,40,44,47],"d":35,"side":1},{"A":[18,40,44,47],"d":19,"side":0},{"A":[18,40,44,46],"d":19,"side":1},{"A":[18,40,44,46],"d":5,"side":0},{"A":[18,44,45,46],"d":5,"side":1},{"A":[18,44,45,46],"d":41,"side":0},{"A":[18,29,44,46],"d":41,"side":1},{"A":[18,46],"d":23,"side":0},{"A":[18,19],"d":0,"side":1}]},{"orbit":3,"count":124,"base":{"A":[7,8,14,28],"d":26,"side":0},"add":6,"win":1,"pos":[{"A":[6,7,8,14,28],"d":26,"side":0},{"A":[7,8,14,28,36],"d":0,"side":1}]},{"orbit":3,"count":124,"base":{"A":[23,37,43,44],"d":25,"side":0},"add":28,"win":7,"pos":[{"A":[23,28,37,43,44],"d":25,"side":0},{"A":[23,28,43,44,48],"d":25,"side":1},{"A":[28,44,48],"d":49,"side":0},{"A":[28,40,48],"d":49,"side":1},{"A":[28,48],"d":35,"side":0},{"A":[32,48],"d":35,"side":1},{"A":[48],"d":31,"side":0},{"A":[26],"d":0,"side":1}]},{"orbit":4,"count":28,"base":{"A":[2,20,22,39],"d":36,"side":0},"add":6,"win":1,"pos":[{"A":[2,6,20,22,39],"d":36,"side":0},{"A":[2,20,22,39,46],"d":0,"side":1}]},{"orbit":4,"count":28,"base":{"A":[20,22,29,39],"d":36,"side":0},"add":38,"win":9,"pos":[{"A":[20,22,29,38,39],"d":36,"side":0},{"A":[11,20,29,38,39],"d":36,"side":1},{"A":[11,20,29,38,39],"d":46,"side":0},{"A":[20,29,38,39,41],"d":46,"side":1},{"A":[20,29,38,39,41],"d":36,"side":0},{"A":[9,29,38,39,41],"d":36,"side":1},{"A":[29,38,39,41],"d":4,"side":0},{"A":[34,38,39,41],"d":4,"side":1},{"A":[38,39,41],"d":44,"side":0},{"A":[38,39,45],"d":0,"side":1}]},{"orbit":5,"count":98,"base":{"A":[2,10,38,48],"d":46,"side":0},"add":1,"win":3,"pos":[{"A":[1,2,10,38,48],"d":46,"side":0},{"A":[1,2,9,38,48],"d":46,"side":1},{"A":[1,2],"d":4,"side":0},{"A":[1,5],"d":0,"side":1}]},{"orbit":5,"count":98,"base":{"A":[30,32,39,49],"d":46,"side":0},"add":44,"win":7,"pos":[{"A":[30,32,39,44,49],"d":46,"side":0},{"A":[26,32,39,44,49],"d":46,"side":1},{"A":[39,44,49],"d":43,"side":0},{"A":[30,44,49],"d":43,"side":1},{"A":[44,49],"d":25,"side":0},{"A":[22,49],"d":25,"side":1},{"A":[49],"d":21,"side":0},{"A":[16],"d":0,"side":1}]},{"orbit":10,"count":8,"base":{"A":[3,21,25,43],"d":41,"side":0},"add":5,"win":1,"pos":[{"A":[3,5,21,25,43],"d":41,"side":0},{"A":[3,21,25,43,46],"d":0,"side":1}]},{"orbit":10,"count":8,"base":{"A":[21,22,34,43],"d":41,"side":0},"add":44,"win":9,"pos":[{"A":[21,22,34,43,44],"d":41,"side":0},{"A":[16,22,34,43,44],"d":41,"side":1},{"A":[16,22,34,43,44],"d":37,"side":0},{"A":[22,34,43,44,46],"d":37,"side":1},{"A":[22,34,43,44,46],"d":41,"side":0},{"A":[18,34,43,44,46],"d":41,"side":1},{"A":[18,34,43,44,46],"d":36,"side":0},{"A":[18,30,43,44,46],"d":36,"side":1},{"A":[43,46],"d":49,"side":0},{"A":[43,50],"d":0,"side":1}]}],"presets":[{"title":"Longest win (19 plies), lone king in the centre","A":[2,18,43],"d":45,"side":0,"dist":19},{"title":"A long win with the lone king on the edge","A":[25,30,36],"d":50,"side":0,"dist":15},{"title":"A medium win (about 11 plies)","A":[11,29,38],"d":17,"side":0,"dist":11},{"title":"A short win (5 plies)","A":[1,4,23],"d":17,"side":0,"dist":5},{"title":"Lone king to move, lost in 18 plies","A":[8,29,48],"d":39,"side":1,"dist":18}],"counts":{"draw3":3054,"draw4":534}}[k]]));
+
+/* ---------- geometry and rules ---------- */
+const SQR=[],SQC=[],IDX=Array.from({length:10},()=>Array(10).fill(-1));
+{let n=0;for(let r=0;r<10;r++)for(let c=0;c<10;c++)if((r+c)&1){SQR[n]=r;SQC[n]=c;IDX[r][c]=n++}}
+const DIRS=[[-1,-1],[-1,1],[1,-1],[1,1],[-2,0],[2,0],[0,-2],[0,2]];
+const RAY=[];
+for(let s=0;s<50;s++){RAY[s]=DIRS.map(([dr,dc])=>{const a=[];let r=SQR[s]+dr,c=SQC[s]+dc;while(r>=0&&r<10&&c>=0&&c<10&&((r+c)&1)){a.push(IDX[r][c]);r+=dr;c+=dc}return a})}
+
+function mk(A,D,side){const b=new Uint8Array(50);for(const a of A)b[a-1]=1;for(const d of [].concat(D))if(d>0)b[d-1]=2;return{b,side}}
+function copy(p){return{b:p.b.slice(),side:p.side}}
+function count(p){let w=0,k=0;for(let i=0;i<50;i++){if(p.b[i]===1)w++;else if(p.b[i]===2)k++}return[w,k]}
+
+function genMoves(p){
+  const own=p.side===0?1:2,opp=3-own,caps=[];let best=0;
+  const rec=(work,at,taken,start)=>{
+    let found=false;
+    for(let d=0;d<8;d++){
+      const ray=RAY[at][d];let k=0;
+      while(k<ray.length&&work[ray[k]]===0)k++;
+      if(k>=ray.length||k===0)continue;
+      const over=ray[k];
+      if(work[over]!==opp||taken.includes(over))continue;
+      for(let j=k+1;j<ray.length&&work[ray[j]]===0;j++){found=true;rec(work,ray[j],taken.concat(over),start)}
+    }
+    if(!found&&taken.length>0){
+      if(taken.length>best){best=taken.length;caps.length=0}
+      if(taken.length===best)caps.push({from:start,to:at,taken:taken.slice().sort((a,b)=>a-b)});
+    }
+  };
+  for(let s=0;s<50;s++)if(p.b[s]===own){const w=p.b.slice();w[s]=0;rec(w,s,[],s)}
+  if(caps.length){const seen=new Set(),out=[];for(const m of caps){const k=m.from+"-"+m.to+"-"+m.taken.join(",");if(!seen.has(k)){seen.add(k);out.push(m)}}return out}
+  const out=[];
+  for(let s=0;s<50;s++)if(p.b[s]===own)for(let d=0;d<8;d++){const ray=RAY[s][d];for(let k=0;k<ray.length&&p.b[ray[k]]===0;k++)out.push({from:s,to:ray[k],taken:[]})}
+  return out;
+}
+function apply(p,m){const q=copy(p);const own=p.side===0?1:2;q.b[m.from]=0;for(const t of m.taken)q.b[t]=0;q.b[m.to]=own;q.side=1-p.side;return q}
+function moveStr(m){return (m.from+1)+(m.taken.length?"x":"-")+(m.to+1)}
+
+/* ---------- the exact table (blocks of 0..3 white kings, 1 black king) ---------- */
+const C=Array.from({length:51},()=>[1,0,0,0,0]);
+for(let n=1;n<=50;n++)for(let k=1;k<=4;k++)C[n][k]=C[n-1][k-1]+C[n-1][k];
+const BASE=[0];for(let a=0;a<=4;a++)BASE.push(BASE[a]+C[50][a]*102);
+let TAB=null,TAB2=null;
+const BASE2=[0];for(let a=0;a<=4;a++)BASE2.push(BASE2[a]+C[50][a]*1225*2);
+const HALF2=BASE2[5]/2;
+/* the 4 maps of the dark squares that keep the move rules: identity, 180° turn, and the two diagonal reflections */
+const SYM=[[],[],[],[]];
+for(let s=0;s<50;s++){const r=SQR[s],c=SQC[s];SYM[0][s]=s;SYM[1][s]=IDX[9-r][9-c];SYM[2][s]=IDX[c][r];SYM[3][s]=IDX[9-c][9-r]}
+function slot(p){
+  const A=[];let D=50;
+  for(let i=0;i<50;i++){if(p.b[i]===1)A.push(i);else if(p.b[i]===2)D=i}
+  let r=0;for(let i=0;i<A.length;i++)r+=C[A[i]][i+1];
+  return BASE[A.length]+(r*51+D)*2+p.side;
+}
+/* evaluation of a position: {r:'w'|'b'|'d'|'?', n:plies} */
+function evalTab(p){
+  const [w,k]=count(p);
+  if(w===0&&k===0)return{r:'d',n:0,t:'no pieces'};
+  if(k===0)return{r:'w',n:0,over:true};
+  if(w===0)return{r:'b',n:0,over:true};
+  if(k===2&&w<=4&&TAB2){
+    let best=Infinity;
+    for(const Sm of SYM){
+      const A=[],B=[];for(let i=0;i<50;i++){if(p.b[i]===1)A.push(Sm[i]);else if(p.b[i]===2)B.push(Sm[i])}
+      A.sort((x,y)=>x-y);B.sort((x,y)=>x-y);
+      let ra=0;for(let i=0;i<A.length;i++)ra+=C[A[i]][i+1];
+      const id=BASE2[A.length]+(ra*1225+C[B[0]][1]+C[B[1]][2])*2+p.side;if(id<best)best=id;
+    }
+    const c=TAB2[(best&1)*HALF2+Math.floor(best/2)];/* 0 draw, 1+n mover wins, 128+n mover loses */
+    if(c===0)return{r:'d',n:0};
+    const mover=p.side===0?'w':'b',other=p.side===0?'b':'w';
+    return c<128?{r:mover,n:c-1}:{r:other,n:c-128};
+  }
+  if(k===1&&w<=4&&TAB){
+    const c=TAB[slot(p)];
+    if(c===0)return{r:'d',n:0};
+    const mover=p.side===0?'w':'b',other=p.side===0?'b':'w';
+    return c<40?{r:mover,n:c-1}:{r:other,n:c-40};
+  }
+  return{r:'?',n:0};
+}
+/* positions outside the table: resolve exactly when every line reaches the table after one move,
+   or after one move and a forced capture (this covers all 108 drawn 5v1 positions) */
+const RES=new Map();
+function evalPos(p,inner){
+  const e=evalTab(p);if(e.r!=='?')return e;
+  const key=slot4(p)+(inner?"i":"");if(RES.has(key))return RES.get(key);
+  const mv=genMoves(p),mover=p.side===0?'w':'b';let res;
+  if(!mv.length)res={r:mover,n:0};
+  else if(inner&&!mv[0].taken.length)res={r:'?',n:0};
+  else{
+    let win=1e9,loss=-1,draw=false,unk=false;
+    for(const m of mv){const c=apply(p,m);const ce=inner?evalTab(c):evalPos(c,true);
+      if(ce.r===mover)win=Math.min(win,ce.n);else if(ce.r==='d')draw=true;else if(ce.r==='?')unk=true;else loss=Math.max(loss,ce.n)}
+    if(win<1e9)res={r:mover,n:win+1};else if(unk)res={r:'?',n:0};else if(draw)res={r:'d',n:0};else res={r:mover==='w'?'b':'w',n:loss+1};
+  }
+  RES.set(key,res);return res;
+}
+function winsFor(e,side){return e.r===(side===0?'w':'b')}
+
+/* ---------- small search for 4+ kings (white wins within a few plies) ---------- */
+let budget=0;
+const memo=new Map();
+function whiteWins(p,depth){
+  const e=evalPos(p);
+  if(e.r==='w')return e.n<=depth;
+  if(e.r==='b'||e.r==='d')return false;
+  const key=slot4(p)+":"+depth,m0=memo.get(key);if(m0!==undefined)return m0;
+  if(--budget<0)throw new Error("budget");
+  const mv=genMoves(p);let res;
+  if(!mv.length){res=(p.side===0)===(count(p)[p.side===0?0:1]>0)}
+  else if(depth<=0)res=false;
+  else if(p.side===0){res=false;for(const m of mv)if(whiteWins(apply(p,m),depth-1)){res=true;break}}
+  else{res=true;for(const m of mv)if(!whiteWins(apply(p,m),depth-1)){res=false;break}}
+  memo.set(key,res);return res;
+}
+function slot4(p){let s="";for(let i=0;i<50;i++)if(p.b[i])s+=String.fromCharCode(48+i)+p.b[i];return s+p.side}
+function winDepth(p,maxd){for(let d=0;d<=maxd;d++)if(whiteWins(p,d))return d;return -1}
+function searchLine(p,maxd){
+  budget=4000000;memo.clear();
+  let d0;try{d0=winDepth(p,maxd)}catch(e){return{err:"The search budget ran out before it found a win."}}
+  if(d0<0)return{err:"No forced win within "+maxd+" plies (this does not prove a draw)."};
+  const line=[p];let q=p;
+  try{
+    for(let ply=0;ply<40;ply++){
+      const mv=genMoves(q);if(!mv.length)break;
+      let bestV=q.side===0?1e9:-2,bm=mv[0];
+      for(const m of mv){const c=apply(q,m),w=winDepth(c,maxd);if(w<0)continue;if(q.side===0?w<bestV:w>bestV){bestV=w;bm=m}}
+      q=apply(q,bm);line.push(q);
+    }
+  }catch(e){return{err:"The search budget ran out while building the line."}}
+  return{n:d0,line};
+}
+
+/* ---------- board drawing ---------- */
+let flipped=false;
+function cell(sq){let r=SQR[sq],c=SQC[sq];if(flipped){r=9-r;c=9-c}return[c*10,r*10]}
+function boardSVG(p,o){
+  o=o||{};
+  let s='<rect width="100" height="100" fill="#f0d9b5"/>';
+  for(let i=0;i<50;i++){const[x,y]=cell(i);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="${o.fill&&o.fill[i]||'#b58863'}" class="sq${o.click?' click':''}" data-sq="${i}"/>`}
+  if(o.last){const m=o.last;for(const sq of [m.from,m.to]){const[x,y]=cell(sq);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="rgba(155,199,0,.41)" pointer-events="none"/>`}
+    for(const t of m.taken){const[x,y]=cell(t);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="rgba(220,40,40,.38)" pointer-events="none"/>`}}
+  for(let i=0;i<50;i++){const[x,y]=cell(i);s+=`<text x="${x+1}" y="${y+3.2}" font-size="2.6" fill="#f0d9b5" opacity=".75" pointer-events="none">${i+1}</text>`}
+  if(o.sel!=null){const[x,y]=cell(o.sel);s+=`<rect x="${x}" y="${y}" width="10" height="10" fill="rgba(20,85,30,.5)" pointer-events="none"/>`}
+  if(o.marks)for(const mk of o.marks){const[x,y]=cell(mk.sq);s+=`<circle cx="${x+5}" cy="${y+5}" r="${mk.ring?4.3:1.9}" fill="${mk.ring?'none':mk.color||'rgba(20,85,30,.6)'}" stroke="${mk.color||'rgba(20,85,30,.7)'}" stroke-width="${mk.ring?1.1:0}" pointer-events="none"/>`;
+    if(mk.text)s+=`<text x="${x+5}" y="${y+7.6}" font-size="4.6" text-anchor="middle" fill="#fff" pointer-events="none" font-weight="bold">${mk.text}</text>`}
+  if(p)for(let i=0;i<50;i++){const v=p.b[i];if(!v)continue;const[x,y]=cell(i),cx=x+5,cy=y+5;
+    if(v===1)s+=`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="3.9" fill="#fff" stroke="#fff" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="1.5" fill="#fff" stroke="#000" stroke-width="1"/></g>`;
+    else s+=`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="3.9" fill="#000" stroke="#000" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="1.5" fill="#000" stroke="#fff" stroke-width="1"/></g>`}
+  return s;
+}
+function heatSVG(el,vals,colorFn,labelFn,onClick){
+  let s='<rect width="100" height="100" fill="#f0d9b5"/>';
+  for(let i=0;i<50;i++){const r=SQR[i],c=SQC[i];
+    s+=`<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="${colorFn(i,vals[i])}" data-sq="${i}" ${onClick?'style="cursor:pointer"':''}><title>square ${i+1}</title></rect>`;
+    s+=`<text x="${c*10+5}" y="${r*10+6.4}" font-size="4" text-anchor="middle" fill="#fff" pointer-events="none">${labelFn(i,vals[i])}</text>`;
+    s+=`<text x="${c*10+1}" y="${r*10+3}" font-size="2.2" fill="#f0d9b5" opacity=".7" pointer-events="none">${i+1}</text>`}
+  el.innerHTML=s;
+  if(onClick)el.onclick=e=>{const t=e.target.closest("[data-sq]");if(t)onClick(+t.dataset.sq)};
+}
+
+/* ---------- viewer state (the history is also used for the preset lines) ---------- */
+const S={hist:[],cur:0,sel:null,edit:false,editSide:0,note:"",marks:null};
+// each entry: {p, m (move that led here or null), label, note}
+function curPos(){return S.hist[S.cur].p}
+function lastMove(){return S.hist[S.cur].m||null}
+function pushPos(p,m,label,note){S.hist=S.hist.slice(0,S.cur+1);S.hist.push({p,m,label,note});S.cur=S.hist.length-1}
+function diffMove(a,b){
+  const own=a.side===0?1:2,opp=3-own;let from=-1,to=-1;const taken=[];
+  for(let i=0;i<50;i++){if(a.b[i]===own&&b.b[i]!==own)from=i;if(b.b[i]===own&&a.b[i]!==own)to=i;if(a.b[i]===opp&&b.b[i]!==opp)taken.push(i)}
+  if(from<0||to<0)return null;return{from,to,taken};
+}
+
+const $=id=>document.getElementById(id);
+function legalFrom(p,sq){return genMoves(p).filter(m=>m.from===sq)}
+
+function render(){
+  const e=S.hist[S.cur],p=e.p,mv=genMoves(p);
+  const board=$("board");
+  const myTurn=!S.edit&&S.hist.length&&S.cur===S.hist.length-1&&S.mode==="play"&&(mySide()===2||mySide()===p.side)&&evalPos(p).over!==true&&mv.length>0;
+  const marks=[];
+  if(S.sel!=null&&myTurn)for(const m of legalFrom(p,S.sel))marks.push({sq:m.to});
+  if(S.marks)for(const k of S.marks)marks.push(k);
+  board.innerHTML=boardSVG(p,{last:e.m,sel:S.sel,marks,click:true});
+  $("status").textContent=(p.side===0?"White":"Black")+" to move · "+S.hist.length+" positions";
+  // move list
+  let h="";
+  for(let i=0;i<S.hist.length;i++){
+    const x=S.hist[i];
+    h+=`<span data-i="${i}" class="${i===S.cur?'cur':''} ${i>0&&S.hist[i-1].p.side===0?'w':''}">${i===0?'start':(i>0?plyLabel(i):'')+' '+(x.label||'')}</span>`;
+  }
+  $("moves").innerHTML=h;
+  const cur=$("moves").querySelector(".cur");if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:"nearest"});
+  // evaluation and outcomes
+  const ev=evalPos(p);const box=$("evalBox");
+  box.className="eval";let txt="";
+  const [w,k]=count(p);
+  if(ev.over){txt=ev.r==='w'?"<b>White wins</b>: Black has no pieces left.":"<b>Black wins</b>: White has no pieces left."; box.classList.add(ev.r==='w'?'win':'loss')}
+  else if(!mv.length){const winner=p.side===0?'White':'Black';txt=`<b>${winner} wins</b>: stuck with pieces (club rule).`;box.classList.add((p.side===0)?'win':'loss')}
+  else if(ev.r==='w'||ev.r==='b'){
+    const mover=p.side===0?'White':'Black',who=ev.r==='w'?'White':'Black';
+    txt=`<b>${who} wins</b> in ${ev.n} ${ev.n===1?'ply':'plies'} with best play`+(ev.n>0?` <span class="small">(${Math.ceil(ev.n/2)} ${who} move${Math.ceil(ev.n/2)===1?'':'s'})</span>`:'');
+    box.classList.add(ev.r==='w'?'win':'loss');
+  } else if(ev.r==='d'){txt="<b>Draw</b>: neither side can force a win."+(w<=2&&k===1?" Two kings against one cannot win.":"");box.classList.add('draw')}
+  else if(w===4&&k===2&&S.mode==="line"){txt="";box.classList.add('draw')}
+  else{txt=`<b>${w} white and ${k} black king${k===1?'':'s'}</b>: no table for this material.`+((w>=5&&k===1&&!e.note)?" Use the search button to look for a short win.":"");box.classList.add('draw')}
+  if(e.note)txt+=txt?`<div class="small" style="margin-top:4px">${e.note}</div>`:e.note;
+  box.innerHTML=txt;
+  $("bSearch").style.display=(w>=5&&k===1)?"":"none";
+  // outcomes of each move
+  const out=$("outcomes");
+  if($("optOutcomes").checked&&mv.length&&ev.r!=='?'||(((w<=4&&k===1)||(w<=4&&k===2))&&mv.length&&$("optOutcomes").checked)){
+    const rows=mv.map(m=>{const c=apply(p,m),ce=evalPos(c);return{m,ce}});
+    const score=(r)=>{const mine=p.side===0?'w':'b';const ce=r.ce;if(ce.over||ce.r===mine&&ce.n===0)return[0,0];if(ce.r===mine)return[0,ce.n];if(ce.r==='d')return[1,0];return[2,-ce.n]};
+    rows.sort((a,b)=>{const x=score(a),y=score(b);return x[0]-y[0]||x[1]-y[1]||a.m.from-b.m.from});
+    let t='<table><tr><th>Move</th><th>Result after it</th></tr>';
+    for(const r of rows.slice(0,60)){
+      const mine=p.side===0?'w':'b';let tag;
+      if(r.ce.r===mine)tag=`<span class="tag win">wins in ${r.ce.n+1}</span>`;
+      else if(r.ce.r==='d')tag='<span class="tag draw">draw</span>';
+      else if(r.ce.r==='?')tag='<span class="tag unk">no table</span>';
+      else tag=`<span class="tag loss">loses in ${r.ce.n+1}</span>`;
+      const cap=r.m.taken.length?` <span class="small">takes ${r.m.taken.map(x=>x+1).join(",")}</span>`:'';
+      t+=`<tr class="mv" data-from="${r.m.from}" data-to="${r.m.to}"><td>${moveStr(r.m)}${cap}</td><td>${tag}</td></tr>`;
+    }
+    if(rows.length>60)t+=`<tr><td colspan="2" class="small">${rows.length-60} more moves not shown</td></tr>`;
+    out.innerHTML=t+'</table>';
+  } else out.innerHTML="";
+  for(const b of ["bFirst","bPrev"])$(b).disabled=S.cur===0;
+  for(const b of ["bNext","bLast"])$(b).disabled=S.cur===S.hist.length-1;
+}
+function plyLabel(i){// i>=1: number of the ply that led to entry i
+  return Math.ceil(i/2)+(i%2===1?".":"…");
+}
+function mySide(){return +$("mySide").value}
+
+/* ---------- playing ---------- */
+function bestMove(p){
+  const mv=genMoves(p);if(!mv.length)return null;
+  const mine=p.side===0?'w':'b';let best=null,bs=null;
+  for(const m of mv){
+    const ce=evalPos(apply(p,m));let sc;
+    if(ce.over||(ce.r===mine&&ce.n===0))sc=[0,0];else if(ce.r===mine)sc=[0,ce.n];else if(ce.r==='d')sc=[1,0];else if(ce.r==='?')sc=[1,0];else sc=[2,-ce.n];
+    if(!bs||sc[0]<bs[0]||(sc[0]===bs[0]&&sc[1]<bs[1])){bs=sc;best=m}
+  }
+  return best;
+}
+function play(m){
+  const p=curPos();S.sel=null;S.marks=null;
+  pushPos(apply(p,m),m,moveStr(m));S.mode="play";
+  render();
+  setTimeout(autoReply,350);
+}
+function autoReply(){
+  if(S.edit||S.cur!==S.hist.length-1)return;
+  const p=curPos(),ms=mySide();
+  if(ms===2||ms===p.side)return;
+  if(evalPos(p).over)return;
+  const [w,k]=count(p);if(!((k===1&&w<=4)||(k===2&&w<=4)))return;
+  const m=bestMove(p);if(m)play(m);
+}
+function load(A,D,side,note){
+  S.hist=[];S.cur=0;S.sel=null;S.marks=null;S.mode="play";
+  S.hist.push({p:mk(A,D,side),m:null,label:"",note:note||""});
+  render();setTimeout(autoReply,350);
+}
+$("board").addEventListener("click",ev=>{
+  const t=ev.target.closest("[data-sq]");if(!t)return;const sq=+t.dataset.sq;
+  if(S.edit){const p=S.hist[S.cur].p;const v=p.b[sq];p.b[sq]=(v+1)%3;render();return}
+  if(S.mode!=="play"||S.cur!==S.hist.length-1)return;
+  const p=curPos();
+  if(!(mySide()===2||mySide()===p.side))return;
+  if(S.sel!=null){const ms=legalFrom(p,S.sel).filter(m=>m.to===sq);if(ms.length){play(ms[0]);return}}
+  const own=p.side===0?1:2;
+  S.sel=(p.b[sq]===own&&legalFrom(p,sq).length)?sq:null;render();
+});
+$("outcomes").addEventListener("click",ev=>{
+  const tr=ev.target.closest("tr.mv");if(!tr||S.cur!==S.hist.length-1||S.mode!=="play")return;
+  const p=curPos();const m=genMoves(p).find(m=>m.from==+tr.dataset.from&&m.to==+tr.dataset.to);if(m)play(m);
+});
+$("moves").addEventListener("click",ev=>{const t=ev.target.closest("span[data-i]");if(t){S.cur=+t.dataset.i;S.sel=null;render()}});
+$("bFirst").onclick=()=>{S.cur=0;S.sel=null;render()};
+$("bPrev").onclick=()=>{S.cur=Math.max(0,S.cur-1);S.sel=null;render()};
+$("bNext").onclick=()=>{S.cur=Math.min(S.hist.length-1,S.cur+1);S.sel=null;render()};
+$("bLast").onclick=()=>{S.cur=S.hist.length-1;S.sel=null;render()};
+$("bFlip").onclick=()=>{flipped=!flipped;render()};
+$("bUndo").onclick=()=>{if(S.hist.length>1&&S.mode==="play"){S.hist=S.hist.slice(0,S.hist.length-(mySide()===2||S.hist.length<3?1:2));S.cur=S.hist.length-1;S.sel=null;render()}};
+$("bBest").onclick=()=>{if(S.cur!==S.hist.length-1)S.cur=S.hist.length-1;const m=bestMove(curPos());if(m&&!evalPos(curPos()).over){S.mode="play";const keep=$("mySide").value;$("mySide").value="2";play(m);$("mySide").value=keep}};
+$("bAuto").onclick=()=>{
+  S.cur=S.hist.length-1;S.mode="play";S.sel=null;
+  let guard=0;
+  while(guard++<80){const p=curPos();if(evalPos(p).over)break;const m=bestMove(p);if(!m)break;pushPos(apply(p,m),m,moveStr(m))}
+  S.cur=S.hist.length-1;render();
+};
+$("bSearch").onclick=()=>{
+  const p=curPos();$("evalBox").innerHTML="Searching…";
+  setTimeout(()=>{
+    const r=searchLine(p,5);
+    if(r.err){$("evalBox").className="eval draw";$("evalBox").innerHTML=r.err;return}
+    for(let i=1;i<r.line.length;i++){const m=diffMove(r.line[i-1],r.line[i]);pushPos(r.line[i],m,m?moveStr(m):"")}
+    S.cur=S.hist.length-1;S.mode="line";render();
+    S.hist[S.hist.length-1].note="";
+    $("evalBox").className="eval win";$("evalBox").innerHTML=`<b>White wins in ${r.n} plies</b> (found by search; the line is the quickest win against the longest defence).`;
+  },30);
+};
+$("bEdit").onclick=()=>{S.edit=true;S.mode="edit";$("editRow").style.display="flex";$("editSide").value=curPos().side;
+  const p=copy(curPos());S.hist=[{p,m:null,label:"",note:""}];S.cur=0;S.sel=null;render()};
+$("bEditDone").onclick=()=>{S.edit=false;S.mode="play";$("editRow").style.display="none";const p=S.hist[0].p;p.side=+$("editSide").value;render();setTimeout(autoReply,350)};
+$("editSide").onchange=()=>{if(S.edit){S.hist[0].p.side=+$("editSide").value;render()}};
+$("mySide").onchange=()=>{render();setTimeout(autoReply,100)};
+$("optOutcomes").onchange=render;
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id==="p-"+b.dataset.tab));
+});
+function showTab(t){document.querySelector(`.tabs button[data-tab="${t}"]`).click()}
+
+/* ---------- content built from the data ---------- */
+function bitList(hex){const bits=[];let v=BigInt("0x"+hex);for(let i=0;i<50;i++)if((v>>BigInt(i))&1n)bits.push(i);return bits}
+function buildHow(){
+  // histogram
+  const h=DATA.hist,hd=DATA.histDef,max=Math.max(...h.map(x=>x[1]),...hd.map(x=>x[1]));
+  let s='<svg viewBox="0 0 420 190" style="width:100%;max-width:520px">';
+  const bw=14;
+  const xs=[1,3,5,7,9,11,13,15,17,19,21];
+  h.forEach(([d,n])=>{const x=24+(d)*18,hgt=130*n/max;s+=`<rect class="bar" x="${x}" y="${150-hgt}" width="${bw}" height="${hgt}"><title>${d} plies: ${n.toLocaleString()} positions</title></rect>`;s+=`<text x="${x+7}" y="166" font-size="9" text-anchor="middle" fill="#bababa">${d}</text>`});
+  hd.forEach(([d,n])=>{const x=24+(d)*18,hgt=130*n/max;s+=`<rect x="${x}" y="${150-hgt}" width="${bw}" height="${hgt}" fill="#d59020"><title>${d} plies: ${n.toLocaleString()} positions (lone king to move, loses)</title></rect>`;s+=`<text x="${x+7}" y="166" font-size="9" text-anchor="middle" fill="#bababa">${d}</text>`});
+  s+='<text x="24" y="184" font-size="10" fill="#bababa">plies to win · green: White to move, orange: lone king to move (bars are positions)</text></svg>';
+  $("histSvg").innerHTML=s;
+  // heat of longest wins
+  const heat=DATA.heat;
+  heatSVG($("heatLong"),heat,(i,v)=>v.win<v.total?"#8c2b2b":("hsl(100,"+(25+v.max*2)+"%,"+(46-v.max*1.1)+"%)"),(i,v)=>v.max);
+  // model buttons
+  const box=$("modelBtns");box.innerHTML="";
+  const b32=$("models32");b32.innerHTML="";
+  (DATA.presets32||[]).forEach(p=>{
+    const b=document.createElement("button");b.style.textAlign="left";
+    b.innerHTML=`<b>${p.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · white kings on ${p.A.join(", ")}, black kings on ${p.d.join(", ")}</span>`;
+    b.onclick=()=>{$("mySide").value="2";load(p.A,p.d,p.side,p.note||"");if(p.play)$("bAuto").click();showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
+    b32.appendChild(b);
+  });
+  const b42=$("lines42");b42.innerHTML="";
+  (DATA.lines42||[]).forEach(l=>{
+    const p=l.pos[0],b=document.createElement("button");b.style.textAlign="left";
+    b.innerHTML=`<b>${l.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · white kings on ${p.A.join(", ")}, black kings on ${p.d.join(", ")} · ${l.pos.length-1} plies shown</span>`;
+    b.onclick=()=>{loadLine42(l);window.scrollTo({top:0,behavior:"smooth"})};
+    b42.appendChild(b);
+  });
+  DATA.presets.forEach((p,i)=>{
+    const b=document.createElement("button");
+    b.innerHTML=`<b>${p.title}</b> <span class="small">· ${p.side===0?'White':'Black'} to move · kings on ${p.A.join(", ")}, ${[].concat(p.d).length>1?'black kings on '+p.d.join(", "):'lone king on '+p.d} · ${p.dist} plies</span>`;
+    b.style.textAlign="left";
+    b.onclick=()=>{$("mySide").value="2";load(p.A,p.d,p.side,"");$("bAuto").click();showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
+    box.appendChild(b);
+  });
+  const sel=$("presetSel");
+  const allP=DATA.presets.concat((DATA.presets32||[]).map(p=>Object.assign({},p,{title:"3 vs 2: "+p.title})));
+  sel.innerHTML='<option value="">Load a model position…</option>'+allP.map((p,i)=>`<option value="${i}">${p.title}</option>`).join("");
+  sel.onchange=()=>{if(sel.value==="")return;const p=allP[+sel.value];load(p.A,p.d,p.side,p.note||"");sel.value=""};
+}
+let drawSel=null;
+function buildEdge(){
+  const byD=new Array(50).fill(0);for(const x of DATA.draws)byD[x.d-1]++;
+  const mx=Math.max(...byD);
+  heatSVG($("heatDraw"),byD,(i,v)=>v?`hsl(25,70%,${50-28*Math.log(1+v)/Math.log(1+mx)}%)`:"#6b5440",(i,v)=>v||"",sq=>{if(byD[sq])pickDrawSq(sq)});
+  $("drawInfo").textContent="Click a square with a number.";
+  // static lines
+  const mkBtn=(box,l,kind)=>{
+    const b=document.createElement("button");b.style.textAlign="left";
+    const nk=kind===34?4:5;
+    b.innerHTML=`<b>${nk-1} kings drawn, ${nk}th king on ${l.add} wins in ${l.win} ${l.win===1?'ply':'plies'}</b> <span class="small">· lone king on ${l.base.d} (${l.count} drawn positions in this corner class) · kings on ${l.base.A.join(", ")}</span>`;
+    b.onclick=()=>{loadLine(l,nk);window.scrollTo({top:0,behavior:"smooth"})};
+    box.appendChild(b);
+  };
+  DATA.lines34.forEach(l=>mkBtn($("lines34"),l,34));
+  DATA.lines45.forEach(l=>mkBtn($("lines45"),l,45));
+  const el=$("draws51");let d5=[];
+  const fill=()=>{const K=+$("drawsK").value;d5=(DATA.draws51||[]).filter(x=>(x.k||5)===K);
+  const seen=new Set();
+  el.innerHTML=d5.map((x,i)=>{const first=!seen.has(x.cls);seen.add(x.cls);return `<div data-i="${i}" ${first?'':'style="opacity:.75"'}>${first?'<b>Class '+(x.cls+1)+'</b>':'&nbsp;&nbsp;symmetric'} · kings on ${x.A.join(", ")}, lone king on ${x.d} · ${x.moves} White moves: ${x.drawMoves} draw, ${x.lossMoves} lose · lone king takes ${x.taken[0]}–${x.taken[1]}</div>`}).join("")};
+  $("drawsK").onchange=fill;fill();
+  el.onclick=ev=>{const t=ev.target.closest("div[data-i]");if(!t)return;el.querySelectorAll(".on").forEach(n=>n.classList.remove("on"));t.classList.add("on");const x=d5[+t.dataset.i];
+    $("mySide").value="2";load(x.A,x.d,0,`<b>${["","","","","","Five","Six","Seven","Eight"][x.k||5]} kings, and still a draw.</b> Every White move lets the lone king capture ${x.taken[0]} to ${x.taken[1]} kings at once (compulsory maximum capture). The best White can do is reach a drawn 2 against 1 or 1 against 1. Try the moves below.`);showTab("train");window.scrollTo({top:0,behavior:"smooth"})};
+}
+function loadLine(l,nk){
+  S.hist=[];S.cur=0;S.sel=null;S.marks=null;S.mode="line";
+  const base=mk(l.base.A,l.base.d,0);
+  S.hist.push({p:base,m:null,label:"",note:`<b>${nk-1} kings: this position is drawn</b> with White to move (every try fails). Click ▶ to add a king.`});
+  l.pos.forEach((q,i)=>{
+    const p=mk(q.A,q.d,q.side);
+    if(i===0){S.hist.push({p,m:null,label:"+K"+l.add,note:`<b>With a ${nk}th king on ${l.add}, White wins in ${l.win} plies.</b>`})}
+    else{const m=diffMove(S.hist[S.hist.length-1].p,p);S.hist.push({p,m,label:m?moveStr(m):"",note:i===l.pos.length-1?"Game over.":""})}
+  });
+  S.cur=0;showTab("train");render();
+}
+function loadLine42(l){
+  S.hist=[];S.cur=0;S.sel=null;S.marks=null;S.mode="line";
+  const txt=q=>{const [w,k]=[q.A.length,q.d.length];if(!w||!k)return"Game over.";if(q.v===0)return`<b>Table: draw</b> (${w} vs ${k}).`;const mover=q.side===0?'White':'Black',other=q.side===0?'Black':'White';const who=q.v===1?mover:other;return`<b>Table: ${who} wins in ${q.n} ${q.n===1?'ply':'plies'}</b> (${w} vs ${k}).`};
+  l.pos.forEach((q,i)=>{const p=mk(q.A,q.d,q.side);const m=i?diffMove(S.hist[S.hist.length-1].p,p):null;S.hist.push({p,m,label:m?moveStr(m):"",note:(i?"":l.title+". ")+txt(q)+(i===0&&l.pos.length>1?" Step through the best line with ▶.":"")})});
+  S.cur=0;showTab("train");render();
+}
+function pickDrawSq(sq){
+  drawSel=sq;const items=DATA.draws.filter(x=>x.d===sq+1);
+  $("drawInfo").textContent=`${items.length} drawn positions with the lone king on ${sq+1}. Click one to load it; green rings show the squares where a 4th king wins.`;
+  const el=$("drawList");el.innerHTML=items.slice(0,300).map((x,i)=>`<div data-i="${i}">kings on ${x.A.join(", ")} · a 4th king wins in ${x.best} (quickest, on ${x.bestSq})</div>`).join("")+(items.length>300?`<div class="small">${items.length-300} more not listed</div>`:"");
+  el.onclick=ev=>{const t=ev.target.closest("div[data-i]");if(!t)return;el.querySelectorAll(".on").forEach(n=>n.classList.remove("on"));t.classList.add("on");loadDraw(items[+t.dataset.i])};
+}
+function loadDraw(x){
+  $("mySide").value="2";load(x.A,x.d,0,`<b>Drawn with 3 kings.</b> Green rings: squares where a 4th king would win (quickest: ${x.best} plies on ${x.bestSq}). Try any move below: each one loses a king or gives up the win.`);
+  S.marks=bitList(x.fix).map(sq=>({sq,ring:true,color:"rgba(98,153,36,.95)"}));
+  S.marks.push({sq:x.bestSq-1,ring:true,color:"#ffd34d",text:x.best});
+  showTab("train");render();
+}
+
+/* ---------- start ---------- */
+async function boot(){
+  try{
+    const bin=Uint8Array.from(atob(DATA.t3),c=>c.charCodeAt(0));
+    const ds=new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate")));
+    TAB=new Uint8Array(await ds.arrayBuffer());
+    if(DATA.t42){$("loading").textContent="Loading the 4 kings vs 2 table (about 600 MB in memory, 10 to 30 seconds)…";
+      const blob=await (await fetch("data:application/octet-stream;base64,"+DATA.t42)).blob();
+      TAB2=new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());}
+  }catch(e){$("loading").textContent="Could not decompress the table in this browser ("+e+"). Use a current Chrome, Edge or Firefox.";return}
+  $("loading").style.display="none";$("trainUI").style.display="";
+  buildHow();buildEdge();
+  const p=DATA.presets[0];$("mySide").value="0";load(p.A,p.d,p.side,"Play the White kings. Black replies with the best defence.");
+}
+boot();
+</script>
+</body>
+</html>
