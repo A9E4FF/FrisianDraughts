@@ -1296,6 +1296,29 @@ Score Search_Local::search_move(Move mv, const Local & local, Line & pv) {
    return sc;
 }
 
+static uint64 qs_key(const Pos & pos) {
+
+   // Multiplicative hash of the whole position.  hash::key() reads up to 12 MB of tables, too slow for QS.
+
+   uint64 key = uint64(pos.wm()) * 0x9E3779B97F4A7C15ull;
+   key = (key ^ (key >> 32)) + uint64(pos.bm());
+   key *= 0xD6E8FEB86659FD93ull;
+   key = (key ^ (key >> 32)) + ((uint64(pos.wk()) * 3) ^ (uint64(pos.bk()) * 5));
+
+   if (var::Variant == var::Frisian && pos::has_king(pos)) { // wolves
+
+      for (int side = 0; side < Side_Size; side++) {
+         Side sd = side_make(side);
+         if (pos.count(sd) != 0) key += uint64(pos.count(sd) * 64 + int(pos.wolf(sd)) + 1) << (40 + side * 10);
+      }
+   }
+
+   if (pos.turn() == White) key += uint64(1) << 63;
+
+   key *= 0xA24BAED4963EE407ull;
+   return key ^ (key >> 32);
+}
+
 Score Search_Local::qs(const Node & node, Score alpha, Score beta, Depth depth, Ply ply, Line & pv) {
 
    assert(-score::Inf <= alpha && alpha < beta && beta <= +score::Inf);
@@ -1318,8 +1341,34 @@ Score Search_Local::qs(const Node & node, Score alpha, Score beta, Depth depth, 
 
    Score bs = score::None;
 
+   uint64 key = qs_key(node);
+   G_QS_TT.prefetch(key); // ready after move generation
+
    List list;
    gen_captures(list, node);
+
+   // The table is only used for captures: most quiet positions stand pat, and a probe costs as much as it
+   // saves there.  The score of a capture position doesn't depend on "depth" (only the threat test does).
+
+   bool use_tt = list.size() != 0 && !bb::pos_is_search(node, m_sg->bb_size());
+
+   if (use_tt) {
+
+      Score tt_score;
+      Flag tt_flag;
+
+      if (G_QS_TT.probe(key, tt_score, tt_flag)) {
+
+         tt_score = score::from_tt(tt_score, ply);
+
+         if ((is_lower(tt_flag) && tt_score >= beta)
+          || (is_upper(tt_flag) && tt_score <= alpha)
+          ||  is_exact(tt_flag)
+          ) {
+            return tt_score;
+         }
+      }
+   }
 
    if (list.size() == 0) { // quiet position
 
@@ -1366,6 +1415,9 @@ Score Search_Local::qs(const Node & node, Score alpha, Score beta, Depth depth, 
    if (list.size() == 0) mark_leaf(ply);
 
    assert(score::is_ok(bs));
+
+   if (use_tt) G_QS_TT.store(key, score::to_tt(bs, ply), flag(bs, alpha, beta));
+
    return bs;
 }
 

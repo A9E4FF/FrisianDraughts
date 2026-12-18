@@ -4,6 +4,7 @@
 
 // includes
 
+#include <atomic>
 #include <vector>
 
 #include "common.hpp"
@@ -57,9 +58,38 @@ private:
    void set_date (int date);
 };
 
+// Small table for quiescence search, next to the main one.  It is meant to stay in the L2 cache: probing
+// the main table there (a likely DRAM access) costs more time than the saved nodes are worth.
+//
+// Entry: lock (high 46 bits of the key), flag (2 bits), score (16 bits).  Direct-mapped, always replace.
+// One word per entry, so reads and writes by several threads can't mix two entries.
+
+class QS_TT {
+
+private:
+
+   static const int Bits {16}; // 512 KB
+   static const int Size {1 << Bits};
+   static const int Lock_Shift {18};
+
+   std::atomic<uint64> m_table[Size];
+
+public:
+
+   QS_TT () { clear(); }
+
+   void clear ();
+
+   void prefetch (uint64 key) const { __builtin_prefetch(&m_table[key & (Size - 1)]); }
+
+   void store (uint64 key, Score score, Flag flag);
+   bool probe (uint64 key, Score & score, Flag & flag) const;
+};
+
 // variables
 
 extern TT G_TT;
+extern QS_TT G_QS_TT;
 
 // operators
 

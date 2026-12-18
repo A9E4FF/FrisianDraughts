@@ -17,6 +17,7 @@ const int Cluster_Size {4};
 // variables
 
 TT G_TT;
+QS_TT G_QS_TT;
 
 // functions
 
@@ -42,6 +43,8 @@ void TT::clear() {
    std::fill(m_table.begin(), m_table.end(), entry);
 
    set_date(0);
+
+   G_QS_TT.clear(); // same lifetime: both hold scores of the current evaluation and bitbases
 }
 
 void TT::inc_date() {
@@ -160,5 +163,32 @@ bool TT::probe(Key key, Move_Index & move, Score & score, Flag & flag, Depth & d
 
    move = Move_Index_None;
    return false;
+}
+
+void QS_TT::clear() {
+   for (auto & entry : m_table) {
+      entry.store(0, std::memory_order_relaxed); // Flag::None
+   }
+}
+
+void QS_TT::store(uint64 key, Score score, Flag flag) {
+
+   assert(score != score::None);
+   assert(std::abs(score) < (1 << 15));
+   assert(flag != Flag::None);
+
+   uint64 entry = ((key >> Lock_Shift) << Lock_Shift) | (uint64(int(flag)) << 16) | uint16(score);
+   m_table[key & (Size - 1)].store(entry, std::memory_order_relaxed);
+}
+
+bool QS_TT::probe(uint64 key, Score & score, Flag & flag) const {
+
+   uint64 entry = m_table[key & (Size - 1)].load(std::memory_order_relaxed);
+   if (((entry ^ key) >> Lock_Shift) != 0) return false;
+
+   score = Score(int16(entry & 0xFFFF));
+   flag = Flag((entry >> 16) & 3);
+
+   return flag != Flag::None;
 }
 
