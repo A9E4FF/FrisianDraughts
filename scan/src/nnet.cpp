@@ -674,8 +674,110 @@ static float evaluate_q8_avx2(const Net & n, const RawPos & p) {
 
 #endif
 
+// ---------------------------------------------------------------------------------------------
+// int16 tables with a scale fitted to the net, int32 accumulator (NN_QUANT=32).
+//   The plain int16 path stores rows at 2048 per man and sums them with saturating int16 adds,
+//   so any entry beyond 16 men is clamped and large partial sums saturate.  Here the row scale
+//   is the largest power of two <= 2048 that keeps every entry inside int16, and the sum is
+//   kept in int32 (no saturation, order independent).
+// ---------------------------------------------------------------------------------------------
+
+struct alignas(64) QuantW {
+   int16_t table[Windows][Configs][H];
+   int16_t king[KingRows][H];
+   alignas(64) int32_t bias[H];
+   alignas(64) int32_t out[H];
+   int32_t one;
+   float out_scale;
+};
+
+void Net::quantize_w() {
+   void * mem = nullptr;
+#if defined(_WIN32)
+   mem = _aligned_malloc(sizeof(QuantW), 64);
+#else
+   if (posix_memalign(&mem, 64, sizeof(QuantW)) != 0) mem = nullptr;
+#endif
+   if (mem == nullptr) throw std::bad_alloc();
+   QuantW * c = static_cast<QuantW *>(mem);
+   float mx = 0.0f;
+   for (int w = 0; w < Windows; w++) for (int i = 0; i < Configs; i++) for (int j = 0; j < H; j++) mx = std::max(mx, std::fabs(table[w][i][j]));
+   for (int i = 0; i < KingRows; i++) for (int j = 0; j < H; j++) mx = std::max(mx, std::fabs(king[i][j]));
+   float qr = 2048.0f;
+   while (qr > 1.0f && mx * qr > 32767.0f) qr *= 0.5f;
+   for (int w = 0; w < Windows; w++) for (int i = 0; i < Configs; i++) for (int j = 0; j < H; j++) c->table[w][i][j] = q16(table[w][i][j], qr);
+   for (int i = 0; i < KingRows; i++) for (int j = 0; j < H; j++) c->king[i][j] = q16(king[i][j], qr);
+   for (int j = 0; j < H; j++) { c->bias[j] = (int32_t) std::floor(bias[j] * qr + 0.5f); c->out[j] = q16(out[j], Q_Out); }
+   c->one = (int32_t) qr;
+   c->out_scale = 1.0f / (qr * Q_Out);
+   qw = c;
+}
+
+#if defined(NN_HAVE_AVX2_PATH)
+
+__attribute__((target("avx2,bmi2,popcnt")))
+static inline void acc_row_w(__m256i s[4], const int16_t * r) {
+   const __m256i a = _mm256_load_si256((const __m256i *) r);
+   const __m256i b = _mm256_load_si256((const __m256i *) (r + 16));
+   s[0] = _mm256_add_epi32(s[0], _mm256_cvtepi16_epi32(_mm256_castsi256_si128(a)));
+   s[1] = _mm256_add_epi32(s[1], _mm256_cvtepi16_epi32(_mm256_extracti128_si256(a, 1)));
+   s[2] = _mm256_add_epi32(s[2], _mm256_cvtepi16_epi32(_mm256_castsi256_si128(b)));
+   s[3] = _mm256_add_epi32(s[3], _mm256_cvtepi16_epi32(_mm256_extracti128_si256(b, 1)));
+}
+
+__attribute__((target("avx2,bmi2,popcnt")))
+static float evaluate_qw_avx2(const Net & n, const RawPos & p) {
+
+   const QuantW & c = *n.qw;
+   const int t = p.turn;
+   const uint64_t men[2]   = {p.wm, p.bm};
+   const uint64_t kings[2] = {p.wk, p.bk};
+   const uint64_t own_man = men[t],   opp_man = men[t ^ 1];
+   const uint64_t own_king = kings[t], opp_king = kings[t ^ 1];
+
+   __m256i s[4];
+   for (int k = 0; k < 4; k++) s[k] = _mm256_load_si256((const __m256i *) (c.bias + 8 * k));
+
+   for (int w = 0; w < Windows; w++) {
+      const unsigned own = (unsigned) _pext_u64(own_man, Window_Mask[t][w]);
+      const unsigned opp = (unsigned) _pext_u64(opp_man, Window_Mask[t][w]);
+      acc_row_w(s, c.table[w][Tri_T[t][own] + Tri2_T[t][opp]]);
+   }
+   for (int side = 0; side < 2; side++) {
+      for (uint64_t b = side ? opp_king : own_king; b != 0; b &= b - 1) {
+         acc_row_w(s, c.king[King_Row[t][side][__builtin_ctzll(b)]]);
+      }
+   }
+
+   const int om = std::min(__builtin_popcountll(own_man), Men_Max);
+   const int pm = std::min(__builtin_popcountll(opp_man), Men_Max);
+   const int ok = std::min(__builtin_popcountll(own_king), King_Cap);
+   const int pk = std::min(__builtin_popcountll(opp_king), King_Cap);
+   const int mat = ((om * (King_Cap + 1) + ok) * (Men_Max + 1) + pm) * (King_Cap + 1) + pk;
+   const int oc = std::min(std::max(p.count[t], 0), 3);
+   const int pc = std::min(std::max(p.count[1 - t], 0), 3);
+   float y = n.out_bias + n.mat[mat] + n.wolf[oc * 4 + pc];
+   for (uint64_t b = own_man & Promo_Mask[t][0]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+   for (uint64_t b = opp_man & Promo_Mask[t][1]; b != 0; b &= b - 1) y += n.promo[Promo_Id[t][__builtin_ctzll(b)]];
+
+   const __m256i zero = _mm256_setzero_si256();
+   const __m256i one  = _mm256_set1_epi32(c.one);
+   __m256i d = zero;
+   for (int k = 0; k < 4; k++) {
+      const __m256i a = _mm256_min_epi32(_mm256_max_epi32(s[k], zero), one);
+      d = _mm256_add_epi32(d, _mm256_mullo_epi32(a, _mm256_load_si256((const __m256i *) (c.out + 8 * k))));
+   }
+   __m128i h = _mm_add_epi32(_mm256_castsi256_si128(d), _mm256_extracti128_si256(d, 1));
+   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4E));
+   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0xB1));
+   return y + float(_mm_cvtsi128_si32(h)) * c.out_scale;
+}
+
+#endif
+
 float Net::evaluate(const RawPos & p) const {
 #if defined(NN_HAVE_AVX2_PATH)
+   if (Use_AVX2 && qw != nullptr) return evaluate_qw_avx2(*this, p);
    if (Use_AVX2 && q8 != nullptr) return evaluate_q8_avx2(*this, p);
    if (Use_AVX2 && q != nullptr) return evaluate_q_avx2(*this, p);
 #endif
