@@ -3,6 +3,7 @@
 scan/src/scan
 scan/tools/difftest
 scan/tools/bookdump
+scan/tools/booksplit
 scan/tools/datagen
 scan/tools/datagen_legacy
 scan/tools/trainer

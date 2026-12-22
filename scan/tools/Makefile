@@ -6,12 +6,14 @@ ENGINE = $(filter-out $(SRC)/main.cpp, $(ALL))
 NOEVAL = $(filter-out $(SRC)/eval.cpp, $(ENGINE))
 CXXF = -std=c++14 -fno-rtti -O2 -flto -mpopcnt -mbmi2 -pthread -I$(SRC)
 
-all: evalbench difftest bookdump datagen datagen_legacy trainer selfmatch
+all: evalbench difftest bookdump booksplit datagen datagen_legacy trainer selfmatch quantcheck
 
 difftest: difftest.cpp $(ENGINE)
 	g++ $(CXXF) -o $@ $^
 bookdump: bookdump.cpp $(ENGINE)
 	g++ $(CXXF) -o $@ $^
+booksplit: booksplit.cpp
+	g++ -std=c++14 -O2 -o $@ $<
 datagen: datagen.cpp $(ENGINE)
 	g++ $(CXXF) -o $@ $^
 datagen_legacy: datagen.cpp legacy/eval_legacy.cpp $(NOEVAL)
@@ -20,8 +22,10 @@ trainer: trainer.cpp $(SRC)/nnet.cpp
 	g++ -std=c++14 -O3 -pthread -I$(SRC) -o $@ $^
 evalbench: evalbench.cpp $(ENGINE)
 	g++ $(CXXF) -o $@ $^
+quantcheck: quantcheck.cpp $(SRC)/nnet.cpp
+	g++ $(CXXF) -o $@ $^
 clean:
-	rm -rf evalbench difftest bookdump datagen datagen_legacy trainer selfmatch obj
+	rm -rf evalbench difftest bookdump booksplit datagen datagen_legacy trainer selfmatch quantcheck obj
 
 # selfmatch: the new and the original evaluation in one program (functions renamed per object file)
 OBJDIR = obj

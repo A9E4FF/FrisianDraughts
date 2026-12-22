@@ -3,6 +3,7 @@
 //   trainer --out net.net [--data a.bin --data b.bin ...] [--epochs 20] [--threads 8]
 //           [--lr 0.003] [--lr-end 0.0001] [--lambda 0.75] [--scale 0.8]
 //           [--init old.net] [--valid 0.02] [--seed 1] [--max-samples N]
+//           [--valid-data held_out.bin ...]
 //   trainer --init-material out.net     write a material-only net (so the engine can start)
 //
 // Data files hold nn::Sample records (written by datagen).  For every position the
@@ -11,6 +12,11 @@
 // The network output y (in men) is trained so that sigmoid(y / scale) matches t
 // (cross-entropy).  Optimiser: RMSprop on the touched rows only, several threads
 // writing into the same weights without locks (Hogwild).
+//
+// Validation: by default a random --valid fraction of the shuffled positions is held out.  Positions
+// from one game (and repeated positions) then land on both sides, so the validation loss is too
+// optimistic.  --valid-data f.bin (repeatable) uses whole files as the validation set instead, for
+// example the output of one datagen process; --valid is then ignored and all --data is trained on.
 //
 // Build: make -C scan/tools trainer
 
@@ -42,6 +48,7 @@ struct Settings {
    std::string out;
    std::string init;
    std::vector<std::string> data;
+   std::vector<std::string> valid_data;
    int epochs = 20;
    int threads = 4;
    float lr = 0.003f;
@@ -195,6 +202,7 @@ int main(int argc, char * argv[]) {
       };
       if (a == "--out") set.out = next();
       else if (a == "--data") set.data.push_back(next());
+      else if (a == "--valid-data") set.valid_data.push_back(next());
       else if (a == "--epochs") set.epochs = std::atoi(next().c_str());
       else if (a == "--threads") set.threads = std::atoi(next().c_str());
       else if (a == "--lr") set.lr = float(std::atof(next().c_str()));
@@ -237,8 +245,22 @@ int main(int argc, char * argv[]) {
    std::mt19937 rng(set.seed);
    std::shuffle(data.begin(), data.end(), rng);
 
-   size_t n_valid = std::max<size_t>(500, size_t(double(data.size()) * set.valid));
-   size_t n_train = data.size() - n_valid;
+   size_t n_train, n_valid;
+   if (!set.valid_data.empty()) {
+      std::vector<Sample> held;
+      for (const std::string & file_name : set.valid_data) {
+         if (!load_samples(file_name, held, 0)) return 1;
+      }
+      if (held.empty()) { std::cerr << "no samples in the --valid-data files\n"; return 1; }
+      n_train = data.size();
+      n_valid = held.size();
+      data.insert(data.end(), held.begin(), held.end());
+      std::cerr << n_valid << " validation samples from --valid-data (held-out games)\n";
+   } else {
+      n_valid = std::max<size_t>(500, size_t(double(data.size()) * set.valid));
+      n_train = data.size() - n_valid;
+      std::cerr << n_valid << " validation samples (random " << set.valid << " split)\n";
+   }
 
    // network
 
