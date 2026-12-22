@@ -14,3 +14,7 @@ to `variant = frisian`. Changes to the sources are tracked in git history.
   training labels and for comparison matches; it is not part of the engine.
 - `src/Makefile`: `nnet.o`, `-mbmi2`.
 - `data/eval_frisian` (the old pattern weights) moved to `tools/legacy/data/`.
+- Name, version and author reported to GUIs (`common.hpp`); the variant parameter offers only `frisian`, the only one with data.
+- 1 king against 1 king is drawn after 2 moves each, and repetition no longer ends a Frisian game (`pos.cpp`).
+- Hub: parameter values are checked, malformed commands give an `error` line instead of ending the program, no limit on
+  the number of moves in `pos`, and `quit` no longer waits for the GUI to close stdin.
