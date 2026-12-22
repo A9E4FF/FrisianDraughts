@@ -8,6 +8,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "bb_base.hpp"
 #include "book.hpp"
@@ -53,6 +54,11 @@ private:
    void init (int moves, double time, double inc, const Pos & pos);
 };
 
+struct Root_Move { // multi-PV
+   Move move;
+   int rank; // bitbase result (2 = win, 1 = draw, 0 = loss) if the root position is in the bitbases, otherwise 0
+};
+
 struct Local {
 
 private:
@@ -71,7 +77,8 @@ public:
    Key key {};
    bool pv_node;
    bool prune;
-   bool silent {false}; // Lazy SMP helper: do not report root moves
+   bool silent {false}; // Lazy SMP helper or multi-PV: do not report root moves
+   bool partial {false}; // multi-PV: some root moves are left out
 
    Move skip_move {move::None};
    Move sing_move {move::None};
@@ -156,7 +163,8 @@ public:
    void start_iter ();
    void end_iter   (Search_Output & so);
 
-   void search_root_try (const Node & node, const List & list, Depth depth);
+   void search_root_try  (const Node & node, const List & list, Depth depth);
+   void search_lines_try (std::vector<Root_Move> & moves, std::vector<Score> & last, Depth depth);
 
    void give_work (Split_Point * sp);
 
@@ -173,6 +181,9 @@ private:
 
    void join      (Split_Point * sp);
    void move_loop (Split_Point * sp);
+
+   void  search_lines (std::vector<Root_Move> & moves, std::vector<Score> & last, Depth depth, bool report);
+   Score search_line  (List & list, Score last, Depth depth, bool partial, Line & pv);
 
    void  search_asp  (const Node & node, const List & list, Depth depth, Ply ply, bool prune);
    void  search_root (const Node & node, const List & list, Score alpha, Score beta, Depth depth, Ply ply, bool prune);
@@ -215,6 +226,11 @@ private:
    List m_list;
    List m_list0; // root moves at the start
 
+   std::vector<Root_Move> m_root_moves; // multi-PV only, at the start (the helper threads copy it)
+   std::vector<Root_Move> m_line_moves; // multi-PV only, best first after each iteration
+   std::vector<Score> m_line_scores;    // multi-PV only, one for each line to report
+   int m_line_size;                     // 0 = no multi-PV
+
    int m_bb_size;
 
    Search_Local m_sl[16];
@@ -241,6 +257,8 @@ public:
 
    void new_best_move (Move mv, Score sc, Flag flag, Depth depth, const Line & pv);
 
+   void new_lines (const std::vector<Search_Line> & found);
+
    void poll  ();
    void abort ();
 
@@ -249,6 +267,10 @@ public:
 
    List & list () { return m_list; } // HACK
    const List & list0 () const { return m_list0; }
+
+   bool multi_pv  () const { return line_size() != 0; }
+   int  line_size () const { return m_line_size; }
+   const std::vector<Root_Move> & root_moves () const { return m_root_moves; }
    const Node & node () const { return *m_node; }
 
    Split_Point * root_sp () { return &m_root_sp; }
@@ -291,6 +313,11 @@ static Lockable G_IO;
 inline int depth_min () { return (var::Variant == var::Losing) ? 6 : 12; }
 
 static void gen_moves_bb (List & list, const Pos & pos);
+
+static std::vector<Root_Move> gen_root_moves (const Pos & pos);
+
+static Key  king_ending_key (const Node & node);
+static void extend_pv       (Line & pv, const Node & node, int size);
 
 static double lerp (double mg, double eg, double phase);
 
@@ -480,6 +507,69 @@ static void gen_moves_bb(List & list, const Pos & pos) {
    }
 }
 
+static std::vector<Root_Move> gen_root_moves(const Pos & pos) { // all moves, unlike gen_moves_bb()
+
+   List list;
+   gen_moves(list, pos);
+
+   std::vector<Root_Move> moves;
+
+   for (Move mv : list) {
+
+      int rank = 0;
+
+      if (bb::pos_is_load(pos)) {
+         int value = bb::value_age(bb::probe(pos.succ(mv)));
+         rank = (value == bb::Win) ? 2 : (value == bb::Loss) ? 0 : 1;
+      }
+
+      moves.push_back({ mv, rank });
+   }
+
+   return moves;
+}
+
+static Key king_ending_key(const Node & node) { // 1 king against 1 king: the score depends on how many moves are left before the draw
+   return Key(uint64(node.king_ending_ply()) * 0x9E3779B97F4A7C15ULL);
+}
+
+static void extend_pv(Line & pv, const Node & node, int size) { // continue a PV that was cut short by a TT hit
+
+   std::vector<Node> stack; // nodes point to their parent
+   stack.reserve(Ply_Size + 1);
+   stack.push_back(node);
+
+   for (Move mv : pv) {
+      stack.push_back(stack.back().succ(mv));
+   }
+
+   while (pv.size() < std::min(size, int(Ply_Max))) {
+
+      const Node & last = stack.back();
+      if (last.is_draw(2) || last.is_king_draw()) break;
+
+      Move_Index tt_move;
+      Score tt_score;
+      Flag tt_flag;
+      Depth tt_depth;
+
+      Key key = hash::key(last);
+      key ^= king_ending_key(last);
+
+      if (!G_TT.probe(key, tt_move, tt_score, tt_flag, tt_depth)) break;
+      if (tt_move == Move_Index_None || !is_exact(tt_flag)) break;
+
+      List list;
+      gen_moves(list, last);
+
+      Move mv = list::find_index(list, tt_move, last);
+      if (mv == move::None) break;
+
+      pv.add(mv);
+      stack.push_back(last.succ(mv));
+   }
+}
+
 static double lerp(double mg, double eg, double phase) {
    assert(phase >= 0.0 && phase <= 1.0);
    return mg + (eg - mg) * phase;
@@ -521,6 +611,7 @@ void Search_Input::init() {
    time = 1E6;
    inc = 0.0;
    ponder = false;
+   lines = 1;
 }
 
 void Search_Input::set_time(int moves, double time, double inc) {
@@ -541,6 +632,7 @@ void Search_Output::init(const Search_Input & si, const Pos & pos) {
    flag = Flag::None;
    depth = Depth(0);
    pv.clear();
+   lines.clear();
 
    m_timer.reset();
    m_timer.start();
@@ -593,23 +685,56 @@ void Search_Output::new_best_move(Move mv, Score sc, Flag flag, Depth depth, con
          std::fflush(stdout);
          break;
 
-      case Output_Hub : {
+      case Output_Hub :
 
-         std::string line = "info";
-         if (depth != 0)           hub::add_pair(line, "depth", std::to_string(depth));
-         if (ply_avg() != 0.0)     hub::add_pair(line, "mean-depth", ml::ftos(ply_avg(), 1));
-         if (score != score::None) hub::add_pair(line, "score", ml::ftos(double(score) / 100.0, 2));
-         if (node != 0)            hub::add_pair(line, "nodes", std::to_string(node));
-         if (time >= 0.001)        hub::add_pair(line, "time", ml::ftos(time, 3));
-         if (speed != 0.0)         hub::add_pair(line, "nps", ml::ftos(speed / 1E6, 1));
-         if (pv.size() != 0)       hub::add_pair(line, "pv", pv.to_hub(m_pos));
-         hub::write(line);
-
+         write_info(score, depth, pv, 0);
          break;
-      }
    }
 
    if (var::SMP) G_IO.unlock();
+}
+
+void Search_Output::new_lines(const std::vector<Search_Line> & lines) { // multi-PV
+
+   assert(!lines.empty());
+
+   this->lines = lines;
+
+   const Search_Line & best = lines[0];
+
+   move = best.move;
+   answer = (best.pv.size() < 2) ? move::None : best.pv[1];
+   score = best.score;
+   flag = Flag::Exact;
+   depth = best.depth;
+   pv = best.pv;
+
+   if (m_si->output != Output_Hub) return;
+
+   if (var::SMP) G_IO.lock();
+
+   for (int i = 0; i < int(lines.size()); i++) {
+      write_info(lines[i].score, lines[i].depth, lines[i].pv, i + 1);
+   }
+
+   if (var::SMP) G_IO.unlock();
+}
+
+void Search_Output::write_info(Score score, Depth depth, const Line & pv, int rank) const {
+
+   double time = this->time();
+   double speed = (time < 0.01) ? 0.0 : double(node) / time;
+
+   std::string line = "info";
+   if (depth != 0)           hub::add_pair(line, "depth", std::to_string(depth));
+   if (ply_avg() != 0.0)     hub::add_pair(line, "mean-depth", ml::ftos(ply_avg(), 1));
+   if (score != score::None) hub::add_pair(line, "score", ml::ftos(double(score) / 100.0, 2));
+   if (node != 0)            hub::add_pair(line, "nodes", std::to_string(node));
+   if (time >= 0.001)        hub::add_pair(line, "time", ml::ftos(time, 3));
+   if (speed != 0.0)         hub::add_pair(line, "nps", ml::ftos(speed / 1E6, 1));
+   if (pv.size() != 0)       hub::add_pair(line, "pv", pv.to_hub(m_pos));
+   if (rank != 0)            hub::add_pair(line, "multi-pv", std::to_string(rank)); // after the usual fields
+   hub::write(line);
 }
 
 double Search_Output::ply_avg() const {
@@ -681,6 +806,17 @@ void Search_Global::init(const Search_Input & si, Search_Output & so, const Node
 
    m_factor = 1.0;
 
+   m_root_moves.clear();
+   m_line_scores.clear();
+
+   if (si.lines > 1) {
+      m_root_moves = gen_root_moves(node);
+      m_line_scores.assign(std::min(si.lines, int(m_root_moves.size())), score::None);
+   }
+
+   m_line_moves = m_root_moves;
+   m_line_size = m_line_scores.size();
+
    // new search
 
    m_bb_size = bb_size;
@@ -727,7 +863,11 @@ void Search_Global::search(Depth depth) {
       sl(ID(id)).start_iter();
    }
 
-   sl(ID_Main).search_root_try(*m_node, m_list, depth);
+   if (multi_pv()) {
+      sl(ID_Main).search_lines_try(m_line_moves, m_line_scores, depth);
+   } else {
+      sl(ID_Main).search_root_try(*m_node, m_list, depth);
+   }
 
    // time management
 
@@ -764,6 +904,32 @@ void Search_Global::new_best_move(Move mv, Score sc, Flag flag, Depth depth, con
       }
    }
 
+   if (var::SMP) unlock();
+}
+
+void Search_Global::new_lines(const std::vector<Search_Line> & found) {
+
+   // the lines found so far at this depth, then the best others from the previous depth
+
+   std::vector<Search_Line> lines = found;
+
+   for (const Search_Line & old : m_so->lines) {
+
+      if (int(lines.size()) == m_line_size) break;
+
+      bool is_new = true;
+      for (const Search_Line & line : found) {
+         if (line.move == old.move) is_new = false;
+      }
+
+      if (is_new) lines.push_back(old);
+   }
+
+   if (int(lines.size()) < m_line_size) return; // first iteration: wait until there are enough lines
+
+   if (var::SMP) lock();
+   collect_stats(); // update search info
+   m_so->new_lines(lines);
    if (var::SMP) unlock();
 }
 
@@ -913,37 +1079,23 @@ void Search_Local::lazy_loop(Split_Point * root_sp) { // own iterative deepening
 
    try {
 
-      List list = m_sg->list0();
-      Score last = score::None;
+      if (m_sg->multi_pv()) {
 
-      for (int d = 1 + (m_id & 1); d <= Depth_Max; d++) {
+         std::vector<Root_Move> moves = m_sg->root_moves();
+         std::vector<Score> last(m_sg->line_size(), score::None);
 
-         int am = G_Tune.asp, bm = G_Tune.asp;
+         for (int d = 1 + (m_id & 1); d <= Depth_Max; d++) {
+            search_lines(moves, last, Depth(d), false);
+         }
 
-         while (true) {
+      } else {
 
-            bool full = d < 4 || !score::is_eval(last) || std::max(am, bm) >= 500;
+         List list = m_sg->list0();
+         Score last = score::None;
 
-            Local local(m_sg->node());
-            local.alpha = full ? -score::Inf : last - Score(am);
-            local.beta  = full ? +score::Inf : last + Score(bm);
-            local.depth = Depth(d);
-            local.ply = Ply_Root;
-            local.pv_node = true;
-            local.prune = true;
-            local.silent = true;
-            local.pv.clear();
-            local.list = list;
-
-            move_loop(local);
-
-            if (local.score > local.alpha && local.move != move::None) list.move_to_front(list::find(list, local.move));
-
-            if (full) { last = local.score; break; }
-            if (!score::is_eval(local.score)) { am = bm = 500; }
-            else if (local.score <= local.alpha) am *= 2;
-            else if (local.score >= local.beta)  bm *= 2;
-            else { last = local.score; break; }
+         for (int d = 1 + (m_id & 1); d <= Depth_Max; d++) {
+            Line pv;
+            last = search_line(list, last, Depth(d), false, pv);
          }
       }
 
@@ -952,6 +1104,85 @@ void Search_Local::lazy_loop(Split_Point * root_sp) { // own iterative deepening
    }
 
    pop_sp(root_sp);
+}
+
+Score Search_Local::search_line(List & list, Score last, Depth depth, bool partial, Line & pv) { // root search with its own window, not reported
+
+   int am = G_Tune.asp, bm = G_Tune.asp;
+
+   while (true) {
+
+      bool full = depth < 4 || !score::is_eval(last) || std::max(am, bm) >= 500;
+
+      Local local(m_sg->node());
+      local.alpha = full ? -score::Inf : last - Score(am);
+      local.beta  = full ? +score::Inf : last + Score(bm);
+      local.depth = depth;
+      local.ply = Ply_Root;
+      local.pv_node = true;
+      local.prune = true;
+      local.silent = true;
+      local.partial = partial;
+      local.pv.clear();
+      local.list = list;
+
+      move_loop(local);
+
+      if (local.score > local.alpha && local.move != move::None) list.move_to_front(list::find(list, local.move));
+
+      if (full || (score::is_eval(local.score) && local.score > local.alpha && local.score < local.beta)) {
+         pv = local.pv;
+         return local.score;
+      }
+
+      if (!score::is_eval(local.score)) { am = bm = 500; }
+      else if (local.score <= local.alpha) am *= 2;
+      else bm *= 2;
+   }
+}
+
+void Search_Local::search_lines(std::vector<Root_Move> & moves, std::vector<Score> & last, Depth depth, bool report) { // multi-PV
+
+   // each line is the best root move that is not in an earlier line
+
+   std::vector<Search_Line> found;
+   std::vector<Root_Move> order;
+
+   for (Score last_score : last) {
+
+      int rank = 0;
+      for (const Root_Move & rm : moves) rank = std::max(rank, rm.rank);
+
+      List list;
+      for (const Root_Move & rm : moves) {
+         if (rm.rank == rank) list.add(rm.move);
+      }
+
+      bool partial = list.size() != int(found.size() + moves.size());
+
+      Search_Line line;
+      line.score = search_line(list, last_score, depth, partial, line.pv);
+      line.move = line.pv[0];
+      line.depth = depth;
+      if (report) extend_pv(line.pv, m_sg->node(), depth);
+
+      // sort: a later line can score higher because of search instability
+
+      int i = found.size();
+      while (i > 0 && order[i - 1].rank == rank && found[i - 1].score < line.score) i--;
+
+      Move mv = line.move;
+      found.insert(found.begin() + i, line);
+      order.insert(order.begin() + i, { mv, rank });
+      moves.erase(std::find_if(moves.begin(), moves.end(), [mv] (const Root_Move & rm) { return rm.move == mv; }));
+
+      if (report) m_sg->new_lines(found);
+   }
+
+   // next iteration: best moves first
+
+   moves.insert(moves.begin(), order.begin(), order.end());
+   for (int i = 0; i < int(last.size()); i++) last[i] = found[i].score;
 }
 
 void Search_Local::give_work(Split_Point * sp) {
@@ -996,6 +1227,21 @@ void Search_Local::search_root_try(const Node & node, const List & list, Depth d
 
    pop_sp(m_sg->root_sp());
    assert(m_stack.empty());
+}
+
+void Search_Local::search_lines_try(std::vector<Root_Move> & moves, std::vector<Score> & last, Depth depth) {
+
+   assert(m_stack.empty());
+   push_sp(m_sg->root_sp());
+
+   try {
+      search_lines(moves, last, depth, true);
+   } catch (const Abort &) {
+      pop_sp(m_sg->root_sp());
+      throw;
+   }
+
+   pop_sp(m_sg->root_sp());
 }
 
 void Search_Local::join(Split_Point * sp) {
@@ -1153,8 +1399,7 @@ Score Search_Local::search(const Node & node, Score alpha, Score beta, Depth dep
 
    if (local.skip_move != move::None) key ^= Key(local.skip_move);
 
-   // 1 king against 1 king: the score depends on how many moves are left before the draw
-   key ^= Key(uint64(node.king_ending_ply()) * 0x9E3779B97F4A7C15ULL);
+   key ^= king_ending_key(node);
 
    {
       Score tt_score;
@@ -1517,7 +1762,7 @@ Depth Search_Local::extend(Move mv, const Local & local) {
 
    const Node & node = local.node();
 
-   if (local.list.size() == 1) ext += 1;
+   if (local.list.size() == 1 && !local.partial) ext += 1;
 
    if (var::Variant == var::Losing) {
 

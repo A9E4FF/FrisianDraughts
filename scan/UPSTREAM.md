@@ -18,3 +18,4 @@ to `variant = frisian`. Changes to the sources are tracked in git history.
 - 1 king against 1 king is drawn after 2 moves each, and repetition no longer ends a Frisian game (`pos.cpp`).
 - Hub: parameter values are checked, malformed commands give an `error` line instead of ending the program, no limit on
   the number of moves in `pos`, and `quit` no longer waits for the GUI to close stdin.
+- Hub: parameter `multi-pv`, several best moves in `go analyze` (see the README).

@@ -80,6 +80,28 @@ draughts has no repetition rule, so a repetition does not end a game; the search
 as a draw, and the data generator stops a game at the third repetition to save time.  The lidraughts rule that
 2 kings against 1 is drawn after 7 moves each is not applied by the engine itself; Scan's bitbases include it.
 
+## Several best moves (Hub)
+
+    set-param name=multi-pv value=5     (1 to 10, default 1 = off; can be set again before any search)
+    pos pos=...
+    level depth=20
+    go analyze
+
+The engine then reports its best moves in blocks of `info` lines, best first, each with its own score and line:
+
+    info depth=20 mean-depth=... score=0.12 nodes=... time=... nps=... pv="32-28 ..." multi-pv=1
+    info depth=20 mean-depth=... score=0.08 nodes=... time=... nps=... pv="33-29 ..." multi-pv=2
+    ...
+
+- A block is written each time one of the moves is finished. It always replaces the previous block and always has the same
+  number of lines in one search: `multi-pv`, or the number of legal moves if that is smaller.
+- During an iteration the first lines are from the new depth and the rest still from the previous depth, so look at `depth`
+  before comparing two scores.
+- `done move=...` is the move with `multi-pv=1`.
+- A GUI can tell that the engine supports this from `param name=multi-pv ...` in the answer to `hub`.
+- It only works with `go analyze`. `go think` and `go ponder` ignore the parameter, so it cannot weaken play.
+- If the position is in the bitbases, winning moves come before drawing moves and those before losing moves, whatever their score.
+
 ## Start positions from the book
 
 `scan/tools/bookdump` samples balanced start positions from `book_frisian`; see the top of

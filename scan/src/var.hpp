@@ -24,6 +24,7 @@ extern bool Ponder;
 extern bool SMP;
 extern int  Threads;
 extern int  TT_Size;
+extern int  Multi_PV;
 extern bool BB;
 extern int  BB_Size;
 
