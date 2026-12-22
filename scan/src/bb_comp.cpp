@@ -11,6 +11,7 @@
 #include "bb_comp.hpp"
 #include "common.hpp"
 #include "libmy.hpp"
+#include "thread.hpp"
 #include "util.hpp"
 
 namespace bb {
@@ -48,7 +49,7 @@ void Index_::load(const std::string & file_name, Index size) {
 
    if (!file) {
       std::cerr << "unable to open file \"" << file_name << "\"" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    m_size = size;
@@ -78,7 +79,7 @@ void Index_::load(const std::string & file_name, Index size) {
 
    if (pos != m_size) {
       std::cerr << "unmatched uncompressed size: " << file_name << ": " << m_size << " -> " << pos << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    assert(Index(m_index.size()) == index_size);

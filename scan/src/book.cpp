@@ -17,6 +17,7 @@
 #include "move.hpp"
 #include "pos.hpp"
 #include "score.hpp"
+#include "thread.hpp"
 #include "var.hpp"
 
 namespace book {
@@ -51,6 +52,8 @@ public:
 
    void clear_done ();
 
+   bool is_load () const { return !m_table.empty(); }
+
    Entry * find_entry (const Pos & pos, bool create = false);
 };
 
@@ -80,6 +83,8 @@ bool probe(const Pos & pos, Score margin, Move & move, Score & score) {
 
    move = move::None;
    score = score::None;
+
+   if (!G_Book.is_load()) return false; // turned on after "init"
 
    const Entry * entry = G_Book.find_entry(pos);
    if (entry == nullptr || !entry->node) return false;
@@ -193,7 +198,7 @@ static void load(const std::string & file_name) {
 
    if (!file) {
       std::cerr << "unable to open file \"" << file_name << "\"" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    G_Book.clear_done();
@@ -212,7 +217,7 @@ static void load(std::istream & file, const Pos & pos) {
 
    if (file.eof()) {
       std::cerr << "load(): EOF" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    if (!node) { // leaf
@@ -221,7 +226,7 @@ static void load(std::istream & file, const Pos & pos) {
 
       if (file.eof()) {
          std::cerr << "load(): EOF" << std::endl;
-         std::exit(EXIT_FAILURE);
+         quit(EXIT_FAILURE);
       }
 
    } else {

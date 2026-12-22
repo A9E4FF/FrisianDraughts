@@ -153,7 +153,26 @@ Node Node::succ(Move mv) const {
 }
 
 bool Node::is_end() const {
-   return pos::is_end(m_pos) || is_draw(3);
+
+   if (pos::is_end(m_pos)) return true;
+
+   if (var::Variant == var::Frisian) {
+      return is_king_draw(); // Frisian draughts has no repetition rule
+   } else {
+      return is_draw(3);
+   }
+}
+
+int Node::king_ending_ply() const {
+
+   if (var::Variant != var::Frisian) return 0;
+   if (m_pos.man() != 0 || bit::count(m_pos.white()) != 1 || bit::count(m_pos.black()) != 1) return 0;
+
+   return m_ply; // plies since the last capture or man move, that is since the ending began
+}
+
+bool Node::is_king_draw() const {
+   return king_ending_ply() >= 4;
 }
 
 bool Node::is_draw(int rep) const {

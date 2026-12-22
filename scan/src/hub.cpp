@@ -26,7 +26,7 @@ void error(const std::string & msg) {
 std::string read() {
 
    std::string line;
-   if (!get_line(line)) std::exit(EXIT_SUCCESS); // EOF
+   if (!get_line(line)) quit(EXIT_SUCCESS); // EOF
 
    return line;
 }
@@ -161,11 +161,11 @@ bool Scanner::is_name(const std::string & s) {
 }
 
 bool Scanner::is_blank(char c) {
-   return std::isspace(c);
+   return std::isspace((unsigned char) c);
 }
 
 bool Scanner::is_id(char c) {
-   return !std::iscntrl(c) && !is_blank(c) && c != '=' && c != '"'; // excludes '\0'
+   return !std::iscntrl((unsigned char) c) && !is_blank(c) && c != '=' && c != '"'; // excludes '\0'
 }
 
 } // namespace hub

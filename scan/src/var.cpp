@@ -9,6 +9,8 @@
 
 #include "common.hpp"
 #include "libmy.hpp"
+#include "thread.hpp"
+#include "util.hpp" // for string_is_nat
 #include "var.hpp"
 
 namespace var {
@@ -36,6 +38,19 @@ bool DXP_Board;
 bool DXP_Search;
 
 static std::map<std::string, std::string> Var;
+
+struct Range { int min; int max; };
+
+static const std::map<std::string, Range> Int_Range {
+   { "book-ply",    { 0,    20 } },
+   { "book-margin", { 0,   100 } },
+   { "threads",     { 1,    16 } }, // Search_Global::m_sl
+   { "tt-size",     { 16,   30 } },
+   { "bb-size",     { 0,     7 } },
+   { "dxp-port",    { 1, 65535 } },
+   { "dxp-time",    { 0,   999 } },
+   { "dxp-moves",   { 0,   999 } },
+};
 
 // prototypes
 
@@ -73,7 +88,7 @@ void load(const std::string & file_name) {
 
    if (!file) {
       std::cerr << "unable to open file \"" << file_name << "\"" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    while (true) {
@@ -89,7 +104,7 @@ void load(const std::string & file_name) {
 
          if (file.eof()) {
             std::cerr << "invalid INI file" << std::endl;
-            std::exit(EXIT_FAILURE);
+            quit(EXIT_FAILURE);
          }
 
          file >> name;
@@ -100,14 +115,19 @@ void load(const std::string & file_name) {
       file >> sep;
       if (file.eof() || sep != "=") {
          std::cerr << "invalid INI file" << std::endl;
-         std::exit(EXIT_FAILURE);
+         quit(EXIT_FAILURE);
       }
 
       std::string value;
       file >> value;
       if (file.eof()) {
          std::cerr << "invalid INI file" << std::endl;
-         std::exit(EXIT_FAILURE);
+         quit(EXIT_FAILURE);
+      }
+
+      if (is_param(name) && !is_valid(name, value)) {
+         std::cerr << "invalid value in \"" << file_name << "\": " << name << " = " << value << std::endl;
+         quit(EXIT_FAILURE);
       }
 
       set(name, value);
@@ -133,7 +153,7 @@ void update() {
       Variant = Losing;
    } else {
       std::cerr << "error: variant = \"" << variant << "\"" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    Book        = get_bool("book");
@@ -156,11 +176,35 @@ void update() {
    DXP_Search    = get_bool("dxp-search");
 }
 
+bool is_param(const std::string & name) {
+   return Var.find(name) != Var.end();
+}
+
+bool is_valid(const std::string & name, const std::string & value) {
+
+   if (!is_param(name)) return false;
+
+   if (name == "variant") {
+      return value == "normal" || value == "killer" || value == "breakthrough" || value == "bt"
+          || value == "frisian" || value == "losing";
+   }
+
+   if (name == "dxp-host") return !value.empty();
+
+   auto it = Int_Range.find(name);
+   if (it == Int_Range.end()) return value == "true" || value == "false"; // all others are booleans
+
+   if (value.empty() || value.size() > 6 || !string_is_nat(value)) return false;
+
+   int n = std::stoi(value);
+   return n >= it->second.min && n <= it->second.max;
+}
+
 std::string get(const std::string & name) {
 
    if (Var.find(name) == Var.end()) {
       std::cerr << "unknown variable: \"" << name << "\"" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    return Var[name];
@@ -180,7 +224,7 @@ static bool get_bool(const std::string & name) {
       return false;
    } else {
       std::cerr << "not a boolean: variable " << name << " = \"" << value << "\"" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
       return false;
    }
 }
@@ -198,6 +242,8 @@ std::string variant_name() {
       case Frisian : return "_frisian";
       case Losing :  return "_losing";
    }
+
+   return "";
 }
 
 } // namespace var

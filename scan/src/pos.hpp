@@ -90,7 +90,10 @@ public:
    Node succ (Move mv) const;
 
    bool is_end  ()        const;
-   bool is_draw (int rep) const;
+   bool is_draw (int rep) const; // position repeated "rep" times
+
+   int  king_ending_ply ()  const; // Frisian, 1 king against 1 king: plies played in that ending; otherwise 0
+   bool is_king_draw    ()  const; // Frisian, 1 king against 1 king: both sides have made 2 moves
 
 private:
 

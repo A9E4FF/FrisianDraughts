@@ -15,6 +15,7 @@
 #include <string>
 
 #include "libmy.hpp"
+#include "thread.hpp"
 
 namespace ml {
 
@@ -74,7 +75,7 @@ int get_byte(std::istream & stream) {
 
    if (!stream.get(c)) {
       std::cerr << "error while reading file" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    return int(c & 0xFF); // HACK

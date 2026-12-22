@@ -47,5 +47,7 @@ bool has_input ();
 bool peek_line (std::string & line);
 bool get_line  (std::string & line);
 
+[[noreturn]] void quit (int code); // use instead of std::exit() once listen_input() has been called
+
 #endif // !defined THREAD_HPP
 

@@ -11,6 +11,7 @@
 #include "nnet.hpp"
 #include "pos.hpp"
 #include "score.hpp"
+#include "thread.hpp"
 #include "var.hpp"
 
 static nn::Net * G_Net {nullptr};
@@ -28,7 +29,7 @@ void eval_init() {
    std::string error;
    if (!nn::net_load(*G_Net, file_name, error)) {
       std::cerr << error << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    // quantised tables (used when the CPU has AVX2); env NN_QUANT=0|16|8|32 selects the precision, default 32 (int16 tables, fitted scale, int32 sums)
