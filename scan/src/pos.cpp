@@ -63,30 +63,31 @@ Pos Pos::succ(Move mv) const {
    assert(from == to || is_empty(to));
    assert(bit::is_incl(caps, side(def)));
 
-   auto piece = m_piece;
-   auto side = m_side;
-   Bit all = this->all();
+   // plain locals instead of indexed arrays: keeps everything in registers
+
+   Bit man   = m_piece[Man];
+   Bit king  = m_piece[King];
+   Bit own   = m_side[atk];
+   Bit other = m_side[def];
 
    Bit delta = bit::bit(from) ^ bit::bit(to);
 
-   side[atk] ^= delta;
-   all ^= delta;
+   own ^= delta;
+   other &= ~caps;
 
    if (is_piece(from, King)) { // king move
-      piece[King] ^= delta;
+      king ^= delta;
    } else if (square_is_promotion(to, atk)) { // promotion
-      bit::clear(piece[Man], from);
-      bit::set(piece[King], to);
+      bit::clear(man, from);
+      bit::set(king, to);
    } else { // man move
-      piece[Man] ^= delta;
+      man ^= delta;
    }
 
-   piece[Man]  &= ~caps;
-   piece[King] &= ~caps;
-   side[def]   &= ~caps;
-   all         &= ~caps;
+   man  &= ~caps;
+   king &= ~caps;
 
-   Pos pos(piece[Man], piece[King], side[White], side[Black], all, def);
+   Pos pos(man, king, (atk == White) ? own : other, (atk == White) ? other : own, own | other, def);
 
    if (var::Variant == var::Frisian) {
 

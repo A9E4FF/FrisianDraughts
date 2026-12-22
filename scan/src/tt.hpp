@@ -35,7 +35,8 @@ private:
       uint8 pad_1; // #
    };
 
-   std::vector<Entry> m_table;
+   std::vector<Entry> m_store; // one cluster larger than the table, for alignment
+   Entry * m_table {nullptr};  // 64-byte aligned: a cluster of 4 entries is exactly one cache line
 
    int m_size {0};
    int m_mask {0};
@@ -50,6 +51,7 @@ public:
    void inc_date ();
 
    void store (Key key, Move_Index move, Score score, Flag flag, Depth depth);
+   void prefetch (Key key) const { __builtin_prefetch(&m_table[uint64(key) & m_mask]); }
    bool probe (Key key, Move_Index & move, Score & score, Flag & flag, Depth & depth);
 
 private:
