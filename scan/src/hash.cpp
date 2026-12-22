@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "hash.hpp"
 #include "libmy.hpp"
+#include "move.hpp"
 #include "pos.hpp"
 #include "var.hpp"
 
@@ -84,6 +85,26 @@ static Key table_key(Piece pc, Side sd, int index, int offset) {
    }
 
    return key;
+}
+
+bool key_after(const Pos & pos, Key key, Move mv, Key & new_key) {
+
+   if (pos.king() != 0) return false;
+
+   Side atk = pos.turn();
+   Side def = side_opp(atk);
+
+   Square from = move::from(mv, pos);
+   Square to   = move::to(mv, pos);
+   if (square_is_promotion(to, atk)) return false;
+
+   key ^= Key_Piece[atk][Man][from];
+   key ^= Key_Piece[atk][Man][to];
+   for (Square sq : move::captured(mv, pos)) key ^= Key_Piece[def][Man][sq];
+   key ^= Key_Turn;
+
+   new_key = key;
+   return true;
 }
 
 Key key(const Pos & pos) {

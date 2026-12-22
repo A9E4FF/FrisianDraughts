@@ -25,7 +25,8 @@ void TT::set_size(int size) {
    m_size = size;
    m_mask = (size - 1) & -Cluster_Size;
 
-   m_table.resize(m_size);
+   m_store.resize(m_size + Cluster_Size);
+   m_table = reinterpret_cast<Entry *>((reinterpret_cast<std::uintptr_t>(m_store.data()) + 63) & ~std::uintptr_t(63));
 
    clear();
 }
@@ -39,7 +40,7 @@ void TT::clear() {
    entry.score = score::None;
    entry.flag = int(Flag::None);
 
-   std::fill(m_table.begin(), m_table.end(), entry);
+   std::fill(m_table, m_table + m_size, entry);
 
    set_date(0);
 }

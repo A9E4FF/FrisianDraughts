@@ -14,10 +14,10 @@ class Pos;
 
 void sort_clear ();
 
-void good_move (Move mv, const Pos & pos);
-void bad_move  (Move mv, const Pos & pos);
+void good_move (Move mv, const Pos & pos, int th = 0); // th: history table (one per thread)
+void bad_move  (Move mv, const Pos & pos, int th = 0);
 
-void sort_moves (List & list, const Pos & pos, Move_Index tt_move);
+void sort_moves (List & list, const Pos & pos, Move_Index tt_move, int th = 0);
 
 #endif // !defined SORT_HPP
 
