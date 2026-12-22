@@ -190,6 +190,7 @@ static void hub_command(Game & game, Search_Input & si, bool & init_done) {
       si.input = true;
       si.output = Output_Hub;
       si.ponder = ponder;
+      si.lines = analyze ? var::Multi_PV : 1; // never when playing
 
       if (pos::is_end(game.pos())) { // nothing to search
          hub::write("done");
@@ -236,6 +237,7 @@ static void hub_command(Game & game, Search_Input & si, bool & init_done) {
       param_int ("threads", 1, 16);
       param_int ("tt-size", 16, 30);
       param_int ("bb-size", 0, 7);
+      param_int ("multi-pv", 1, 10);
 
       hub::write("wait");
 

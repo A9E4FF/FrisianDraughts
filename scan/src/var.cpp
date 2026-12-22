@@ -25,6 +25,7 @@ bool Ponder;
 bool SMP;
 int  Threads;
 int  TT_Size;
+int  Multi_PV;
 bool BB;
 int  BB_Size;
 
@@ -47,6 +48,7 @@ static const std::map<std::string, Range> Int_Range {
    { "threads",     { 1,    16 } }, // Search_Global::m_sl
    { "tt-size",     { 16,   30 } },
    { "bb-size",     { 0,     7 } },
+   { "multi-pv",    { 1,    10 } },
    { "dxp-port",    { 1, 65535 } },
    { "dxp-time",    { 0,   999 } },
    { "dxp-moves",   { 0,   999 } },
@@ -69,6 +71,7 @@ void init() {
    set("threads", "1");
    set("tt-size", "24");
    set("bb-size", "5");
+   set("multi-pv", "1");
 
    set("dxp-server", "true");
    set("dxp-host", "127.0.0.1");
@@ -165,6 +168,8 @@ void update() {
    TT_Size     = 1 << get_int("tt-size");
    BB_Size     = get_int("bb-size");
    BB          = BB_Size > 0;
+
+   Multi_PV    = get_int("multi-pv");
 
    DXP_Server    = get_bool("dxp-server");
    DXP_Host      = get("dxp-host");

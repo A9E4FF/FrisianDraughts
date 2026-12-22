@@ -5,6 +5,7 @@
 // includes
 
 #include <string>
+#include <vector>
 
 #include "common.hpp"
 #include "libmy.hpp"
@@ -55,6 +56,14 @@ public:
    std::string to_hub    (const Pos & pos) const;
 };
 
+struct Search_Line { // one of the best root moves (multi-PV)
+
+   Move move {move::None};
+   Score score {score::None};
+   Depth depth {Depth(0)};
+   Line pv;
+};
+
 class Search_Input {
 
 public:
@@ -71,6 +80,7 @@ public:
    double time {1E6};
    double inc {0.0};
    bool ponder {false};
+   int lines {1}; // multi-PV: number of best moves to report
 
 public:
 
@@ -89,6 +99,7 @@ public:
    Flag flag {Flag::None};
    Depth depth {Depth(0)};
    Line pv;
+   std::vector<Search_Line> lines; // multi-PV only, best first
 
    int64 node {0};
    int64 leaf {0};
@@ -111,8 +122,14 @@ public:
    void new_best_move (Move mv, Score sc = score::None);
    void new_best_move (Move mv, Score sc, Flag flag, Depth depth, const Line & pv);
 
+   void new_lines (const std::vector<Search_Line> & lines);
+
    double ply_avg () const;
    double time    () const;
+
+private:
+
+   void write_info (Score sc, Depth depth, const Line & pv, int rank) const;
 };
 
 // search parameters (defaults = shipped behaviour; tools/timematch and searchbench can override them)
