@@ -167,7 +167,7 @@ int main(int argc, char * argv[]) {
       for (int ply = 0; ply < 250 && (int) list.size() < positions; ply++) {
          const Node & nd = nodes.back();
          const Pos & p = nd;
-         if (pos::is_end(p) || nd.is_end()) break;
+         if (pos::is_end(p) || nd.is_end() || nd.is_draw(3)) break;
          List moves;
          gen_moves(moves, p);
          if (moves.size() == 0) break;

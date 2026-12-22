@@ -113,7 +113,7 @@ int main(int argc, char * argv[]) {
          const Pos & pos = node;
 
          if (pos::is_end(pos)) { winner = (pos.turn() == White) ? 1 : 0; break; }
-         if (node.is_end()) { winner = -1; break; }
+         if (node.is_end() || node.is_draw(3)) { winner = -1; break; }
 
          List list;
          gen_moves(list, pos);

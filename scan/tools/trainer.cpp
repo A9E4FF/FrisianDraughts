@@ -153,6 +153,18 @@ static Eval_Result validate(const std::vector<Sample> & data, size_t from, size_
    return r;
 }
 
+// Reject data that cannot come from datagen: the feature code indexes tables with these fields.
+static bool sample_is_ok(const Sample & s) {
+
+   const uint64_t squares = 0x7DF3EF9F7CFBE7DFull; // the 50 squares (see common.hpp)
+
+   if (((s.wm | s.bm | s.wk | s.bk) & ~squares) != 0) return false;
+   if ((s.wm & s.bm) != 0 || (s.wk & s.bk) != 0 || ((s.wm | s.bm) & (s.wk | s.bk)) != 0) return false;
+   if (__builtin_popcountll(s.wm) > 20 || __builtin_popcountll(s.bm) > 20) return false;
+
+   return s.turn <= 1 && s.count[0] <= 3 && s.count[1] <= 3 && s.result >= -1 && s.result <= +1;
+}
+
 static bool load_samples(const std::string & file_name, std::vector<Sample> & out, long long limit) {
 
    std::FILE * f = std::fopen(file_name.c_str(), "rb");
@@ -160,8 +172,20 @@ static bool load_samples(const std::string & file_name, std::vector<Sample> & ou
 
    const size_t chunk = 1 << 16;
    std::vector<Sample> buf(chunk);
+   long long pos = 0;
    while (true) {
-      size_t n = std::fread(buf.data(), sizeof(Sample), chunk, f);
+      size_t bytes = std::fread(buf.data(), 1, chunk * sizeof(Sample), f);
+      size_t n = bytes / sizeof(Sample);
+      for (size_t i = 0; i < n; i++) {
+         if (!sample_is_ok(buf[i])) {
+            std::cerr << file_name << ": record " << pos + (long long) i << " is not a valid position; the file is damaged "
+                      << "(a record cut off by a killed run shifts everything after it)\n";
+            std::fclose(f);
+            return false;
+         }
+      }
+      pos += (long long) n;
+      if (bytes % sizeof(Sample) != 0) std::cerr << file_name << ": ignoring an incomplete record at the end\n";
       if (n == 0) break;
       out.insert(out.end(), buf.begin(), buf.begin() + n);
       if (limit > 0 && (long long) out.size() >= limit) break;

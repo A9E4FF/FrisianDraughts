@@ -15,7 +15,7 @@
 // folder (parent) and in scan\tools.  Default working folder of datagen is the scan folder
 // (data\eval_frisian.net); with --legacy it is tools\legacy (data\eval_frisian).
 // Default output: <scan>\gen_data\gen_<seed>.bin; existing files are appended to and count
-// towards the target, so a stopped run can simply be restarted.
+// towards the target, so a stopped run can simply be restarted (datagen then plays new games).
 // Build: see tools/Makefile.win (MinGW) -- needs only the Win32 API.
 
 #include <windows.h>
