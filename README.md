@@ -10,7 +10,7 @@ are added.
 | Path | What |
 |---|---|
 | `scan/src/` | the engine (Scan 3.1 + new evaluation `nnet.hpp/.cpp`, `eval.cpp`) |
-| `scan/data/` | `book_frisian` (opening book), `eval_frisian.net` (the network) |
+| `scan/data/` | `book_frisian` (opening book), `eval_frisian.net` (the network, gen2mix) |
 | `scan/tools/` | trainer, data generator, test and helper programs (below) |
 | `scan/tools/legacy/` | the original Scan pattern evaluation, used only to make the very first training labels |
 | `hub_match_patch/` | changes to the user's hub_match tool (random start positions from a book) |
