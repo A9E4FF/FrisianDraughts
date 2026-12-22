@@ -23,8 +23,9 @@ const int Move_Index_Size {1 << 12};
 
 const int Stage_Size {300};
 
-const std::string Engine_Name    {"Scan"};
-const std::string Engine_Version {"3.1"};
+const std::string Engine_Name    {"Run"}; // "rún"; ASCII because GUIs and DXP may not handle UTF-8
+const std::string Engine_Version {"0.2"};
+const std::string Engine_Author  {"A9E4FF, based on Scan 3.1 by Fabien Letouzey"};
 
 // types
 

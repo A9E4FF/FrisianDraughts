@@ -4,12 +4,18 @@
 //
 //   gen_launcher.exe [--processes 9] [--target 5000000] [--depth 8] [--tt 22] [--seed 100]
 //                    [--out-dir <dir>] [--openings <file>] [--legacy] [--games-per-process N]
+//                    [--depth-max 12] [--random-prob 0.08] [--hours H]
+//
+// --depth-max D: each game picks a random depth from --depth to D.  --random-prob: chance of a
+// random move per ply in the first 30 plies.  --hours: start no new game after H hours.
+// Default openings: tools\frisian_book_train.txt (from booksplit) if it exists, otherwise the full
+// book tools\frisian_book_6-14_60.txt.
 //
 // Looks for datagen.exe (or, with --legacy, datagen_legacy.exe) in its own folder, in the scan
 // folder (parent) and in scan\tools.  Default working folder of datagen is the scan folder
 // (data\eval_frisian.net); with --legacy it is tools\legacy (data\eval_frisian).
 // Default output: <scan>\gen_data\gen_<seed>.bin; existing files are appended to and count
-// towards the target, so a stopped run can simply be restarted.
+// towards the target, so a stopped run can simply be restarted (datagen then plays new games).
 // Build: see tools/Makefile.win (MinGW) -- needs only the Win32 API.
 
 #include <windows.h>
@@ -50,7 +56,8 @@ static void fail(const std::string & msg) {
 
 int main(int argc, char ** argv) {
 
-   int processes = 9, depth = 8, tt = 22, seed = 100, games = 100000;
+   int processes = 9, depth = 8, depth_max = 0, tt = 22, seed = 100, games = 100000;
+   std::string random_prob, hours;
    long long target = 5000000;
    bool legacy = false;
    std::string out_dir, openings;
@@ -61,6 +68,9 @@ int main(int argc, char ** argv) {
       if      (a == "--processes")        processes = std::atoi(next().c_str());
       else if (a == "--target")           target = std::atoll(next().c_str());
       else if (a == "--depth")            depth = std::atoi(next().c_str());
+      else if (a == "--depth-max")        depth_max = std::atoi(next().c_str());
+      else if (a == "--random-prob")      random_prob = next();
+      else if (a == "--hours")            hours = next();
       else if (a == "--tt")               tt = std::atoi(next().c_str());
       else if (a == "--seed")             seed = std::atoi(next().c_str());
       else if (a == "--games-per-process") games = std::atoi(next().c_str());
@@ -89,7 +99,8 @@ int main(int argc, char ** argv) {
    if (!exists(cwd)) fail("working folder not found: " + cwd);
 
    if (openings.empty()) {
-      for (const char * c : {"\\tools\\frisian_book_6-14_60.txt", "\\frisian_book_6-14_60.txt"})
+      for (const char * c : {"\\tools\\frisian_book_train.txt", "\\frisian_book_train.txt",
+                             "\\tools\\frisian_book_6-14_60.txt", "\\frisian_book_6-14_60.txt"})
          if (exists(scan + c)) { openings = scan + c; break; }
    }
    if (!openings.empty()) openings = abs_path(openings);
@@ -98,9 +109,9 @@ int main(int argc, char ** argv) {
    CreateDirectoryA(out_dir.c_str(), nullptr);
 
    std::printf("datagen   : %s\nworking in: %s\nopenings  : %s\noutput    : %s\n"
-               "processes : %d   depth %d   target %lld positions\n\n",
+               "processes : %d   depth %d to %d   target %lld positions\n\n",
                exe.c_str(), cwd.c_str(), openings.empty() ? "(none)" : openings.c_str(), out_dir.c_str(),
-               processes, depth, target);
+               processes, depth, depth_max > depth ? depth_max : depth, target);
 
    // all children die with this process
    HANDLE job = CreateJobObjectA(nullptr, nullptr);
@@ -119,6 +130,9 @@ int main(int argc, char ** argv) {
                         " --depth " + std::to_string(depth) + " --seed " + std::to_string(s) +
                         " --tt " + std::to_string(tt);
       if (!openings.empty()) cmd += " --openings \"" + openings + "\"";
+      if (depth_max > depth) cmd += " --depth-max " + std::to_string(depth_max);
+      if (!random_prob.empty()) cmd += " --random-prob " + random_prob;
+      if (!hours.empty()) cmd += " --hours " + hours;
 
       SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};
       HANDLE log = CreateFileA((base + ".log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS,

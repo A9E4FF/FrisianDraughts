@@ -43,6 +43,9 @@ void load   (const std::string & file_name);
 void update ();
 
 std::string get (const std::string & name);
+
+bool is_param (const std::string & name);
+bool is_valid (const std::string & name, const std::string & value); // known parameter and usable value?
 void        set (const std::string & name, const std::string & value);
 
 std::string variant_name ();

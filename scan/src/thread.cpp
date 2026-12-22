@@ -1,6 +1,8 @@
 
 // includes
 
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
@@ -53,6 +55,19 @@ static void input_program(Input * input) {
    }
 
    input->put_eof();
+}
+
+void quit(int code) {
+
+   // The input thread is usually blocked reading stdin.  std::exit() would wait for that read before
+   // it can close the stream, so the program would hang until the GUI closes its side of the pipe.
+
+   std::cout.flush();
+   std::cerr.flush();
+   std::fflush(stdout);
+   std::fflush(stderr);
+
+   std::_Exit(code);
 }
 
 bool has_input() {

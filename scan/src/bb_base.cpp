@@ -51,6 +51,7 @@ const int Order[Value_Size] { 2, 0, 3, 1 }; // DLWU -> LUDW
 // variables
 
 static Base G_Base[ID_Size];
+static int G_Load_Size {0}; // "bb-size" can be raised after init()
 
 // prototypes
 
@@ -61,6 +62,8 @@ static bool is_load (int size);
 void init() {
 
    std::cout << "init bitbase" << std::endl;
+
+   G_Load_Size = var::BB_Size;
 
    for (int i = 0; i < ID_Size; i++) {
 
@@ -73,7 +76,7 @@ void init() {
 }
 
 static bool is_load(int size) {
-   return var::BB && size <= var::BB_Size;
+   return var::BB && size <= var::BB_Size && size <= G_Load_Size;
 }
 
 bool pos_is_load(const Pos & pos) {

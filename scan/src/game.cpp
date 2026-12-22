@@ -30,8 +30,8 @@ void Game::reset() {
 
    m_node.clear();
 
-   m_node.add(Node(m_pos_start));
-   assert(m_node.size() == m_ply + 1);
+   m_node.push_back(Node(m_pos_start));
+   assert(int(m_node.size()) == m_ply + 1);
 
    m_clock[White] = m_time;
    m_clock[Black] = m_time;
@@ -39,8 +39,12 @@ void Game::reset() {
 
 void Game::add_move(Move mv, double time) {
 
-   m_move.set_size(m_ply); // truncate move list
-   m_move.add({mv, float(time)});
+   m_move.resize(m_ply); // truncate move list
+
+   Move_Info info;
+   info.move = mv;
+   info.time = float(time);
+   m_move.push_back(info);
 
    play_move();
 }
@@ -62,8 +66,8 @@ void Game::play_move() {
       m_clock[Black] += m_time;
    }
 
-   m_node.add(node().succ(mv));
-   assert(m_node.size() == m_ply + 1);
+   m_node.push_back(node().succ(mv));
+   assert(int(m_node.size()) == m_ply + 1);
 }
 
 void Game::go_to(int ply) {
@@ -91,7 +95,7 @@ int Game::result(bool use_bb, Side sd) const {
 
    if (pos::is_end(pos())) {
       res = pos::result(pos(), White);
-   } else if (node().is_draw(3)) {
+   } else if (node().is_end()) { // draw by rule
       res = 0;
    } else if (use_bb && bb::pos_is_load(pos())) {
       res = bb::value_nega(bb::probe(pos()), turn()); // for white

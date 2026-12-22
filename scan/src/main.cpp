@@ -1,11 +1,13 @@
 
 // includes
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -63,6 +65,9 @@ static Terminal G_Terminal;
 // prototypes
 
 static void hub_loop ();
+static void hub_command (Game & game, Search_Input & si, bool & init_done);
+
+static Depth depth_clamp (int depth, int min);
 
 static void disp_game (const Game & game);
 
@@ -115,7 +120,7 @@ int main(int argc, char * argv[]) {
    } else {
 
       std::cerr << "usage: " << argv[0] << " <command>" << std::endl;
-      std::exit(EXIT_FAILURE);
+      quit(EXIT_FAILURE);
    }
 
    return EXIT_SUCCESS;
@@ -125,248 +130,283 @@ static void hub_loop() {
 
    Game game;
    Search_Input si;
+   bool init_done = false;
 
    while (true) {
 
-      std::string line = hub::read();
-      hub::Scanner scan(line);
+      try {
+         hub_command(game, si, init_done);
+      } catch (const Bad_Input &) { // from hub::Scanner
+         hub::error("syntax error");
+      } catch (const std::invalid_argument &) { // from std::stoi() etc
+         hub::error("bad number");
+      } catch (const std::out_of_range &) {
+         hub::error("number out of range");
+      }
+   }
+}
 
-      if (scan.eos()) { // empty line
-         hub::error("missing command");
-         continue;
+static void hub_command(Game & game, Search_Input & si, bool & init_done) {
+
+   std::string line = hub::read();
+   hub::Scanner scan(line);
+
+   if (scan.eos()) { // empty line
+      hub::error("missing command");
+      return;
+   }
+
+   std::string command = scan.get_command();
+
+   if (false) {
+
+   } else if (command == "go") {
+
+      if (!init_done) {
+         hub::error("go before init");
+         return;
       }
 
-      std::string command = scan.get_command();
+      bool think = false; // ignored
+      bool ponder = false;
+      bool analyze = false;
 
-      if (false) {
+      while (!scan.eos()) {
 
-      } else if (command == "go") {
+         auto p = scan.get_pair();
 
-         bool think = false; // ignored
-         bool ponder = false;
-         bool analyze = false;
-
-         while (!scan.eos()) {
-
-            auto p = scan.get_pair();
-
-            if (false) {
-            } else if (p.name == "think") {
-               think = true;
-            } else if (p.name == "ponder") {
-               ponder = true;
-            } else if (p.name == "analyze") {
-               analyze = true;
-            }
+         if (false) {
+         } else if (p.name == "think") {
+            think = true;
+         } else if (p.name == "ponder") {
+            ponder = true;
+         } else if (p.name == "analyze") {
+            analyze = true;
          }
+      }
 
-         si.move = !analyze;
-         si.book = !analyze;
-         si.input = true;
-         si.output = Output_Hub;
-         si.ponder = ponder;
+      si.move = !analyze;
+      si.book = !analyze;
+      si.input = true;
+      si.output = Output_Hub;
+      si.ponder = ponder;
 
-         Search_Output so;
-         search(so, game.node(), si);
-
-         Move move = so.move;
-         Move answer = so.answer;
-
-         if (move == move::None) move = quick_move(game.node());
-
-         if (move != move::None && answer == move::None) {
-            answer = quick_move(game.node().succ(move));
-         }
-
-         Pos p0 = game.pos();
-         Pos p1 = p0;
-         if (move != move::None) p1 = p0.succ(move);
-
-         std::string line = "done";
-         if (move   != move::None) hub::add_pair(line, "move",   move::to_hub(move, p0));
-         if (answer != move::None) hub::add_pair(line, "ponder", move::to_hub(answer, p1));
-         hub::write(line);
-
+      if (pos::is_end(game.pos())) { // nothing to search
+         hub::write("done");
          si.init(); // reset level
+         return;
+      }
 
-      } else if (command == "hub") {
+      Search_Output so;
+      search(so, game.node(), si);
 
-         std::string line = "id";
-         hub::add_pair(line, "name", Engine_Name);
-         hub::add_pair(line, "version", Engine_Version);
-         hub::add_pair(line, "author", "Fabien Letouzey");
-         hub::add_pair(line, "country", "France");
-         hub::write(line);
+      Move move = so.move;
+      Move answer = so.answer;
 
-         param_enum("variant", "normal killer bt frisian losing");
-         param_bool("book");
-         param_int ("book-ply", 0, 20);
-         param_int ("book-margin", 0, 100);
-         param_bool("ponder");
-         param_int ("threads", 1, 16);
-         param_int ("tt-size", 16, 30);
-         param_int ("bb-size", 0, 7);
+      if (move == move::None) move = quick_move(game.node());
 
-         hub::write("wait");
+      if (move != move::None && answer == move::None) {
+         answer = quick_move(game.node().succ(move));
+      }
 
-      } else if (command == "init") {
+      Pos p0 = game.pos();
+      Pos p1 = p0;
+      if (move != move::None) p1 = p0.succ(move);
 
-         init_low();
-         hub::write("ready");
+      std::string line = "done";
+      if (move   != move::None) hub::add_pair(line, "move",   move::to_hub(move, p0));
+      if (answer != move::None) hub::add_pair(line, "ponder", move::to_hub(answer, p1));
+      hub::write(line);
 
-      } else if (command == "level") {
+      si.init(); // reset level
 
-         int depth = -1;
-         int64 nodes = -1;
-         double move_time = -1.0;
+   } else if (command == "hub") {
 
-         bool smart = false;
-         int moves = 0;
-         double game_time = 30.0;
-         double inc = 0.0;
+      std::string line = "id";
+      hub::add_pair(line, "name", Engine_Name);
+      hub::add_pair(line, "version", Engine_Version);
+      hub::add_pair(line, "author", Engine_Author);
+      hub::write(line);
 
-         bool infinite = false; // ignored
-         bool ponder = false; // ignored
+      param_enum("variant", "frisian");
+      param_bool("book");
+      param_int ("book-ply", 0, 20);
+      param_int ("book-margin", 0, 100);
+      param_bool("ponder");
+      param_int ("threads", 1, 16);
+      param_int ("tt-size", 16, 30);
+      param_int ("bb-size", 0, 7);
 
-         while (!scan.eos()) {
+      hub::write("wait");
 
-            auto p = scan.get_pair();
+   } else if (command == "init") {
 
-            if (false) {
-            } else if (p.name == "depth") {
-               depth = std::stoi(p.value);
-            } else if (p.name == "nodes") {
-               nodes = std::stoll(p.value);
-            } else if (p.name == "move-time") {
-               move_time = std::stod(p.value);
-            } else if (p.name == "moves") {
-               smart = true;
-               moves = std::stoi(p.value);
-            } else if (p.name == "time") {
-               smart = true;
-               game_time = std::stod(p.value);
-            } else if (p.name == "inc") {
-               smart = true;
-               inc = std::stod(p.value);
-            } else if (p.name == "infinite") {
-               infinite = true;
-            } else if (p.name == "ponder") {
-               ponder = true;
-            }
+      init_low();
+      init_done = true;
+      hub::write("ready");
+
+   } else if (command == "level") {
+
+      int depth = -1;
+      int64 nodes = -1;
+      double move_time = -1.0;
+
+      bool smart = false;
+      int moves = 0;
+      double game_time = 30.0;
+      double inc = 0.0;
+
+      bool infinite = false; // ignored
+      bool ponder = false; // ignored
+
+      while (!scan.eos()) {
+
+         auto p = scan.get_pair();
+
+         if (false) {
+         } else if (p.name == "depth") {
+            depth = std::stoi(p.value);
+         } else if (p.name == "nodes") {
+            nodes = std::stoll(p.value);
+         } else if (p.name == "move-time") {
+            move_time = std::stod(p.value);
+         } else if (p.name == "moves") {
+            smart = true;
+            moves = std::stoi(p.value);
+         } else if (p.name == "time") {
+            smart = true;
+            game_time = std::stod(p.value);
+         } else if (p.name == "inc") {
+            smart = true;
+            inc = std::stod(p.value);
+         } else if (p.name == "infinite") {
+            infinite = true;
+         } else if (p.name == "ponder") {
+            ponder = true;
          }
+      }
 
-         if (depth >= 0) si.depth = Depth(depth);
-         if (nodes >= 0) si.nodes = nodes;
-         if (move_time >= 0.0) si.time = move_time;
+      if (depth >= 0) si.depth = depth_clamp(depth, 1);
+      if (nodes >= 0) si.nodes = nodes;
+      if (move_time >= 0.0) si.time = move_time;
 
-         if (smart) si.set_time(moves, game_time, inc);
+      if (smart) si.set_time(moves, game_time, inc);
 
-      } else if (command == "new-game") {
+   } else if (command == "new-game") {
 
-         G_TT.clear();
+      G_TT.clear();
 
-      } else if (command == "ping") {
+   } else if (command == "ping") {
 
-         hub::write("pong");
+      hub::write("pong");
 
-      } else if (command == "ponder-hit") {
+   } else if (command == "ponder-hit") {
 
-         // no-op (handled during search)
+      // no-op (handled during search)
 
-      } else if (command == "pos") {
+   } else if (command == "pos") {
 
-         std::string pos = pos_hub(pos::Start);
-         std::string moves;
+      std::string pos = pos_hub(pos::Start);
+      std::string moves;
 
-         while (!scan.eos()) {
+      while (!scan.eos()) {
 
-            auto p = scan.get_pair();
+         auto p = scan.get_pair();
 
-            if (false) {
-            } else if (p.name == "start") {
-               pos = pos_hub(pos::Start);
-            } else if (p.name == "pos") {
-               pos = p.value;
-            } else if (p.name == "moves") {
-               moves = p.value;
-            }
+         if (false) {
+         } else if (p.name == "start") {
+            pos = pos_hub(pos::Start);
+         } else if (p.name == "pos") {
+            pos = p.value;
+         } else if (p.name == "moves") {
+            moves = p.value;
          }
+      }
 
-         // position
+      // position
+
+      try {
+         game.init(pos_from_hub(pos));
+      } catch (const Bad_Input &) {
+         hub::error("bad position");
+         return;
+      }
+
+      // moves
+
+      std::stringstream ss(moves);
+
+      std::string arg;
+
+      while (ss >> arg) {
 
          try {
-            game.init(pos_from_hub(pos));
-         } catch (const Bad_Input &) {
-            hub::error("bad position");
-            continue;
-         }
 
-         // moves
+            Move mv = move::from_hub(arg, game.pos());
 
-         std::stringstream ss(moves);
-
-         std::string arg;
-
-         while (ss >> arg) {
-
-            try {
-
-               Move mv = move::from_hub(arg, game.pos());
-
-               if (!move::is_legal(mv, game.pos())) {
-                  hub::error("illegal move");
-                  break;
-               } else {
-                  game.add_move(mv);
-               }
-
-            } catch (const Bad_Input &) {
-
-               hub::error("bad move");
+            if (!move::is_legal(mv, game.pos())) {
+               hub::error("illegal move");
                break;
+            } else {
+               game.add_move(mv);
             }
+
+         } catch (const Bad_Input &) {
+
+            hub::error("bad move");
+            break;
          }
-
-         si.init(); // reset level
-
-      } else if (command == "quit") {
-
-         std::exit(EXIT_SUCCESS);
-
-      } else if (command == "set-param") {
-
-         std::string name;
-         std::string value;
-
-         while (!scan.eos()) {
-
-            auto p = scan.get_pair();
-
-            if (false) {
-            } else if (p.name == "name") {
-               name = p.value;
-            } else if (p.name == "value") {
-               value = p.value;
-            }
-         }
-
-         if (name.empty()) {
-            hub::error("missing name");
-            continue;
-         }
-
-         var::set(name, value);
-         var::update();
-
-      } else if (command == "stop") {
-
-         // no-op (handled during search)
-
-      } else { // unknown command
-
-         hub::error("bad command");
-         continue;
       }
+
+      si.init(); // reset level
+
+   } else if (command == "quit") {
+
+      quit(EXIT_SUCCESS);
+
+   } else if (command == "set-param") {
+
+      std::string name;
+      std::string value;
+
+      while (!scan.eos()) {
+
+         auto p = scan.get_pair();
+
+         if (false) {
+         } else if (p.name == "name") {
+            name = p.value;
+         } else if (p.name == "value") {
+            value = p.value;
+         }
+      }
+
+      if (name.empty()) {
+         hub::error("missing name");
+         return;
+      }
+
+      if (!var::is_param(name)) {
+         hub::error("unknown parameter");
+         return;
+      }
+
+      if (!var::is_valid(name, value) || (name == "variant" && value != "frisian")) { // no data for other variants
+         hub::error("bad parameter value");
+         return;
+      }
+
+      var::set(name, value);
+      var::update();
+
+   } else if (command == "stop") {
+
+      // no-op (handled during search)
+
+   } else { // unknown command
+
+      hub::error("bad command");
+      return;
    }
 }
 
@@ -409,7 +449,14 @@ void Terminal::loop() {
 
       } else {
 
-         mv = user_move();
+         try {
+            mv = user_move();
+         } catch (const std::logic_error &) { // from std::stoi() etc
+            std::cout << "bad number\n";
+            std::cout << std::endl;
+            continue;
+         }
+
          if (mv == move::None) continue; // assume command
       }
 
@@ -430,7 +477,7 @@ Move Terminal::user_move() {
    std::cout << "> " << std::flush;
 
    std::string line;
-   if (!get_line(line)) std::exit(EXIT_SUCCESS); // EOF
+   if (!get_line(line)) quit(EXIT_SUCCESS); // EOF
 
    std::cout << std::endl;
 
@@ -471,7 +518,7 @@ Move Terminal::user_move() {
       std::string arg;
       ss >> arg;
 
-      m_depth = Depth(std::stoi(arg));
+      m_depth = depth_clamp(std::stoi(arg), 1);
 
    } else if (command == "fen") {
 
@@ -538,7 +585,7 @@ Move Terminal::user_move() {
 
    } else if (command == "q") {
 
-      std::exit(EXIT_SUCCESS);
+      quit(EXIT_SUCCESS);
 
    } else if (command == "r") {
 
@@ -612,6 +659,10 @@ void Terminal::go_to(int ply) {
       m_computer[m_game.turn()] = false;
       m_computer[side_opp(m_game.turn())] = opp;
    }
+}
+
+static Depth depth_clamp(int depth, int min) {
+   return Depth(std::max(min, std::min(depth, int(Depth_Max))));
 }
 
 static void disp_game(const Game & game) {

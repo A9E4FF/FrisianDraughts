@@ -744,7 +744,7 @@ void Search_Global::poll() {
    if (m_si->input && has_input()) {
 
       std::string line;
-      if (!peek_line(line)) std::exit(EXIT_SUCCESS); // EOF
+      if (!peek_line(line)) quit(EXIT_SUCCESS); // EOF
 
       std::stringstream ss(line);
 
@@ -1038,7 +1038,7 @@ Score Search_Local::search(const Node & node, Score alpha, Score beta, Depth dep
 
    pv.clear();
 
-   if (node.is_draw(2)) return leaf(Score(0), ply);
+   if (node.is_draw(2) || node.is_king_draw()) return leaf(Score(0), ply);
 
    if (depth <= 0) return qs(node, alpha, beta, Depth(0), ply, pv);
 
@@ -1069,6 +1069,9 @@ Score Search_Local::search(const Node & node, Score alpha, Score beta, Depth dep
    Key key = hash::key(node);
 
    if (local.skip_move != move::None) key ^= Key(local.skip_move);
+
+   // 1 king against 1 king: the score depends on how many moves are left before the draw
+   key ^= Key(uint64(node.king_ending_ply()) * 0x9E3779B97F4A7C15ULL);
 
    {
       Score tt_score;

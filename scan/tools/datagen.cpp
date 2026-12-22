@@ -5,6 +5,9 @@
 //     (starts 9 copies of itself; --out is then a prefix, files <out>_<seed>.bin / .log)
 //           [--openings book.txt] [--random-plies 4] [--random-prob 0.05]
 //           [--tt 22] [--max-plies 400] [--adjudicate 6.0]
+//           [--depth-max 12] [--hours H]
+//   --depth-max D: each game picks a random search depth from --depth to D.
+//   --hours H: start no new game after H hours (the running game is finished and written).
 //
 // Plays Frisian games of the engine against itself; one process = one search thread.
 // --processes P starts P copies of the program in parallel (Windows and Linux).  For every position where the side to move
@@ -16,10 +19,15 @@
 //   datagen_legacy  links the original Scan 3.1 pattern evaluation, only to produce the very
 //                   first labels; run it from scan/tools/legacy (needs data/eval_frisian there)
 //
+// An existing output file is appended to.  The games then depend on --seed and on the number of positions
+// already in the file, so a restarted run does not repeat games.  Runs into different files need seeds that
+// do not overlap: --processes P uses the seeds S+1 .. S+P.
+//
 // Openings: a text file with one FEN per line (see bookdump); one is picked at random per game.
 // Without --openings the games start from the standard position after --random-plies random moves.
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -31,8 +39,11 @@
 #include <vector>
 
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
 #else
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -67,6 +78,8 @@ struct Settings {
    int max_plies = 400;
    double adjudicate = 6.0;  // |score| in men that decides a game when held for 5 plies
    int processes = 1;        // > 1: start this many copies of the program (see launch())
+   int depth_max = 0;        // > depth: pick a random depth in [depth, depth_max] for each game
+   double hours = 0.0;       // > 0: start no new game after this many hours
    std::string log;          // write the progress lines to this file instead of the screen
 };
 
@@ -133,6 +146,30 @@ static int launch(const Settings & set, const std::vector<std::string> & args, c
    return 0;
 }
 
+// Number of whole records already in the output file, 0 if there is none.  A record that was cut off when
+// an earlier run was killed is removed: appending after it would shift everything that follows.
+// Returns -1 on failure.
+static long long prepare_output(const std::string & file_name) {
+
+   const long long record = (long long) sizeof(nn::Sample);
+
+#ifdef _WIN32
+   int fd = _open(file_name.c_str(), _O_RDWR | _O_BINARY);
+   if (fd < 0) return errno == ENOENT ? 0 : -1;
+   long long size = _lseeki64(fd, 0, SEEK_END);
+   bool ok = size >= 0 && (size % record == 0 || _chsize_s(fd, size / record * record) == 0);
+   _close(fd);
+#else
+   int fd = open(file_name.c_str(), O_RDWR);
+   if (fd < 0) return errno == ENOENT ? 0 : -1;
+   long long size = (long long) lseek(fd, 0, SEEK_END);
+   bool ok = size >= 0 && (size % record == 0 || ftruncate(fd, off_t(size / record * record)) == 0);
+   close(fd);
+#endif
+
+   return ok ? size / record : -1;
+}
+
 struct Record {
    nn::Sample sample;
    int turn;
@@ -158,6 +195,8 @@ int main(int argc, char * argv[]) {
       else if (a == "--openings") set.openings = next();
       else if (a == "--games") set.games = std::atoi(next().c_str());
       else if (a == "--depth") set.depth = std::atoi(next().c_str());
+      else if (a == "--depth-max") set.depth_max = std::atoi(next().c_str());
+      else if (a == "--hours") set.hours = std::atof(next().c_str());
       else if (a == "--seed") set.seed = (unsigned) std::atoi(next().c_str());
       else if (a == "--random-plies") set.random_plies = std::atoi(next().c_str());
       else if (a == "--random-prob") set.random_prob = std::atof(next().c_str());
@@ -174,6 +213,11 @@ int main(int argc, char * argv[]) {
    if (set.processes > 1) return launch(set, args, argv[0]);
 
    if (!set.log.empty() && std::freopen(set.log.c_str(), "w", stderr) == nullptr) return 1;
+
+#ifdef _WIN32
+   // keep the PC from going to sleep while this process runs (released automatically at exit)
+   SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+#endif
 
    // openings
 
@@ -210,10 +254,19 @@ int main(int argc, char * argv[]) {
    eval_init();
    G_TT.set_size(var::TT_Size);
 
+   const long long old_records = prepare_output(set.out);
+   if (old_records < 0) { std::cerr << "unable to read or repair " << set.out << "\n"; return 1; }
+
    std::FILE * out = std::fopen(set.out.c_str(), "ab");
    if (out == nullptr) { std::cerr << "unable to open " << set.out << "\n"; return 1; }
 
    std::mt19937 rng(set.seed);
+
+   if (old_records > 0) { // continue an earlier run: the seed alone would play the same games again
+      std::seed_seq seq {uint32_t(set.seed), uint32_t(old_records), uint32_t(old_records >> 32)};
+      rng.seed(seq);
+      std::fprintf(stderr, "%s has %lld positions; appending new games\n", set.out.c_str(), old_records);
+   }
 
    long long positions = 0;
    long long total_nodes = 0;
@@ -221,6 +274,11 @@ int main(int argc, char * argv[]) {
    auto t_start = std::chrono::steady_clock::now();
 
    for (int game = 0; game < set.games; game++) {
+
+      if (set.hours > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count() >= set.hours * 3600) break;
+
+      int depth = set.depth;
+      if (set.depth_max > set.depth) depth += int(rng() % unsigned(set.depth_max - set.depth + 1));
 
       // start position
 
@@ -250,7 +308,7 @@ int main(int argc, char * argv[]) {
             winner = (pos.turn() == White) ? 1 : 0;
             break;
          }
-         if (node.is_end()) { winner = -1; break; } // repetition
+         if (node.is_end() || node.is_draw(3)) { winner = -1; break; } // draw by rule; a repetition is only a stop condition here
 
          List list;
          gen_moves(list, pos);
@@ -271,7 +329,7 @@ int main(int argc, char * argv[]) {
             Search_Input si;
             si.init();
             si.book = false;
-            si.depth = Depth(set.depth);
+            si.depth = Depth(depth);
 
             Search_Output so;
             search(so, node, si);
@@ -317,10 +375,11 @@ int main(int argc, char * argv[]) {
       wins[winner < 0 ? 2 : winner]++;
 
       double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
-      std::fprintf(stderr, "game %d/%d  %zu positions (total %lld)  W %d B %d D %d  %.0f s  %.0f knodes/s\n",
-                   game + 1, set.games, records.size(), positions, wins[0], wins[1], wins[2], secs, secs > 0 ? total_nodes / secs / 1000.0 : 0.0);
+      std::fprintf(stderr, "game %d/%d  depth %d  %zu positions (total %lld)  W %d B %d D %d  %.0f s  %.0f knodes/s\n",
+                   game + 1, set.games, depth, records.size(), positions, wins[0], wins[1], wins[2], secs, secs > 0 ? total_nodes / secs / 1000.0 : 0.0);
    }
 
    std::fclose(out);
+   std::fprintf(stderr, "finished: %lld positions\n", positions);
    return 0;
 }

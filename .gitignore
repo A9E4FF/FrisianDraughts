@@ -3,6 +3,7 @@
 scan/src/scan
 scan/tools/difftest
 scan/tools/bookdump
+scan/tools/booksplit
 scan/tools/datagen
 scan/tools/datagen_legacy
 scan/tools/trainer
@@ -10,3 +11,6 @@ scan/tools/selfmatch
 scan/tools/obj/
 scan/tools/*.exe
 scan/gen_data/
+scan/tools/evalbench
+scan/tools/quantcheck
+scan/src/scan.exe

@@ -4,7 +4,9 @@
 
 // includes
 
+#include <deque>
 #include <string>
+#include <vector>
 
 #include "common.hpp"
 #include "libmy.hpp"
@@ -16,8 +18,6 @@ class Game {
 
 private:
 
-   static const int Size {1024};
-
    struct Move_Info {
       Move move;
       float time {0.0};
@@ -28,8 +28,8 @@ private:
    double m_time {0.0};
    double m_inc {0.0};
 
-   ml::Array<Node, Size> m_node;
-   ml::Array<Move_Info, Size> m_move;
+   std::deque<Node> m_node; // nodes point to their parent, so they must not move
+   std::vector<Move_Info> m_move;
    int m_ply;
 
    double m_clock[Side_Size];
@@ -49,7 +49,7 @@ public:
    bool is_end (bool use_bb = false)  const;
    int  result (bool use_bb, Side sd) const;
 
-   int  size        ()      const { return m_move.size(); }
+   int  size        ()      const { return int(m_move.size()); }
    int  ply         ()      const { return m_ply; }
    Move move        (int i) const { return m_move[i].move; }
    Move operator [] (int i) const { return m_move[i].move; }
@@ -60,7 +60,7 @@ public:
 
    Pos          start_pos () const { return m_pos_start; }
    Pos          pos       () const { return Pos(node()); }
-   const Node & node      () const { assert(m_node.size() > 0); return m_node[m_node.size() - 1]; }
+   const Node & node      () const { assert(m_node.size() > 0); return m_node.back(); }
 
 private:
 
